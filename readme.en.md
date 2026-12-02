@@ -71,6 +71,8 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - 3D takes the play position (the right edge of the window) as now, and lines up rows going back from it every 1/30 s, about 0.8 s in all, into the depth. It follows play, pause and frame stepping. The top right of each view shows how many seconds ago the back edge is
   - The 3D scope takes one cycle from the pitch of the played note and starts it at a cycle boundary counted from the head of the waveform, as 2D does. The shape holds still even for FM tones rich in overtones. It lines up as many cycles as "View cycles" ("Cycles" in the file browser) says, and the display zoom applies. Sounds with no pitch (RHYTHM) have their pitch estimated and are aligned at a zero crossing
   - The waterfall's frequency axis goes up to the top of the made waveform (8 kHz)
+  - So that redrawing 21 views stays light, the 3D inside a view is drawn straight into pixels with 1-pixel lines (parts hidden by rows in front are not drawn), and is redrawn only when the rows move on. The floor lines and the depth label are kept until the size or colours change
+  - While playing, the build-process preview now redraws only from the playback row down (the views). Even in 2D, combo boxes and other controls respond more readily during playback
   - Every plugin except 2686VFX
   - To fit "Draw" into the file browser's make/show row, the tempo and key sliders and the display-zoom box were narrowed a little
 - **Fixed: waveforms in the build process preview and the file browser looked flattened at ±1**

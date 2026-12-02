@@ -937,7 +937,16 @@ void GuiStageWave::timerCallback()
 		return;
 	}
 
-	if (!m_result.isEmpty() && !m_player.isPaused()) repaint();
+	// 再生で変わるのは、再生の段から下 (枠) だけ。窓全体 (壁紙・操作の段) を毎コマ描き直すと
+	// 重く、コンボボックスなどの操作も待たされる (4.5.0)
+	if (!m_result.isEmpty() && !m_player.isPaused()) repaint(playbackArea());
+}
+
+juce::Rectangle<int> GuiStageWave::playbackArea() const
+{
+	const int top = playerArea().getY();
+
+	return { 0, top, getWidth(), juce::jmax(0, getHeight() - top) };
 }
 
 // ============================================================================
@@ -1239,12 +1248,13 @@ void GuiStageWave::drawView(juce::Graphics& g, juce::Rectangle<int> area, const 
 		{
 			// 3D (4.5.0)。窓の右端を今として、前へ奥に並べる。周期の数は「表示周期」に合わせる
 			const int cycles = cycleChoices[(size_t)juce::jlimit(0, (int)cycleChoices.size() - 1, ctx.audioProcessor.stageCycles)];
-			const int points = juce::jlimit(48, 256, inner.getWidth());
+			// 点は枠の幅の半分 (2 画素に 1 点)。線を描く手間を抑える
+			const int points = juce::jlimit(48, 128, inner.getWidth() / 2);
 
 			rows.update(m_rowMaker, *wave, style, (size_t)(start + window), cycles, points);
 
-			Wave3DRows::paint(g, inner, 12, rows.rows(), style, m_player.zoom(),
-				GuiColor::GenWave::LineM, GuiColor::GenWave::Bg, GuiColor::GenWave::Axis, GuiColor::GenWave::HintText);
+			rows.paint(g, inner, 12, style, m_player.zoom(),
+				GuiColor::GenWave::LineM, GuiColor::GenWave::Axis, GuiColor::GenWave::HintText);
 		}
 		else
 		{

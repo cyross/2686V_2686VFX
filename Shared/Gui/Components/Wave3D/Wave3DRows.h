@@ -1,6 +1,8 @@
 ﻿#pragma once
 
+#include <algorithm>
 #include <array>
+#include <iterator>
 #include <map>
 #include <vector>
 
@@ -19,6 +21,10 @@
 // 再生の窓の位置 (今) から前へ、1/30 秒おきの時刻で段を作って奥へ並べる。
 // 段の時刻は波形の頭から数えた格子に乗せ、作った段は覚えておく。再生が進んでも、
 // 新しく手前に来た段だけを作ればよい。
+//
+// 描いた絵も枠ごとに作り置きする。段が送られるのは 1 秒に 30 回なので、FPS を
+// 上げても、段が変わらないコマは作り置きを貼るだけで済む (21 枠 × 24 段の線を
+// コマごとに描くと重い)。
 //
 // 3D オシロの 1 周期は、弾いた音の高さ (noteHz) から決め、2D の窓と同じく波形の
 // 頭から数えた周期の切れ目を頭にする。高さの推定にもゼロ交差にも頼らないので、
@@ -84,11 +90,21 @@ public:
 
 	const std::vector<std::vector<float>>& rows() const { return m_rows; }
 
-	// 枠の中に描く。area は枠の内側、topInset は上に空ける幅 (枠の見出し)。
-	// 3D オシロの値は zoom 倍する (2D の表示倍率と同じ)
-	static void paint(juce::Graphics& g, juce::Rectangle<int> area, int topInset,
-		const std::vector<std::vector<float>>& rows, Wave3DStyle style, float zoom,
-		juce::Colour line, juce::Colour cover, juce::Colour axis, juce::Colour text);
+	// 段を並べ直した回数。段が変わらなければ増えない (絵の作り置きを使える)
+	juce::uint32 revision() const { return m_revision; }
+
+	// 枠の中に描く (update で並べた段)。area は枠の内側、topInset は上に空ける幅
+	// (枠の見出し)。3D オシロの値は zoom 倍する (2D の表示倍率と同じ)。
+	// 段・大きさ・倍率・色が前と同じなら、作り置きの絵を貼るだけにする
+	void paint(juce::Graphics& g, juce::Rectangle<int> area, int topInset, Wave3DStyle style, float zoom,
+		juce::Colour line, juce::Colour axis, juce::Colour text);
+
+	// 作り置きの絵を作り直した回数 (テスト用)
+	int renderCount() const { return m_renderCount; }
+
+	// 右上の「奥: 0.8 秒前」の字。段が送られても変わらないので、絵とは別に作り置きする
+	// (字を描くのは段を描くより重い)
+	static juce::String depthLabel();
 
 private:
 	struct Key
@@ -111,4 +127,53 @@ private:
 	Key m_key;
 	std::map<int, std::vector<float>> m_cache;
 	std::vector<std::vector<float>> m_rows;
+
+	// 今並べている段の手前の番号 (格子の番号)。-1 なら並べていない
+	int m_front = -1;
+	juce::uint32 m_revision = 0;
+
+	// 動かない絵 (床の線と奥行きの字) と、それを作ったときの条件。大きさや色が変わらなければ
+	// 作り直さない (なめらかな線や字を描くのは、段を描くより重い)
+	struct StaticKey
+	{
+		int width = 0;
+		int height = 0;
+		int topInset = 0;
+		bool bipolar = false;
+		juce::uint32 axis = 0;
+		juce::uint32 text = 0;
+		juce::String label;
+
+		bool operator==(const StaticKey& other) const
+		{
+			return width == other.width && height == other.height && topInset == other.topInset && bipolar == other.bipolar
+				&& axis == other.axis && text == other.text && label == other.label;
+		}
+	};
+
+	juce::Image m_static;
+	StaticKey m_staticKey;
+
+	// 段まで描いた絵 (動かない絵を写して、段を画素で描き足したもの) と、それを作ったときの条件
+	struct ImageKey
+	{
+		juce::uint32 revision = 0;
+		Wave3DStyle style = Wave3DStyle::flat;
+		float zoom = 0.0f;
+		juce::uint32 line = 0;
+
+		bool operator==(const ImageKey& other) const
+		{
+			return revision == other.revision && style == other.style && zoom == other.zoom && line == other.line;
+		}
+	};
+
+	juce::Image m_image;
+	ImageKey m_imageKey;
+	bool m_hasImage = false;
+	int m_renderCount = 0;
+
+	// 床の線と奥行きの字を描く。image は scale 倍の画素、area は枠の内側の大きさ (左上が 0)
+	static void renderStatic(juce::Image& image, float scale, juce::Rectangle<int> area, int topInset, bool bipolar,
+		juce::Colour axis, juce::Colour text, const juce::String& label);
 };

@@ -7,9 +7,12 @@
 // ============================================================================
 // 3D 波形表示 (4.5.0) の描き方
 // ============================================================================
-// 線を奥へずらして重ね、手前の段の下を地の色で塗って奥を隠す (陰線消去)。
-// 3D の窓 (GuiWave3D) と、生成過程プレビューの枠・ファイルブラウザーの行の
-// 「描画」を 3D にしたときとで同じものを使う。
+// 線を奥へずらして重ね、手前の段に隠れるところは描かない (陰線消去)。
+//
+//   drawRow    : 3D の窓 (GuiWave3D) 用。なめらかな線で描き、線の下を地の色で塗って奥を隠す
+//   rasterRows : 生成過程プレビューの枠・ファイルブラウザーの行用。画素へ直に 1 画素の線で
+//                描く (浮動地平線法)。21 枠を 1 秒に 30 回描き直しても重くならないように、
+//                なめらかな線の計算と、奥を隠す塗りを省く
 namespace Wave3DPaint
 {
 	// 奥行き depth (0 = 手前、1 = いちばん奥) の段を、横 0〜1・値の位置へ写す。
@@ -34,10 +37,15 @@ namespace Wave3DPaint
 	void drawRow(juce::Graphics& g, const Frame& frame, float depth, const std::vector<float>& values,
 		juce::Colour colour, float thickness, juce::Colour cover);
 
-	// 段を奥から順に描く。rows は手前が先頭で、capacity 段ぶんで奥行きいっぱいになる。
-	// 奥ほど薄く (いちばん奥で backAlpha)、手前の段だけ太くする
-	void drawRows(juce::Graphics& g, const Frame& frame, const std::vector<std::vector<float>>& rows, int capacity,
-		juce::Colour line, juce::Colour cover, float thickness = 1.0f, float frontThickness = 1.6f);
+	// 枠の中の小さな 3D 用に、奥へのずらしを浅くして段の振れ幅を取った面
+	Frame makeCompactFrame(juce::Rectangle<float> area, bool bipolar);
+
+	// 段を画素へ直に描く。frame は image の画素で数える。rows は手前が先頭で、capacity 段ぶんで
+	// 奥行きいっぱいになる。手前から順に、その列でそれまでに描いたいちばん上より上だけを描く
+	// (手前の段の線より下は、その段に隠れている)。奥ほど薄く (いちばん奥で backAlpha)、
+	// 手前の段だけ 2 画素の太さにする。値は valueScale 倍する (表示倍率)
+	void rasterRows(juce::Image& image, const Frame& frame, const std::vector<std::vector<float>>& rows, int capacity,
+		juce::Colour line, float valueScale);
 
 	// 奥ほど薄くする。いちばん奥の濃さ
 	inline constexpr float backAlpha = 0.3f;

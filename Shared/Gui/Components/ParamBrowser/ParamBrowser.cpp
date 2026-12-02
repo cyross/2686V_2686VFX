@@ -2429,13 +2429,13 @@ void GuiParamBrowser::drawWave(juce::Graphics& g, juce::Rectangle<int> area, con
 
     if (style != Wave3DStyle::flat)
     {
-        const int points = juce::jlimit(48, 256, area.getWidth());
+        const int points = juce::jlimit(48, 128, area.getWidth() / 2);
 
         item.rows3d.update(m_rowMaker, item.wave, style, (size_t)(start + window),
             GuiStageWave::cycleChoices[(size_t)cycleIndex], points);
 
-        Wave3DRows::paint(g, area, 0, item.rows3d.rows(), style, zoom,
-            GuiColor::GenWave::LineM, GuiColor::GenWave::Bg, GuiColor::GenWave::Axis, GuiColor::GenWave::HintText);
+        item.rows3d.paint(g, area, 0, style, zoom,
+            GuiColor::GenWave::LineM, GuiColor::GenWave::Axis, GuiColor::GenWave::HintText);
 
         return;
     }

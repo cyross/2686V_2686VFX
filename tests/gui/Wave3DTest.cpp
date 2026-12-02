@@ -405,6 +405,33 @@ TEST_CASE("3D 波形表示: 作った波形から、今から前へ 1/30 秒お�
 
 	CHECK(rows.rows().empty());
 	CHECK(rows.update(maker, wave, Wave3DStyle::waterfall, wave.size(), 1, points) == before);
+
+	// 描いた絵は作り置きし、段が送られるまでは作り直さない
+	juce::Image image(juce::Image::ARGB, 220, 140, true);
+	juce::Graphics g(image);
+	const auto area = image.getBounds();
+	const auto draw = [&] { rows.paint(g, area, 0, Wave3DStyle::waterfall, 1.0f, juce::Colours::green, juce::Colours::grey, juce::Colours::white); };
+
+	draw();
+	CHECK(rows.renderCount() == 1);
+
+	// 同じ段のうち (1/30 秒より細かく進めても) は貼るだけ
+	const auto revision = rows.revision();
+
+	rows.update(maker, wave, Wave3DStyle::waterfall, wave.size() - 10, 1, points);
+	draw();
+	CHECK(rows.revision() == revision);
+	CHECK(rows.renderCount() == 1);
+
+	// 段が送られたら作り直す
+	rows.update(maker, wave, Wave3DStyle::waterfall, (size_t)((double)wave.size() - step * 2.0), 1, points);
+	draw();
+	CHECK(rows.revision() != revision);
+	CHECK(rows.renderCount() == 2);
+
+	// 倍率・色が変わっても作り直す
+	rows.paint(g, area, 0, Wave3DStyle::waterfall, 2.0f, juce::Colours::green, juce::Colours::grey, juce::Colours::white);
+	CHECK(rows.renderCount() == 3);
 }
 
 TEST_CASE("生成過程プレビュー: FPS の右の「描画」で枠を 2D・ウォーターフォール・3D オシロに描き替える (4.5.0)")
@@ -461,6 +488,11 @@ TEST_CASE("生成過程プレビュー: FPS の右の「描画」で枠を 2D・
 
 	stage.finishGenerate(result);
 
+	// 再生で描き直すのは再生の段から下だけ (操作の段・コンボボックスは描き直さない)
+	CHECK_FALSE(stage.playbackArea().intersects(box.getBounds()));
+	CHECK_FALSE(stage.playbackArea().intersects(fps[0]->getBounds()));
+	CHECK(stage.playbackArea().getBottom() == stage.getHeight());
+
 	const juce::String names[] = { "stage_2d.png", "stage_waterfall.png", "stage_cycles.png" };
 
 	for (int id = 1; id <= wave3DStyleCount; ++id)
@@ -471,10 +503,27 @@ TEST_CASE("生成過程プレビュー: FPS の右の「描画」で枠を 2D・
 
 		juce::Image image(juce::Image::ARGB, stage.getWidth(), stage.getHeight(), true);
 
+		// 描く時間 (1 回目は全部の枠の絵を作る。2 回目からは段が送られた枠だけ)
+		double firstMs = 0.0;
+		double laterMs = 0.0;
+		constexpr int repeats = 30;
+
+		for (int r = 0; r <= repeats; ++r)
 		{
-			juce::Graphics g(image);
-			stage.paintEntireComponent(g, true);
+			const double t0 = juce::Time::getMillisecondCounterHiRes();
+
+			{
+				juce::Graphics g(image);
+				stage.paintEntireComponent(g, true);
+			}
+
+			const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
+
+			if (r == 0) firstMs = ms;
+			else laterMs += ms / repeats;
 		}
+
+		MESSAGE("style " << id - 1 << ": first " << firstMs << " ms, later " << laterMs << " ms");
 
 		writeSnapshot(image, names[id - 1]);
 	}

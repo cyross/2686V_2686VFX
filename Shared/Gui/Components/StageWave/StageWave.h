@@ -123,6 +123,9 @@ public:
 	// 再生が止まっているか (テストと、作り終えたらすぐに再生するかの確かめ用。4.5.0)
 	bool isPlayerPaused() const { return m_player.isPaused(); }
 
+	// 再生で描き変わるところ (再生の段から下)。再生中はここだけを描き直す (4.5.0)
+	juce::Rectangle<int> playbackArea() const;
+
 	// 作り始め・作り終わりを知らせる (窓がローディング画面を出し入れする)
 	std::function<void(bool busy)> onBusyChanged;
 
