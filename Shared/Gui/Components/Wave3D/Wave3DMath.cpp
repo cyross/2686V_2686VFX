@@ -140,21 +140,22 @@ namespace Wave3DMath
 		return out;
 	}
 
-	double frequencyToPosition(double hz)
+	double frequencyToPosition(double hz, double maxHz)
 	{
-		const double clamped = std::clamp(hz, minFreqHz, maxFreqHz);
+		const double top = std::max(minFreqHz * 2.0, maxHz);
+		const double clamped = std::clamp(hz, minFreqHz, top);
 
-		return std::log(clamped / minFreqHz) / std::log(maxFreqHz / minFreqHz);
+		return std::log(clamped / minFreqHz) / std::log(top / minFreqHz);
 	}
 
-	std::vector<float> spectrumRow(const float* magnitudes, int numMagnitudes, double sampleRate, int fftSize, int columns)
+	std::vector<float> spectrumRow(const float* magnitudes, int numMagnitudes, double sampleRate, int fftSize, int columns, double maxHz)
 	{
 		std::vector<float> out((size_t)std::max(0, columns), 0.0f);
 
 		if (magnitudes == nullptr || numMagnitudes <= 1 || sampleRate <= 0.0 || fftSize <= 0 || columns <= 0) return out;
 
 		const double binHz = sampleRate / (double)fftSize;
-		const double ratio = std::log(maxFreqHz / minFreqHz);
+		const double ratio = std::log(std::max(minFreqHz * 2.0, maxHz) / minFreqHz);
 
 		for (int c = 0; c < columns; ++c)
 		{

@@ -1,6 +1,8 @@
 ﻿#include "doctest/doctest.h"
 #include <JuceHeader.h>
+#include <algorithm>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <vector>
 #include "Core/Processor/PluginProcessor.h"
@@ -8,6 +10,10 @@
 #include "Shared/Gui/Components/GenWave/GenWave.h"
 #include "Shared/Gui/Components/Wave3D/Wave3D.h"
 #include "Shared/Gui/Components/Wave3D/Wave3DMath.h"
+#include "Shared/Gui/Components/Wave3D/Wave3DRows.h"
+#include "Shared/Gui/Components/StageWave/StageWave.h"
+#include "Shared/Gui/Components/StageWave/StageWaveRender.h"
+#include "Shared/Gui/Components/ParamBrowser/ParamBrowser.h"
 #include "Shared/Core/Editor/EditorStageWaveText.h"
 #include "Shared/Core/Editor/EditorWave3DText.h"
 
@@ -23,6 +29,57 @@ namespace
 		}
 
 		return out;
+	}
+
+	// 作った波形と同じ形 (16kHz・左右同じ) の正弦波
+	GenWaveRender::Wave madeSine(double hz, double seconds, double noteHz)
+	{
+		GenWaveRender::Wave wave;
+
+		wave.sampleRate = GenWaveRender::storeRate;
+		wave.noteHz = noteHz;
+		wave.left = sine(hz, wave.sampleRate, (int)(seconds * wave.sampleRate));
+		wave.right = wave.left;
+
+		return wave;
+	}
+
+	template <typename T>
+	void findAllInto(juce::Component& root, const std::function<bool(T&)>& match, std::vector<T*>& out)
+	{
+		for (auto* child : root.getChildren())
+		{
+			if (auto* t = dynamic_cast<T*>(child); t != nullptr && match(*t)) out.push_back(t);
+
+			findAllInto<T>(*child, match, out);
+		}
+	}
+
+	// 描画のコンボボックス (2D・ウォーターフォール・3D オシロ)
+	std::vector<juce::ComboBox*> drawStyleBoxes(juce::Component& root)
+	{
+		std::vector<juce::ComboBox*> out;
+
+		findAllInto<juce::ComboBox>(root, [](juce::ComboBox& b) {
+			return b.getNumItems() == wave3DStyleCount && b.getItemText(0) == EditorGuiText::Wave3D::style2D.get()
+				&& b.getItemText(2) == EditorGuiText::Wave3D::modeCycles.get();
+		}, out);
+
+		return out;
+	}
+
+	void writeSnapshot(const juce::Image& image, const juce::String& name)
+	{
+		const auto dir = juce::SystemStats::getEnvironmentVariable("WAVE3D_SNAPSHOT_DIR", {});
+
+		if (dir.isEmpty()) return;
+
+		auto file = juce::File(dir).getChildFile(name);
+
+		file.deleteFile();
+
+		juce::FileOutputStream out(file);
+		juce::PNGImageFormat().writeImageToStream(image, out);
 	}
 }
 
@@ -273,6 +330,220 @@ TEST_CASE("3D 波形表示: 生成過程プレビューのボタンの下に、�
 	CHECK_FALSE(launcher.isWave3DOpen());
 	CHECK(wave3dButton->getButtonText() == EditorGuiText::Wave3D::open.get());
 	CHECK_FALSE(host.levelMeterFeed.wave3d.load());
+
+	editor.reset();
+}
+
+TEST_CASE("3D 波形表示: 作った波形から、今から前へ 1/30 秒おきの段を作って覚えておく (4.5.0)")
+{
+	constexpr int points = 128;
+
+	const auto wave = madeSine(440.0, 2.0, 440.0);
+	const double step = wave.sampleRate / Wave3DRows::rowsPerSecond;
+
+	Wave3DRowMaker maker;
+	Wave3DRows rows;
+
+	// 2D では段を作らない
+	CHECK(rows.update(maker, wave, Wave3DStyle::flat, wave.size(), 1, points).empty());
+
+	// 3D オシロ: 段は決めた数。1 周期は弾いた高さで切り、頭は波形の頭から数えた周期の
+	// 切れ目 (2D の窓と同じ)。正弦波の初めの位相 (0.3) がそのまま頭に来て、段ごとに揺れない
+	const auto& cycles = rows.update(maker, wave, Wave3DStyle::cycles, wave.size(), 1, points);
+
+	REQUIRE((int)cycles.size() == Wave3DRows::rowCount);
+
+	const float head = 0.8f * (float)std::sin(0.3);
+	const float quarter = 0.8f * (float)std::cos(0.3);
+
+	for (const auto& row : cycles)
+	{
+		REQUIRE((int)row.size() == points);
+		CHECK(row[0] == doctest::Approx(head).epsilon(0.03));
+		CHECK(row[points / 4] == doctest::Approx(quarter).epsilon(0.03));
+		CHECK(row[points / 2] == doctest::Approx(-head).epsilon(0.03));
+	}
+
+	// 「表示周期」の数だけ周期を並べる (2 周期なら 1/8 で 4 分の 1 周期)
+	const auto& two = rows.update(maker, wave, Wave3DStyle::cycles, wave.size(), 2, points);
+
+	REQUIRE(!two.empty());
+	CHECK(two.front()[points / 8] == doctest::Approx(quarter).epsilon(0.03));
+	CHECK(two.front()[points / 2] == doctest::Approx(head).epsilon(0.03));
+
+	// 頭から少ししか進んでいなければ、段は進んだぶんだけ
+	CHECK(rows.update(maker, wave, Wave3DStyle::cycles, (size_t)(step * 2.5), 1, points).size() == 3);
+
+	// 高さの分からない音 (RHYTHM) は推定し、上がりのゼロ交差から切り出す
+	const auto unknown = madeSine(440.0, 2.0, 0.0);
+	Wave3DRows guessed;
+	const auto& guessedRows = guessed.update(maker, unknown, Wave3DStyle::cycles, unknown.size(), 1, points);
+
+	REQUIRE(!guessedRows.empty());
+	CHECK(guessedRows.front()[0] == doctest::Approx(0.0f).epsilon(0.05));
+	CHECK(guessedRows.front()[points / 4] == doctest::Approx(0.8f).epsilon(0.03));
+
+	// ウォーターフォール: 山は 440Hz の位置。軸の上は持っている音の上限 (8kHz)
+	const auto& spectrum = rows.update(maker, wave, Wave3DStyle::waterfall, wave.size(), 1, points);
+
+	REQUIRE((int)spectrum.size() == Wave3DRows::rowCount);
+
+	const auto& front = spectrum.front();
+	const int peak = (int)(std::max_element(front.begin(), front.end()) - front.begin());
+	const double expected = Wave3DMath::frequencyToPosition(440.0, wave.sampleRate * 0.5) * points;
+
+	CHECK(std::abs(peak - expected) <= 2.0);
+	CHECK(front[(size_t)peak] > 0.9f);
+
+	// 覚えた段は同じ時刻なら作り直さず、同じものを返す
+	const auto before = spectrum;
+
+	CHECK(rows.update(maker, wave, Wave3DStyle::waterfall, wave.size(), 1, points) == before);
+
+	// 捨てても作り直せば同じ
+	rows.clear();
+
+	CHECK(rows.rows().empty());
+	CHECK(rows.update(maker, wave, Wave3DStyle::waterfall, wave.size(), 1, points) == before);
+}
+
+TEST_CASE("生成過程プレビュー: FPS の右の「描画」で枠を 2D・ウォーターフォール・3D オシロに描き替える (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	host.stageAutoGenerate = false;
+
+	// 既定は 2D (これまでどおり)
+	CHECK(host.stageDrawStyle == 0);
+
+	processor->prepareToPlay(48000.0, 512);
+
+	host.stageBpm = 240.0f;
+	host.stageBars = 1;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	GuiStageWave stage(context);
+
+	auto boxes = drawStyleBoxes(stage);
+
+	REQUIRE(boxes.size() == 1);
+
+	auto& box = *boxes[0];
+
+	CHECK(box.getText() == EditorGuiText::Wave3D::style2D.get());
+
+	// FPS の右、同じ段
+	std::vector<juce::ComboBox*> fps;
+
+	findAllInto<juce::ComboBox>(stage, [](juce::ComboBox& b) { return b.getNumItems() == 4 && b.getItemText(0) == "15"; }, fps);
+
+	REQUIRE(fps.size() == 1);
+	CHECK(box.getY() == fps[0]->getY());
+	CHECK(box.getX() > fps[0]->getRight());
+	CHECK(box.getRight() <= stage.controlsWidth());
+
+	// 作ってから、3 つとも描く
+	auto job = StageWaveRender::prepare(host, stage.currentOptions());
+
+	REQUIRE(job != nullptr);
+
+	const auto result = StageWaveRender::run(*job);
+
+	REQUIRE_FALSE(result.isEmpty());
+
+	stage.finishGenerate(result);
+
+	const juce::String names[] = { "stage_2d.png", "stage_waterfall.png", "stage_cycles.png" };
+
+	for (int id = 1; id <= wave3DStyleCount; ++id)
+	{
+		box.setSelectedId(id, juce::sendNotificationSync);
+
+		CHECK(host.stageDrawStyle == id - 1);
+
+		juce::Image image(juce::Image::ARGB, stage.getWidth(), stage.getHeight(), true);
+
+		{
+			juce::Graphics g(image);
+			stage.paintEntireComponent(g, true);
+		}
+
+		writeSnapshot(image, names[id - 1]);
+	}
+
+	// 選んだものは設定ファイルへ保存する値に入り、次に開いたときに映る
+	GuiStageWave reopened(context);
+
+	auto again = drawStyleBoxes(reopened);
+
+	REQUIRE(again.size() == 1);
+	CHECK(again[0]->getText() == EditorGuiText::Wave3D::modeCycles.get());
+
+	editor.reset();
+}
+
+TEST_CASE("ファイルブラウザー: 作り方・見せ方の行の右端に「描画」があり、既定は 2D (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	juce::TemporaryFile tempDir;
+	const auto root = tempDir.getFile();
+
+	root.createDirectory();
+	root.getChildFile("tone.param.opna.json").replaceWithText("{}");
+
+	CHECK(host.browserDrawStyle == 0);
+
+	GuiParamBrowser browser(context);
+	GuiParamBrowser::Request request;
+
+	request.root = root;
+	host.browserAutoGenerate = false;
+
+	browser.open(*editor, request);
+
+	auto boxes = drawStyleBoxes(browser);
+
+	REQUIRE(boxes.size() == 1);
+
+	std::vector<juce::ComboBox*> fps;
+
+	findAllInto<juce::ComboBox>(browser, [](juce::ComboBox& b) { return b.getNumItems() == 4 && b.getItemText(0) == "15"; }, fps);
+
+	REQUIRE(fps.size() == 1);
+
+	CHECK(boxes[0]->getText() == EditorGuiText::Wave3D::style2D.get());
+	CHECK(boxes[0]->getY() == fps[0]->getY());
+	CHECK(boxes[0]->getX() > fps[0]->getRight());
+
+	// 画面に収まり、つぶれていない
+	CHECK(boxes[0]->getWidth() >= 100);
+	CHECK(boxes[0]->getRight() <= browser.getWidth());
+
+	boxes[0]->setSelectedId(2, juce::sendNotificationSync);
+
+	CHECK(host.browserDrawStyle == 1);
+
+	browser.close();
+
+	root.deleteRecursively();
 
 	editor.reset();
 }

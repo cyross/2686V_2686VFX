@@ -1016,6 +1016,7 @@ public:
         visit(SettingsKey::stageAutoPlay, stageAutoPlay);
         visit(SettingsKey::stageWallpaperPath, stageWallpaperPath);
         visit(SettingsKey::stageWallpaperMode, stageWallpaperMode);
+        visit(SettingsKey::stageDrawStyle, stageDrawStyle);
         visit(SettingsKey::browserBpm, browserBpm);
         visit(SettingsKey::browserFollowDaw, browserFollowDaw);
         visit(SettingsKey::browserBars, browserBars);
@@ -1029,6 +1030,7 @@ public:
         visit(SettingsKey::browserCycles, browserCycles);
         visit(SettingsKey::browserZoom, browserZoom);
         visit(SettingsKey::browserFps, browserFps);
+        visit(SettingsKey::browserDrawStyle, browserDrawStyle);
         visit(SettingsKey::browserAutoGenerate, browserAutoGenerate);
         visit(SettingsKey::showVirtualKeyboard, showVirtualKeyboard);
 

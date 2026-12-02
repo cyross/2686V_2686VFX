@@ -65,6 +65,14 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - 3D scope: one cycle across, amplitude up, time into the depth (front = now). It detects the pitch of the output, cuts out one cycle starting at a rising zero crossing, and pushes it back. The detected pitch is shown at the top right. You can see the modulation depth change with the envelope, and the sway of PWM or an LFO
   - The waterfall and the 3D scope can be paused to look at them. While the window is open it picks up the output even with the level meter off
   - Colours are Wave3D.WindowBg / PlotBg / Line / CurrentSlot / Axis / AxisText in COLORS
+- **Added: 3D drawing for the build-process preview and the file browser**
+  - A "Draw" combo box sits right of FPS in the build-process preview, and at the right end of the make/show row in the file browser. It chooses 2D (as before), Waterfall or 3D scope. The default is 2D. The choice is saved in the settings file
+  - In the build-process preview it applies to every view. In the file browser it applies to the previews of parameter-file rows; the still pictures of wave files and audio files stay 2D
+  - 3D takes the play position (the right edge of the window) as now, and lines up rows going back from it every 1/30 s, about 0.8 s in all, into the depth. It follows play, pause and frame stepping. The top right of each view shows how many seconds ago the back edge is
+  - The 3D scope takes one cycle from the pitch of the played note and starts it at a cycle boundary counted from the head of the waveform, as 2D does. The shape holds still even for FM tones rich in overtones. It lines up as many cycles as "View cycles" ("Cycles" in the file browser) says, and the display zoom applies. Sounds with no pitch (RHYTHM) have their pitch estimated and are aligned at a zero crossing
+  - The waterfall's frequency axis goes up to the top of the made waveform (8 kHz)
+  - Every plugin except 2686VFX
+  - To fit "Draw" into the file browser's make/show row, the tempo and key sliders and the display-zoom box were narrowed a little
 - **Fixed: waveforms in the build process preview and the file browser looked flattened at ±1**
   - In the third row of the build process preview (before processing, after the chip's own processing, and so on), FM carriers stacked at a high TL go past 1. These values were cut to ±1 before drawing, so the tops looked flat even though the sound was not clipped, and lowering the display zoom could not show the real peaks. The values are now kept as they are, and anything outside the box is simply hidden by its edge
   - The file browser's row previews cut the finished sound to ±1 in the same way. The cache file now stores a scale (format 3), so values past 1 are read back intact. Caches in the older format still load (they stay cut until they are rebuilt)

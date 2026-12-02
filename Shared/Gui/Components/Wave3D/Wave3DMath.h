@@ -36,13 +36,14 @@ namespace Wave3DMath
 	std::vector<float> latestCycle(const float* data, int count, double period, int points);
 
 	// magnitudes は FFT の大きさ (0〜fftSize/2 の bin。正弦波の振幅が 1 で 1 になるもの)。
-	// minFreqHz〜maxFreqHz を対数で columns 等分し、それぞれの区間の最大を
-	// floorDb〜0dB の 0〜1 にして返す
-	std::vector<float> spectrumRow(const float* magnitudes, int numMagnitudes, double sampleRate, int fftSize, int columns);
+	// minFreqHz〜maxHz を対数で columns 等分し、それぞれの区間の最大を
+	// floorDb〜0dB の 0〜1 にして返す。maxHz は、作った波形 (16kHz で持つ) のように
+	// 20kHz まで届かない音で、軸の上を空けないために縮める
+	std::vector<float> spectrumRow(const float* magnitudes, int numMagnitudes, double sampleRate, int fftSize, int columns, double maxHz = maxFreqHz);
 
 	// 1 周期ぶんの波形を points 点へ直線でつなぎ直す (周期の頭と尻はつながっているものとして扱う)
 	std::vector<float> resample(const std::vector<float>& wave, int points);
 
-	// 周波数 (Hz) を、スペクトルの軸の 0〜1 の位置にする
-	double frequencyToPosition(double hz);
+	// 周波数 (Hz) を、スペクトルの軸 (minFreqHz〜maxHz) の 0〜1 の位置にする
+	double frequencyToPosition(double hz, double maxHz = maxFreqHz);
 }

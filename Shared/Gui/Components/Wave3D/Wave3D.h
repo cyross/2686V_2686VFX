@@ -9,6 +9,7 @@
 
 #include "Shared/Core/Gui/GuiColor.h"
 #include "Shared/Core/Gui/GuiContext.h"
+#include "./Wave3DPaint.h"
 
 // ============================================================================
 // 3D 波形表示 (4.5.0)
@@ -108,24 +109,10 @@ private:
 
 	juce::Rectangle<int> plotArea() const;
 
-	// 奥行き depth (0 = 手前、1 = いちばん奥) の段の線を描く。values は 0〜1 の
-	// 横位置に並んだ値。bipolar なら -1〜1、そうでなければ 0〜1
-	struct Frame
-	{
-		juce::Rectangle<float> area;
-		float depthDx = 0.0f;
-		float depthDy = 0.0f;
-		float rowWidth = 0.0f;
-		float rowHeight = 0.0f;
-		bool bipolar = true;
-
-		juce::Point<float> at(float depth, float x, float value) const;
-		float baseY(float depth) const;
-	};
+	using Frame = Wave3DPaint::Frame;
 
 	Frame makeFrame(bool bipolar) const;
 
-	void drawRow(juce::Graphics& g, const Frame& frame, float depth, const std::vector<float>& values, juce::Colour colour, float thickness) const;
 	void drawAxes(juce::Graphics& g, const Frame& frame) const;
 	void drawDepthTicks(juce::Graphics& g, const Frame& frame, const std::vector<std::pair<float, juce::String>>& ticks) const;
 

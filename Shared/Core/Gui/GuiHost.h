@@ -223,6 +223,9 @@ public:
     juce::String stageWallpaperPath;
     int stageWallpaperMode = 0;
 
+    // 生成過程プレビューの枠の描画 (4.5.0。Wave3DStyle の番号。0=2D, 1=ウォーターフォール, 2=3D オシロ)
+    int stageDrawStyle = 0;
+
     // 非表示にした枠 (4.5.0。GuiGroupFolds)。タブ (GuiGroupFoldKey) ごとに、隠した枠の
     // 名前を | でつないで持つ。設定ファイルへ保存する
     std::map<juce::String, juce::String> hiddenGroups;
@@ -254,6 +257,7 @@ public:
     int browserCycles = 1;            // 生成周期 (枠に何周期ぶんを出すか。GuiStageWave::cycleChoices の番号)
     float browserZoom = 1.0f;         // 表示倍率 (x0.1〜x32。GuiZoom::choices の値)
     int browserFps = 30;              // 再生の 1 秒あたりのコマ数 (15 / 30 / 60 / 120)
+    int browserDrawStyle = 0;         // 行のプレビューの描画 (4.5.0。Wave3DStyle の番号。0=2D)
 
     // フォルダを開いたとき、プレビューが揃っていなければ全部を作る (SETTINGS)。既定は切
     bool browserAutoGenerate = false;

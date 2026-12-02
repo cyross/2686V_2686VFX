@@ -45,5 +45,15 @@ namespace EditorGuiText
 		static inline const I18n::Text pitchMissing{ u8"音の高さを検出できません", u8"No pitch detected" };
 		static inline const I18n::Text currentSlot{ u8"鳴らしているスロット: ", u8"Slot in use: " };
 		static inline const I18n::Text emptySlots{ u8"波形を読み込んだスロットがありません", u8"No slot has a waveform loaded" };
+
+		// 生成過程プレビュー・ファイルブラウザーの「描画」(描き方の選択)
+		static inline const I18n::Text styleLabel{ u8"描画", u8"Draw" };
+		static inline const I18n::Text style2D{ u8"2D", u8"2D" };
+		static inline const I18n::Text styleTooltip{ u8"作った波形の描き方を選びます。2D はこれまでどおりの線です。ウォーターフォールは周波数ごとの強さを、3D オシロは 1 周期の形を、再生している位置から前へさかのぼって奥に並べます。",
+			u8"Chooses how the made waveform is drawn. 2D is the usual line. Waterfall (strength per frequency) and 3D scope (the shape of one cycle) line up the moments before the play position, going back into the depth." };
+
+		// 枠の中の 3D の奥行き。「奥: 0.8 秒前」
+		static inline const I18n::Text depthBack{ u8"奥: ", u8"Back: " };
+		static inline const I18n::Text secondsAgo{ u8" 秒前", u8" s ago" };
 	}
 }

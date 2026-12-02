@@ -12,6 +12,7 @@
 #include "Shared/Core/Gui/GuiContext.h"
 #include "Shared/Gui/Components/GenWave/GenWavePlayer.h"
 #include "Shared/Gui/Components/Wallpaper/Wallpaper.h"
+#include "Shared/Gui/Components/Wave3D/Wave3DRows.h"
 
 // ============================================================================
 // 生成中の波形の窓 (4.4.0)
@@ -33,6 +34,10 @@
 // stageAutoInterval 秒たったら作る。窓を開いた瞬間は、触った履歴があれば待たずに作る。
 // 起動して最初に開いたときは、履歴が無くても (パラメータが初期値のままでも) 作る。
 // 作っているあいだは窓をローディング画面 (GuiLoading) で覆う。
+//
+// 描画 (4.5.0)。FPS の右のコンボボックスで、枠の描き方を 2D・ウォーターフォール・3D オシロ
+// から選ぶ (全部の枠に効く)。3D は再生している位置から前へ、1/30 秒おきの段を奥へ並べる
+// (Wave3DRows)。
 class GuiStageWave : public juce::Component, private juce::Timer, private juce::ScrollBar::Listener
 {
 public:
@@ -166,6 +171,10 @@ private:
 	juce::Label fpsLabel;
 	juce::ComboBox fpsBox;
 
+	// 描画 (2D / ウォーターフォール / 3D オシロ。4.5.0)
+	juce::Label drawStyleLabel;
+	juce::ComboBox drawStyleBox;
+
 	juce::Label tempoLabel;
 	juce::Slider tempoSlider;
 	juce::ComboBox tempoPresetBox;
@@ -203,6 +212,14 @@ private:
 	StageWaveRender::Result m_result;
 
 	GenWavePlayer m_player;
+
+	// 描画を 3D にしたときの段。枠ごとに持ち、作り直したら捨てる (4.5.0)
+	Wave3DRowMaker m_rowMaker;
+	std::array<std::array<Wave3DRows, StageWaveRender::viewsPerRow>, 3> m_rows3d;
+
+	void clearRows3d();
+
+	Wave3DStyle drawStyle() const { return wave3DStyleFromIndex(ctx.audioProcessor.stageDrawStyle); }
 
 	// 窓の壁紙 (4.5.0。SETTINGS で選ぶ)。描くたびに場所を見て、変わっていれば読み直す
 	GuiWallpaper m_wallpaper;
@@ -273,7 +290,7 @@ private:
 	int windowSamples() const;
 
 	void drawView(juce::Graphics& g, juce::Rectangle<int> area, const juce::String& title,
-		const GenWaveRender::Wave* wave, bool stereo, bool off);
+		const GenWaveRender::Wave* wave, bool stereo, bool off, Wave3DRows& rows);
 
 	juce::String rowTitle(int row) const;
 	juce::String viewTitle(int row, int column) const;

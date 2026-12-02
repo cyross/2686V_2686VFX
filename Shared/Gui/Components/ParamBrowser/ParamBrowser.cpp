@@ -11,6 +11,7 @@
 #include "../StageWave/StageWaveRender.h"
 #include "Shared/Core/Editor/EditorStageWaveText.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
+#include "Shared/Core/Editor/EditorWave3DText.h"
 #include "Shared/Core/Editor/EditorGenWaveText.h"
 #include "Shared/Core/Gui/GuiColor.h"
 #include "Shared/Core/Gui/GuiComponents.h"
@@ -281,8 +282,25 @@ void GuiParamBrowser::setupCustomControls()
     };
     addAndMakeVisible(fpsBox);
 
+    // ---- 描画 (4.5.0)
+    styleLabel(drawStyleLabel, EditorGuiText::Wave3D::styleLabel);
+    addAndMakeVisible(drawStyleLabel);
+
+    drawStyleBox.addItem(EditorGuiText::Wave3D::style2D, 1);
+    drawStyleBox.addItem(EditorGuiText::Wave3D::modeWaterfall, 2);
+    drawStyleBox.addItem(EditorGuiText::Wave3D::modeCycles, 3);
+    drawStyleBox.setTooltip(EditorGuiText::Wave3D::styleTooltip);
+    drawStyleBox.onChange = [this] {
+        if (drawStyleBox.getSelectedId() > 0) ctx.audioProcessor.browserDrawStyle = drawStyleBox.getSelectedId() - 1;
+
+        repaint(listArea());
+    };
+    addAndMakeVisible(drawStyleBox);
+
     for (auto* label : { &tempoLabel, &barsLabel, &intervalControls.label, &lengthControls.label, &keyLabel, &cyclesLabel, &zoomLabel, &fpsLabel })
         label->setTooltip(EditorGuiText::ParamBrowser::customTooltip);
+
+    drawStyleLabel.setTooltip(EditorGuiText::Wave3D::styleTooltip);
 }
 
 void GuiParamBrowser::setupNoteControls(NoteControls& c, const juce::String& title, int& division, bool& triplet, bool& dotted)
@@ -351,15 +369,18 @@ void GuiParamBrowser::syncCustomFromHost()
     cyclesBox.setSelectedId(host.browserCycles + 1, juce::dontSendNotification);
     zoomBox.setSelectedId(GuiZoom::nearestIndex(host.browserZoom) + 1, juce::dontSendNotification);
     fpsBox.setSelectedId(host.browserFps, juce::dontSendNotification);
+
+    host.browserDrawStyle = (int)wave3DStyleFromIndex(host.browserDrawStyle);
+    drawStyleBox.setSelectedId(host.browserDrawStyle + 1, juce::dontSendNotification);
 }
 
 // 色を部品へ写す。COLORS で変えたあとも、次に開いたときに映る
 void GuiParamBrowser::applyCustomColours()
 {
-    for (auto* label : { &tempoLabel, &barsLabel, &intervalControls.label, &lengthControls.label, &keyLabel, &cyclesLabel, &zoomLabel, &fpsLabel })
+    for (auto* label : { &tempoLabel, &barsLabel, &intervalControls.label, &lengthControls.label, &keyLabel, &cyclesLabel, &zoomLabel, &fpsLabel, &drawStyleLabel })
         label->setColour(juce::Label::textColourId, GuiColor::ParamBrowser::LabelText);
 
-    for (auto* box : { &barsBox, &intervalControls.division, &lengthControls.division, &cyclesBox, &zoomBox, &fpsBox })
+    for (auto* box : { &barsBox, &intervalControls.division, &lengthControls.division, &cyclesBox, &zoomBox, &fpsBox, &drawStyleBox })
     {
         box->setColour(juce::ComboBox::backgroundColourId, GuiColor::ParamBrowser::FieldBg);
         box->setColour(juce::ComboBox::textColourId, GuiColor::ParamBrowser::Text);
@@ -408,6 +429,7 @@ void GuiParamBrowser::patternChanged()
 
         item.wave = {};
         item.hasWave = false;
+        item.rows3d.clear();
         item.previewLoaded = false;
     }
 
@@ -926,6 +948,7 @@ void GuiParamBrowser::loadPreview(int itemIndex)
 
     item.wave = GenWaveRender::read(cacheFileOf(item));
     item.hasWave = !item.wave.isEmpty();
+    item.rows3d.clear();
 }
 
 // 波形ファイルはそのまま線にする。
@@ -949,6 +972,7 @@ void GuiParamBrowser::dropOldPreviews()
 
         old.wave = {};
         old.hasWave = false;
+        old.rows3d.clear();
         old.points.clear();
         old.points.shrink_to_fit();
         old.mins.clear();
@@ -1484,6 +1508,7 @@ void GuiParamBrowser::generateNext()
 
             safe->m_items[(size_t)index].wave = *wave;
             safe->m_items[(size_t)index].hasWave = !wave->isEmpty();
+            safe->m_items[(size_t)index].rows3d.clear();
             safe->m_items[(size_t)index].previewLoaded = true;
             auto& done = safe->m_items[(size_t)index];
             const double nowMs = juce::Time::getMillisecondCounterHiRes();
@@ -1544,6 +1569,7 @@ void GuiParamBrowser::deleteAllPreviews()
 
         item.wave = {};
         item.hasWave = false;
+        item.rows3d.clear();
         item.previewLoaded = true;
     }
 
@@ -1788,7 +1814,7 @@ void GuiParamBrowser::resized()
     nameEditor.setBounds(row3);
 }
 
-// 作り方・見せ方の行。テンポ | 小節 | キーオン周期 | 音符長 | キー | 生成周期 | 表示倍率 | FPS
+// 作り方・見せ方の行。テンポ | 小節 | キーオン周期 | 音符長 | キー | 生成周期 | 表示倍率 | FPS | 描画
 void GuiParamBrowser::layoutCustomRow()
 {
     const auto row = customRowArea();
@@ -1815,7 +1841,7 @@ void GuiParamBrowser::layoutCustomRow()
     };
 
     place(tempoLabel, 44);
-    place(tempoSlider, 104);
+    place(tempoSlider, 92);
     place(followDawToggle, 84);
     group();
     place(barsLabel, 34);
@@ -1832,16 +1858,19 @@ void GuiParamBrowser::layoutCustomRow()
 
     group();
     place(keyLabel, 30);
-    place(keySlider, 150);
+    place(keySlider, 124);
     group();
     place(cyclesLabel, 56);
     place(cyclesBox, 56);
     group();
     place(zoomLabel, 56);
-    place(zoomBox, 72);
+    place(zoomBox, 64);
     group();
     place(fpsLabel, 30);
     place(fpsBox, 64);
+    group();
+    place(drawStyleLabel, 30);
+    place(drawStyleBox, 130);
 }
 
 // ----------------------------------------------------------------------------
@@ -2394,6 +2423,22 @@ void GuiParamBrowser::drawWave(juce::Graphics& g, juce::Rectangle<int> area, con
 
     // 縦の拡大率。枠の高さは変えず、波形の振れ幅だけを伸ばす。
     const float zoom = (float)item.player.zoom();
+
+    // 3D (4.5.0)。窓の右端を今として、前へ奥に並べる。L / R は分けず、真ん中だけを描く
+    const auto style = wave3DStyleFromIndex(ctx.audioProcessor.browserDrawStyle);
+
+    if (style != Wave3DStyle::flat)
+    {
+        const int points = juce::jlimit(48, 256, area.getWidth());
+
+        item.rows3d.update(m_rowMaker, item.wave, style, (size_t)(start + window),
+            GuiStageWave::cycleChoices[(size_t)cycleIndex], points);
+
+        Wave3DRows::paint(g, area, 0, item.rows3d.rows(), style, zoom,
+            GuiColor::GenWave::LineM, GuiColor::GenWave::Bg, GuiColor::GenWave::Axis, GuiColor::GenWave::HintText);
+
+        return;
+    }
 
     GuiColor::Entry* const colours[] = {
         &GuiColor::GenWave::LineL, &GuiColor::GenWave::LineM, &GuiColor::GenWave::LineR,

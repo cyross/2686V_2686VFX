@@ -27,8 +27,7 @@ namespace
 
 	constexpr float textSize = 12.0f;
 
-	// 奥ほど薄くする。いちばん奥の濃さ
-	constexpr float backAlpha = 0.3f;
+	constexpr float backAlpha = Wave3DPaint::backAlpha;
 
 	// モードの切り替えはひとまとまりにする
 	constexpr int modeRadioGroup = 0x3d3d;
@@ -225,62 +224,9 @@ void GuiWave3D::pushCycle()
 // ---------------------------------------------------------------------------
 // 描く
 // ---------------------------------------------------------------------------
-juce::Point<float> GuiWave3D::Frame::at(float depth, float x, float value) const
-{
-	return { area.getX() + depth * depthDx + x * rowWidth,
-		baseY(depth) - value * (bipolar ? rowHeight * 0.5f : rowHeight) };
-}
-
-float GuiWave3D::Frame::baseY(float depth) const
-{
-	const float front = bipolar ? area.getBottom() - rowHeight * 0.5f : area.getBottom();
-
-	return front - depth * depthDy;
-}
-
 GuiWave3D::Frame GuiWave3D::makeFrame(bool bipolar) const
 {
-	Frame f;
-
-	f.area = plotArea().toFloat();
-	f.depthDx = f.area.getWidth() * 0.22f;
-	f.depthDy = f.area.getHeight() * 0.5f;
-	f.rowWidth = f.area.getWidth() - f.depthDx;
-	f.rowHeight = f.area.getHeight() * (bipolar ? 0.4f : 0.45f);
-	f.bipolar = bipolar;
-
-	return f;
-}
-
-void GuiWave3D::drawRow(juce::Graphics& g, const Frame& frame, float depth, const std::vector<float>& values, juce::Colour colour, float thickness) const
-{
-	if (values.size() < 2) return;
-
-	juce::Path line;
-	const int n = (int)values.size();
-
-	for (int i = 0; i < n; ++i)
-	{
-		const auto p = frame.at(depth, (float)i / (float)(n - 1), values[(size_t)i]);
-
-		if (i == 0) line.startNewSubPath(p);
-		else line.lineTo(p);
-	}
-
-	// 線の下を面の地で塗り、奥の段を隠す (手前の段が奥を覆って立体に見える)
-	const float floorY = frame.bipolar ? frame.baseY(depth) + frame.rowHeight * 0.5f : frame.baseY(depth);
-
-	juce::Path cover(line);
-
-	cover.lineTo(frame.at(depth, 1.0f, 0.0f).withY(floorY));
-	cover.lineTo(frame.at(depth, 0.0f, 0.0f).withY(floorY));
-	cover.closeSubPath();
-
-	g.setColour(GuiColor::Wave3D::PlotBg);
-	g.fillPath(cover);
-
-	g.setColour(colour);
-	g.strokePath(line, juce::PathStrokeType(thickness));
+	return Wave3DPaint::makeFrame(plotArea().toFloat(), bipolar);
 }
 
 void GuiWave3D::drawAxes(juce::Graphics& g, const Frame& frame) const
@@ -446,7 +392,7 @@ void GuiWave3D::paintWavetable(juce::Graphics& g)
 			colour = GuiColor::Wave3D::Line.get().withMultipliedAlpha(1.0f - depth * (1.0f - backAlpha));
 		}
 
-		drawRow(g, frame, depth, values, colour, thickness);
+		Wave3DPaint::drawRow(g, frame, depth, values, colour, thickness, GuiColor::Wave3D::PlotBg);
 	}
 
 	drawAxes(g, frame);
@@ -486,7 +432,7 @@ void GuiWave3D::paintHistory(juce::Graphics& g)
 			const float depth = (float)k / (float)(historyRows - 1);
 			const auto colour = GuiColor::Wave3D::Line.get().withMultipliedAlpha(1.0f - depth * (1.0f - backAlpha));
 
-			drawRow(g, frame, depth, m_rows[(size_t)k], colour, k == 0 ? 1.8f : 1.1f);
+			Wave3DPaint::drawRow(g, frame, depth, m_rows[(size_t)k], colour, k == 0 ? 1.8f : 1.1f, GuiColor::Wave3D::PlotBg);
 		}
 	}
 

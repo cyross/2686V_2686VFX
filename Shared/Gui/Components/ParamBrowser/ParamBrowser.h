@@ -9,6 +9,7 @@
 
 #include "../GenWave/GenWavePlayer.h"
 #include "../GenWave/GenWaveRender.h"
+#include "../Wave3D/Wave3DRows.h"
 #include "Shared/Core/Gui/GuiContext.h"
 
 // ============================================================================
@@ -34,6 +35,9 @@
 // 表示倍率・FPS) を「フォルダ…」の行 (書き出すときは名前の行) の下の 1 行で選ぶ。
 // 全フォルダ共通で、設定ファイルへ保存する。SETTINGS で自動生成を入れておくと、
 // フォルダを開いたときにプレビューが揃っていなければ全部を作る。
+//
+// 4.5.0 から、同じ行の「描画」でパラメータファイルの行のプレビューを 2D・ウォーターフォール・
+// 3D オシロから選べる (Wave3DRows)。波形ファイル・音声ファイルの止め絵は 2D のまま。
 class GuiParamBrowser : public juce::Component, private juce::Timer
 {
 public:
@@ -145,6 +149,9 @@ public:
 
         // 一時停止・コマ送り・縦の拡大率。行ごとに持つ。
         GenWavePlayer player;
+
+        // 描画を 3D にしたときの段 (4.5.0)。wave を入れ替えたら捨てる
+        mutable Wave3DRows rows3d;
 
         // プレビューを用意したかどうか。開いた時点で全部を用意すると、
         // 件数が多いフォルダで待たされる。出す行のぶんだけ用意する。
@@ -273,6 +280,13 @@ private:
 
     juce::Label fpsLabel;
     juce::ComboBox fpsBox;
+
+    // 描画 (2D / ウォーターフォール / 3D オシロ。4.5.0)
+    juce::Label drawStyleLabel;
+    juce::ComboBox drawStyleBox;
+
+    // 3D の段を作る道具 (行で使い回す)
+    Wave3DRowMaker m_rowMaker;
 
     // 区分のあいだの縦線 (resized で決める)
     std::vector<juce::Rectangle<int>> m_dividers;
