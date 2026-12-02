@@ -1154,7 +1154,8 @@ TEST_CASE("ファイルブラウザー: 「すべて停止」は ■ / ▶ の�
 TEST_CASE("生成過程プレビュー: 開くボタンの見出しの上に横の区切り線の余裕がある (4.4.1)")
 {
 	CHECK(GuiGenWave::separatorGap == GuiGenWave::separatorPad * 2 + GuiGenWave::separatorHeight);
-	CHECK(GuiGenWave::totalHeight == GuiGenWave::separatorGap + GuiGenWave::labelHeight + GuiGenWave::gap + GuiGenWave::buttonHeight);
+	// 4.5.0 で、その下に 3D 波形表示のボタンが 1 つ増えた
+	CHECK(GuiGenWave::totalHeight == GuiGenWave::separatorGap + GuiGenWave::labelHeight + (GuiGenWave::gap + GuiGenWave::buttonHeight) * 2);
 
 	auto processor = std::make_unique<AudioPlugin2686V>();
 

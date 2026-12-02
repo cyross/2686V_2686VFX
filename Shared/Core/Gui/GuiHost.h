@@ -11,6 +11,7 @@
 #include "./GuiLiveGraph.h"
 #include "./GuiParamTouch.h"
 #include "../Synth/WtModWave.h"
+#include "../Synth/WtPlusWave.h"
 #include "../Synth/StepTable.h"
 #include "../Synth/StepTableUndo.h"
 #include "../Processor/ProcessorPattern.h"
@@ -328,6 +329,10 @@ public:
     // メッセージスレッドから呼ぶこと。音源を持たないプラグインは nullptr を返す。
     virtual std::unique_ptr<GuiStageRig> createStageRig(double sampleRate, StageSwitch::Mask off,
         bool noModulation, int voices) = 0;
+
+    // 3D 波形表示 (4.5.0) のウェーブテーブルが読む、WT+ の 32 スロット。
+    // WT+ を持たないプラグインは nullptr のまま。メッセージスレッドから読むこと
+    virtual const WtPlusWaveSlots* wtPlusWaveSlotsForView() const { return nullptr; }
 };
 
 // プリセット / チャンネルパラメータを読み書きするあいだ置いておく。

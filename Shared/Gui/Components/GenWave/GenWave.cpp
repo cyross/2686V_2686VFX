@@ -1,6 +1,7 @@
 ﻿#include "./GenWave.h"
 
 #include "Shared/Core/Editor/EditorStageWaveText.h"
+#include "Shared/Core/Editor/EditorWave3DText.h"
 #include "Shared/Core/Gui/GuiColor.h"
 
 GuiGenWave::GuiGenWave(const GuiContext& context) : ctx(context),
@@ -11,6 +12,7 @@ GuiGenWave::GuiGenWave(const GuiContext& context) : ctx(context),
 GuiGenWave::~GuiGenWave()
 {
     m_window = nullptr;
+    m_wave3d = nullptr;
 }
 
 void GuiGenWave::setup(juce::Component& parent)
@@ -29,6 +31,13 @@ void GuiGenWave::setup(juce::Component& parent)
     openBtn.onClick = [this] { setWindowOpen(!isWindowOpen()); };
     addAndMakeVisible(openBtn);
 
+    wave3dBtn.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
+    wave3dBtn.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
+    wave3dBtn.setColour(juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
+    wave3dBtn.setTooltip(EditorGuiText::Wave3D::openTooltip);
+    wave3dBtn.onClick = [this] { setWave3DOpen(!isWave3DOpen()); };
+    addAndMakeVisible(wave3dBtn);
+
     updateButton();
 }
 
@@ -41,6 +50,7 @@ void GuiGenWave::resized()
 {
     title.setBounds(0, separatorGap, getWidth(), labelHeight);
     openBtn.setBounds(0, separatorGap + labelHeight + gap, getWidth(), buttonHeight);
+    wave3dBtn.setBounds(0, openBtn.getBottom() + gap, getWidth(), buttonHeight);
 }
 
 // 見出しの上に横の区切り線 (オフホワイト) を引く。上下に separatorPad の余裕
@@ -83,6 +93,36 @@ void GuiGenWave::setWindowOpen(bool open)
     updateButton();
 }
 
+void GuiGenWave::setWave3DOpen(bool open)
+{
+    if (open == isWave3DOpen()) {
+        if (open) m_wave3d->toFront(true);
+
+        return;
+    }
+
+    if (open)
+    {
+        juce::Component::SafePointer<GuiGenWave> safe(this);
+
+        // 閉じるボタンからは、窓を捨てる前に呼び出し元を抜けるよう、後で閉じる
+        m_wave3d = std::make_unique<GuiWave3DWindow>(ctx, [safe] {
+            juce::MessageManager::callAsync([safe] {
+                if (safe != nullptr) safe->setWave3DOpen(false);
+            });
+        });
+
+        m_wave3d->setVisible(true);
+        m_wave3d->toFront(true);
+    }
+    else
+    {
+        m_wave3d = nullptr;
+    }
+
+    updateButton();
+}
+
 void GuiGenWave::requestGenerate()
 {
     setWindowOpen(true);
@@ -93,4 +133,5 @@ void GuiGenWave::requestGenerate()
 void GuiGenWave::updateButton()
 {
     openBtn.setButtonText(isWindowOpen() ? EditorGuiText::StageWave::close : EditorGuiText::StageWave::open);
+    wave3dBtn.setButtonText(isWave3DOpen() ? EditorGuiText::Wave3D::close : EditorGuiText::Wave3D::open);
 }

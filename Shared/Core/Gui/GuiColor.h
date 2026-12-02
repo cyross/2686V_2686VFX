@@ -551,6 +551,19 @@ namespace GuiColor {
 		inline Entry WindowControlAccent{ "GenWave.WindowControlAccent", []() -> juce::Colour { return Palette::MikuPink; } };
 	};
 
+	namespace Wave3D {
+		// 3D 波形表示 (4.5.0)。窓の地と、線を描く面
+		inline Entry WindowBg{ "Wave3D.WindowBg", []() -> juce::Colour { return juce::Colour(0xff16161d); } };
+		inline Entry PlotBg{ "Wave3D.PlotBg", []() -> juce::Colour { return juce::Colour(0xff0d0d12); } };
+		// 線。奥ほど薄くする (手前が濃い)
+		inline Entry Line{ "Wave3D.Line", []() -> juce::Colour { return juce::Colours::green.brighter(0.5f); } };
+		// ウェーブテーブルの、いま鳴らしているスロット
+		inline Entry CurrentSlot{ "Wave3D.CurrentSlot", []() -> juce::Colour { return Palette::MikuPink; } };
+		// 軸と目盛り、その字
+		inline Entry Axis{ "Wave3D.Axis", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.35f); } };
+		inline Entry AxisText{ "Wave3D.AxisText", []() -> juce::Colour { return Palette::OffWhite; } };
+	};
+
 	namespace WaveFile {
 		// 波形メモリの読み込みボタン。WT と WT2 を見分けられるよう、
 		// 白に寄せた淡い色で塗り分ける。文字はボタンの既定 (オフブラック)。

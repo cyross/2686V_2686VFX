@@ -1,0 +1,572 @@
+﻿#include "./Wave3D.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "./Wave3DMath.h"
+#include "Shared/Core/Editor/EditorWave3DText.h"
+#include "Shared/Core/Processor/ProcessorKeys.h"
+#include "Shared/Processor/WtPlus/ProcessorWtPlusKeys.h"
+
+namespace
+{
+	constexpr int margin = 8;
+	constexpr int barHeight = 28;
+	constexpr int gap = 6;
+
+	constexpr int wavetableButtonWidth = 150;
+	constexpr int waterfallButtonWidth = 160;
+	constexpr int cyclesButtonWidth = 110;
+	constexpr int pauseButtonWidth = 90;
+
+	// 描く面の周りに空ける余裕 (左は縦の軸の字、右は奥行きの目盛り、下は横の軸の字)
+	constexpr int plotLeft = 64;
+	constexpr int plotRight = 150;
+	constexpr int plotTop = 30;
+	constexpr int plotBottom = 46;
+
+	constexpr float textSize = 12.0f;
+
+	// 奥ほど薄くする。いちばん奥の濃さ
+	constexpr float backAlpha = 0.3f;
+
+	// モードの切り替えはひとまとまりにする
+	constexpr int modeRadioGroup = 0x3d3d;
+}
+
+GuiWave3D::GuiWave3D(const GuiContext& context) : ctx(context)
+{
+	m_fftData.assign((size_t)fftSize * 2, 0.0f);
+	m_samples.assign((size_t)pitchSamples, 0.0f);
+
+	juce::dsp::WindowingFunction<float>::fillWindowingTables(m_window.data(), (size_t)fftSize,
+		juce::dsp::WindowingFunction<float>::hann, false);
+
+	const auto setupMode = [this](juce::TextButton& button, const juce::String& text, const juce::String& tip, Mode mode) {
+		button.setButtonText(text);
+		button.setTooltip(tip);
+		button.setRadioGroupId(modeRadioGroup);
+		button.onClick = [this, mode] { setMode(mode); };
+		addAndMakeVisible(button);
+	};
+
+	setupMode(wavetableBtn, EditorGuiText::Wave3D::modeWavetable,
+		hasWavetable() ? EditorGuiText::Wave3D::modeWavetableTooltip.get() : EditorGuiText::Wave3D::modeWavetableMissing.get(), Mode::wavetable);
+	setupMode(waterfallBtn, EditorGuiText::Wave3D::modeWaterfall, EditorGuiText::Wave3D::modeWaterfallTooltip, Mode::waterfall);
+	setupMode(cyclesBtn, EditorGuiText::Wave3D::modeCycles, EditorGuiText::Wave3D::modeCyclesTooltip, Mode::cycles);
+
+	wavetableBtn.setEnabled(hasWavetable());
+
+	pauseBtn.onClick = [this] {
+		m_paused = !m_paused;
+		updateButtons();
+	};
+	addAndMakeVisible(pauseBtn);
+
+	// 窓を開いているあいだは、メーターを切っていても音を書いてもらう
+	ctx.audioProcessor.levelMeterFeed.wave3d.store(true, std::memory_order_relaxed);
+
+	updateButtons();
+
+	startTimerHz(framesPerSecond);
+}
+
+GuiWave3D::~GuiWave3D()
+{
+	stopTimer();
+
+	ctx.audioProcessor.levelMeterFeed.wave3d.store(false, std::memory_order_relaxed);
+}
+
+bool GuiWave3D::hasWavetable() const
+{
+	return ctx.audioProcessor.wtPlusWaveSlotsForView() != nullptr;
+}
+
+void GuiWave3D::setMode(Mode mode)
+{
+	if (mode == Mode::wavetable && !hasWavetable()) mode = Mode::waterfall;
+
+	if (mode != m_mode)
+	{
+		m_mode = mode;
+
+		// 絵が変われば、奥へ送ってきた段の意味も変わる
+		m_rows.clear();
+		m_rowTimes.clear();
+		m_detectedHz = 0.0;
+	}
+
+	updateButtons();
+	repaint();
+}
+
+void GuiWave3D::updateButtons()
+{
+	const auto style = [](juce::TextButton& button, bool on) {
+		button.setToggleState(on, juce::dontSendNotification);
+		button.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::CycleBg);
+		button.setColour(juce::TextButton::buttonOnColourId, GuiColor::GenWave::CycleBgOn);
+		button.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::CycleText);
+		button.setColour(juce::TextButton::textColourOnId, GuiColor::GenWave::CycleTextOn);
+	};
+
+	style(wavetableBtn, m_mode == Mode::wavetable);
+	style(waterfallBtn, m_mode == Mode::waterfall);
+	style(cyclesBtn, m_mode == Mode::cycles);
+
+	pauseBtn.setButtonText(m_paused ? EditorGuiText::Wave3D::resume : EditorGuiText::Wave3D::pause);
+	pauseBtn.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
+	pauseBtn.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
+
+	// ウェーブテーブルは時間を送らないので、止める意味が無い
+	pauseBtn.setEnabled(m_mode != Mode::wavetable);
+}
+
+void GuiWave3D::resized()
+{
+	int x = margin;
+
+	wavetableBtn.setBounds(x, margin, wavetableButtonWidth, barHeight);
+	x += wavetableButtonWidth + gap;
+	waterfallBtn.setBounds(x, margin, waterfallButtonWidth, barHeight);
+	x += waterfallButtonWidth + gap;
+	cyclesBtn.setBounds(x, margin, cyclesButtonWidth, barHeight);
+	x += cyclesButtonWidth + gap * 3;
+	pauseBtn.setBounds(x, margin, pauseButtonWidth, barHeight);
+}
+
+juce::Rectangle<int> GuiWave3D::plotArea() const
+{
+	auto area = getLocalBounds();
+
+	area.removeFromTop(margin + barHeight + plotTop);
+	area.removeFromLeft(plotLeft);
+	area.removeFromRight(plotRight);
+	area.removeFromBottom(plotBottom);
+
+	return area;
+}
+
+// ---------------------------------------------------------------------------
+// 時間を進める
+// ---------------------------------------------------------------------------
+void GuiWave3D::tick()
+{
+	if (m_mode == Mode::wavetable)
+	{
+		// スロットを動かしたり読み込んだりしたら追う
+		repaint();
+
+		return;
+	}
+
+	if (m_paused) return;
+
+	if (m_mode == Mode::waterfall) pushWaterfall();
+	else pushCycle();
+
+	repaint();
+}
+
+void GuiWave3D::pushRow(std::vector<float> row)
+{
+	m_rows.push_front(std::move(row));
+	m_rowTimes.push_front(juce::Time::getMillisecondCounterHiRes());
+
+	while ((int)m_rows.size() > historyRows)
+	{
+		m_rows.pop_back();
+		m_rowTimes.pop_back();
+	}
+}
+
+void GuiWave3D::pushWaterfall()
+{
+	const auto& feed = ctx.audioProcessor.levelMeterFeed;
+	const double rate = feed.sampleRate.load(std::memory_order_relaxed);
+
+	feed.copyLatest(m_fftData.data(), fftSize);
+
+	for (int i = 0; i < fftSize; ++i) m_fftData[(size_t)i] *= m_window[(size_t)i];
+
+	std::fill(m_fftData.begin() + fftSize, m_fftData.end(), 0.0f);
+
+	m_fft.performFrequencyOnlyForwardTransform(m_fftData.data(), true);
+
+	// 正弦波の振幅がそのまま読めるようにする (Hann の和は fftSize / 2、実数の正弦波は半分ずつ)
+	const float scale = 4.0f / (float)fftSize;
+	const int bins = fftSize / 2;
+
+	for (int i = 0; i < bins; ++i) m_fftData[(size_t)i] *= scale;
+
+	pushRow(Wave3DMath::spectrumRow(m_fftData.data(), bins, rate, fftSize, spectrumColumns));
+}
+
+void GuiWave3D::pushCycle()
+{
+	const auto& feed = ctx.audioProcessor.levelMeterFeed;
+	const double rate = feed.sampleRate.load(std::memory_order_relaxed);
+
+	feed.copyLatest(m_samples.data(), pitchSamples);
+
+	const double period = Wave3DMath::detectPeriod(m_samples.data(), pitchSamples, rate);
+
+	auto cycle = Wave3DMath::latestCycle(m_samples.data(), pitchSamples, period, cyclePoints);
+
+	m_detectedHz = (period > 0.0 && !cycle.empty()) ? rate / period : 0.0;
+
+	// 高さが分からないとき (無音・雑音) は平らな段を送る。時間の目盛りは崩さない
+	if (cycle.empty()) cycle.assign((size_t)cyclePoints, 0.0f);
+
+	pushRow(std::move(cycle));
+}
+
+// ---------------------------------------------------------------------------
+// 描く
+// ---------------------------------------------------------------------------
+juce::Point<float> GuiWave3D::Frame::at(float depth, float x, float value) const
+{
+	return { area.getX() + depth * depthDx + x * rowWidth,
+		baseY(depth) - value * (bipolar ? rowHeight * 0.5f : rowHeight) };
+}
+
+float GuiWave3D::Frame::baseY(float depth) const
+{
+	const float front = bipolar ? area.getBottom() - rowHeight * 0.5f : area.getBottom();
+
+	return front - depth * depthDy;
+}
+
+GuiWave3D::Frame GuiWave3D::makeFrame(bool bipolar) const
+{
+	Frame f;
+
+	f.area = plotArea().toFloat();
+	f.depthDx = f.area.getWidth() * 0.22f;
+	f.depthDy = f.area.getHeight() * 0.5f;
+	f.rowWidth = f.area.getWidth() - f.depthDx;
+	f.rowHeight = f.area.getHeight() * (bipolar ? 0.4f : 0.45f);
+	f.bipolar = bipolar;
+
+	return f;
+}
+
+void GuiWave3D::drawRow(juce::Graphics& g, const Frame& frame, float depth, const std::vector<float>& values, juce::Colour colour, float thickness) const
+{
+	if (values.size() < 2) return;
+
+	juce::Path line;
+	const int n = (int)values.size();
+
+	for (int i = 0; i < n; ++i)
+	{
+		const auto p = frame.at(depth, (float)i / (float)(n - 1), values[(size_t)i]);
+
+		if (i == 0) line.startNewSubPath(p);
+		else line.lineTo(p);
+	}
+
+	// 線の下を面の地で塗り、奥の段を隠す (手前の段が奥を覆って立体に見える)
+	const float floorY = frame.bipolar ? frame.baseY(depth) + frame.rowHeight * 0.5f : frame.baseY(depth);
+
+	juce::Path cover(line);
+
+	cover.lineTo(frame.at(depth, 1.0f, 0.0f).withY(floorY));
+	cover.lineTo(frame.at(depth, 0.0f, 0.0f).withY(floorY));
+	cover.closeSubPath();
+
+	g.setColour(GuiColor::Wave3D::PlotBg);
+	g.fillPath(cover);
+
+	g.setColour(colour);
+	g.strokePath(line, juce::PathStrokeType(thickness));
+}
+
+void GuiWave3D::drawAxes(juce::Graphics& g, const Frame& frame) const
+{
+	const float low = frame.bipolar ? -1.0f : 0.0f;
+
+	g.setColour(GuiColor::Wave3D::Axis);
+
+	// 手前の段の床と、奥へ向かう左右の辺
+	g.drawLine(juce::Line<float>(frame.at(0.0f, 0.0f, low), frame.at(0.0f, 1.0f, low)), 1.0f);
+	g.drawLine(juce::Line<float>(frame.at(0.0f, 0.0f, low), frame.at(1.0f, 0.0f, low)), 1.0f);
+	g.drawLine(juce::Line<float>(frame.at(0.0f, 1.0f, low), frame.at(1.0f, 1.0f, low)), 1.0f);
+
+	// 縦の軸 (手前の左端)
+	g.drawLine(juce::Line<float>(frame.at(0.0f, 0.0f, low), frame.at(0.0f, 0.0f, 1.0f)), 1.0f);
+
+	g.setFont(juce::FontOptions(textSize));
+
+	// 縦の目盛り
+	const auto vTick = [&](float value, const juce::String& text) {
+		const auto p = frame.at(0.0f, 0.0f, value);
+
+		g.setColour(GuiColor::Wave3D::Axis);
+		g.drawLine(p.x - 4.0f, p.y, p.x, p.y, 1.0f);
+		g.setColour(GuiColor::Wave3D::AxisText);
+		g.drawText(text, juce::Rectangle<float>(p.x - 60.0f, p.y - 8.0f, 54.0f, 16.0f), juce::Justification::centredRight, false);
+	};
+
+	// 横の目盛り
+	const auto hTick = [&](float x, const juce::String& text) {
+		const auto p = frame.at(0.0f, x, low);
+
+		g.setColour(GuiColor::Wave3D::Axis);
+		g.drawLine(p.x, p.y, p.x, p.y + 4.0f, 1.0f);
+		g.setColour(GuiColor::Wave3D::AxisText);
+		g.drawText(text, juce::Rectangle<float>(p.x - 40.0f, p.y + 5.0f, 80.0f, 16.0f), juce::Justification::centred, false);
+	};
+
+	juce::String vCaption;
+	juce::String hCaption;
+
+	if (m_mode == Mode::waterfall)
+	{
+		vTick(1.0f, "0 dB");
+		vTick(0.5f, juce::String((int)(Wave3DMath::floorDb * 0.5f)) + " dB");
+		vTick(0.0f, juce::String((int)Wave3DMath::floorDb) + " dB");
+
+		for (const auto& [hz, text] : { std::pair<double, const char*>{ 50.0, "50" }, { 100.0, "100" }, { 500.0, "500" },
+			{ 1000.0, "1k" }, { 5000.0, "5k" }, { 10000.0, "10k" } })
+		{
+			hTick((float)Wave3DMath::frequencyToPosition(hz), juce::String(text) + " Hz");
+		}
+
+		vCaption = EditorGuiText::Wave3D::axisLevel;
+		hCaption = EditorGuiText::Wave3D::axisFrequency;
+	}
+	else
+	{
+		vTick(1.0f, "+1");
+		vTick(0.0f, "0");
+		vTick(-1.0f, "-1");
+
+		hTick(0.0f, juce::String::fromUTF8(u8"0°"));
+		hTick(0.5f, juce::String::fromUTF8(u8"180°"));
+		hTick(1.0f, juce::String::fromUTF8(u8"360°"));
+
+		vCaption = EditorGuiText::Wave3D::axisAmplitude;
+		hCaption = EditorGuiText::Wave3D::axisPhase;
+	}
+
+	g.setColour(GuiColor::Wave3D::AxisText);
+
+	const auto top = frame.at(0.0f, 0.0f, 1.0f);
+	g.drawText(vCaption, juce::Rectangle<float>(top.x - 60.0f, top.y - 26.0f, 120.0f, 16.0f), juce::Justification::centredLeft, false);
+
+	const auto left = frame.at(0.0f, 0.0f, low);
+	const auto right = frame.at(0.0f, 1.0f, low);
+	g.drawText(hCaption, juce::Rectangle<float>(left.x, left.y + 22.0f, right.x - left.x, 16.0f), juce::Justification::centred, false);
+}
+
+void GuiWave3D::drawDepthTicks(juce::Graphics& g, const Frame& frame, const std::vector<std::pair<float, juce::String>>& ticks) const
+{
+	const float low = frame.bipolar ? -1.0f : 0.0f;
+
+	g.setFont(juce::FontOptions(textSize));
+
+	for (const auto& [depth, text] : ticks)
+	{
+		const auto p = frame.at(depth, 1.0f, low);
+
+		g.setColour(GuiColor::Wave3D::Axis);
+		g.drawLine(p.x, p.y, p.x + 6.0f, p.y, 1.0f);
+		g.setColour(GuiColor::Wave3D::AxisText);
+		g.drawText(text, juce::Rectangle<float>(p.x + 9.0f, p.y - 8.0f, (float)plotRight - 12.0f, 16.0f), juce::Justification::centredLeft, false);
+	}
+
+	// 奥行きの軸の見出し。いちばん奥の端の上に置く
+	const auto back = frame.at(1.0f, 1.0f, low);
+
+	g.setColour(GuiColor::Wave3D::AxisText);
+	g.setFont(juce::FontOptions(textSize, juce::Font::bold));
+	g.drawText(m_mode == Mode::wavetable ? EditorGuiText::Wave3D::axisSlot.get() : EditorGuiText::Wave3D::axisTime.get(),
+		juce::Rectangle<float>(back.x - 40.0f, back.y - 34.0f, (float)plotRight + 40.0f, 16.0f), juce::Justification::centredLeft, false);
+}
+
+void GuiWave3D::paint(juce::Graphics& g)
+{
+	g.fillAll(GuiColor::Wave3D::WindowBg);
+
+	g.setColour(GuiColor::Wave3D::PlotBg);
+	g.fillRect(getLocalBounds().withTrimmedTop(margin * 2 + barHeight));
+
+	if (m_mode == Mode::wavetable) paintWavetable(g);
+	else paintHistory(g);
+}
+
+void GuiWave3D::paintWavetable(juce::Graphics& g)
+{
+	const auto* slots = ctx.audioProcessor.wtPlusWaveSlotsForView();
+	const auto frame = makeFrame(true);
+
+	if (slots == nullptr) return;
+
+	int current = 0;
+
+	if (auto* value = ctx.apvts.getRawParameterValue(WtPlusPrKey::prefix + CPK::Wt::slot))
+	{
+		current = juce::jlimit(0, Global::WtPlus::slots - 1, (int)std::lround(value->load()));
+	}
+
+	const int count = Global::WtPlus::slots;
+	bool any = false;
+
+	juce::Graphics::ScopedSaveState clip(g);
+
+	g.reduceClipRegion(getLocalBounds().withTrimmedTop(margin * 2 + barHeight));
+
+	// 奥から順に描き、手前の段で奥を覆う
+	for (int i = count - 1; i >= 0; --i)
+	{
+		const float depth = (float)i / (float)(count - 1);
+		const auto& slot = (*slots)[(size_t)i];
+		const bool loaded = !slot.data.empty();
+
+		any = any || loaded;
+
+		// 読み込んでいないスロットは描かない (平らな線が並ぶと形が読みにくい)。
+		// 鳴らしているスロットだけは、空でも平らな線で場所を示す
+		if (!loaded && i != current) continue;
+
+		const auto values = loaded ? Wave3DMath::resample(slot.data, cyclePoints) : std::vector<float>((size_t)cyclePoints, 0.0f);
+
+		juce::Colour colour;
+		float thickness = 1.1f;
+
+		if (i == current)
+		{
+			colour = GuiColor::Wave3D::CurrentSlot;
+			thickness = 2.2f;
+		}
+		else
+		{
+			colour = GuiColor::Wave3D::Line.get().withMultipliedAlpha(1.0f - depth * (1.0f - backAlpha));
+		}
+
+		drawRow(g, frame, depth, values, colour, thickness);
+	}
+
+	drawAxes(g, frame);
+
+	std::vector<std::pair<float, juce::String>> ticks;
+
+	for (int slot : { 1, 8, 16, 24, 32 })
+	{
+		ticks.push_back({ (float)(slot - 1) / (float)(count - 1), EditorGuiText::Wave3D::slotPrefix.get() + juce::String(slot) });
+	}
+
+	drawDepthTicks(g, frame, ticks);
+
+	g.setColour(GuiColor::Wave3D::AxisText);
+	g.setFont(juce::FontOptions(textSize));
+
+	const auto info = juce::Rectangle<int>(margin, margin * 2 + barHeight, getWidth() - margin * 2, 18);
+
+	g.drawText(any ? EditorGuiText::Wave3D::currentSlot.get() + juce::String(current + 1)
+		: EditorGuiText::Wave3D::emptySlots.get(), info, juce::Justification::centredRight, false);
+}
+
+void GuiWave3D::paintHistory(juce::Graphics& g)
+{
+	const bool bipolar = (m_mode == Mode::cycles);
+	const auto frame = makeFrame(bipolar);
+
+	{
+		juce::Graphics::ScopedSaveState clip(g);
+
+		g.reduceClipRegion(getLocalBounds().withTrimmedTop(margin * 2 + barHeight));
+
+		const int n = (int)m_rows.size();
+
+		for (int k = n - 1; k >= 0; --k)
+		{
+			const float depth = (float)k / (float)(historyRows - 1);
+			const auto colour = GuiColor::Wave3D::Line.get().withMultipliedAlpha(1.0f - depth * (1.0f - backAlpha));
+
+			drawRow(g, frame, depth, m_rows[(size_t)k], colour, k == 0 ? 1.8f : 1.1f);
+		}
+	}
+
+	drawAxes(g, frame);
+
+	// 時間の目盛り。段を作った時刻から、0.5 秒おきにいちばん近い段へ付ける
+	std::vector<std::pair<float, juce::String>> ticks;
+
+	const double span = (double)(historyRows - 1) / (double)framesPerSecond;
+
+	// 字が重ならないよう、前の目盛りに近すぎるものは付けない (画面が重くて段の間が空いたとき)
+	constexpr float minTickGap = 0.08f;
+	float lastDepth = -1.0f;
+
+	for (double t = 0.0; t <= span + 1.0e-6; t += 0.5)
+	{
+		float depth = (float)(t / span);
+
+		if (m_rowTimes.size() >= 2)
+		{
+			int nearest = -1;
+			double best = 1.0e9;
+
+			for (int k = 0; k < (int)m_rowTimes.size(); ++k)
+			{
+				const double age = (m_rowTimes.front() - m_rowTimes[(size_t)k]) / 1000.0;
+
+				if (std::abs(age - t) < best)
+				{
+					best = std::abs(age - t);
+					nearest = k;
+				}
+			}
+
+			// 実際の段が足りない (開いたばかり) ときは、決めた速さどおりの位置に置く
+			if (nearest >= 0 && best < 0.1) depth = (float)nearest / (float)(historyRows - 1);
+		}
+
+		depth = juce::jlimit(0.0f, 1.0f, depth);
+
+		if (lastDepth >= 0.0f && depth - lastDepth < minTickGap) continue;
+
+		lastDepth = depth;
+
+		const juce::String text = (t == 0.0 ? juce::String("0") : "-" + juce::String(t, 1)) + EditorGuiText::Wave3D::seconds.get();
+
+		ticks.push_back({ depth, text });
+	}
+
+	drawDepthTicks(g, frame, ticks);
+
+	if (m_mode == Mode::cycles)
+	{
+		g.setColour(GuiColor::Wave3D::AxisText);
+		g.setFont(juce::FontOptions(textSize));
+
+		const auto info = juce::Rectangle<int>(margin, margin * 2 + barHeight, getWidth() - margin * 2, 18);
+
+		g.drawText(m_detectedHz > 0.0 ? EditorGuiText::Wave3D::pitchFound.get() + juce::String(m_detectedHz, 1) + " Hz"
+			: EditorGuiText::Wave3D::pitchMissing.get(), info, juce::Justification::centredRight, false);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 窓
+// ---------------------------------------------------------------------------
+GuiWave3DWindow::GuiWave3DWindow(const GuiContext& context, std::function<void()> onClose)
+	: juce::DocumentWindow(EditorGuiText::Wave3D::windowTitle, GuiColor::Wave3D::WindowBg, juce::DocumentWindow::closeButton),
+	m_onClose(std::move(onClose))
+{
+	auto content = std::make_unique<GuiWave3D>(context);
+
+	m_content = content.get();
+	m_content->setSize(GuiWave3D::contentWidth, GuiWave3D::contentHeight);
+
+	setUsingNativeTitleBar(true);
+	setContentOwned(content.release(), true);
+
+	setResizable(true, false);
+	setResizeLimits(GuiWave3D::minWidth, GuiWave3D::minHeight, 4000, 3000);
+
+	centreWithSize(getWidth(), getHeight());
+}

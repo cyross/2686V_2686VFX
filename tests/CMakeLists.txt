@@ -301,7 +301,8 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/PcmOneSecGuiTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/ParamModTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/InitRedrawTest.cpp"
-            "${CMAKE_CURRENT_SOURCE_DIR}/gui/StageWaveTest.cpp")
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/StageWaveTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/Wave3DTest.cpp")
     endif()
 
     target_link_libraries(${CY_GUI_TEST} PRIVATE ${CY_PLUGIN})

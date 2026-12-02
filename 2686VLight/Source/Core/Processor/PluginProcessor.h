@@ -827,6 +827,8 @@ public:
 
     // 生成中の波形の窓 (4.4.0) の音源一式
     std::unique_ptr<GuiStageRig> createStageRig(double sampleRate, StageSwitch::Mask off, bool noModulation, int voices) override;
+    // 3D 波形表示 (4.5.0) のウェーブテーブルが読む WT+ の 32 スロット
+    const WtPlusWaveSlots* wtPlusWaveSlotsForView() const override { return &wtPlusWaves; }
 
     // --- Preset I/O ---
     void savePreset(const juce::File& file);
