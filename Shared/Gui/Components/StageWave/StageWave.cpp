@@ -1254,7 +1254,7 @@ void GuiStageWave::drawView(juce::Graphics& g, juce::Rectangle<int> area, const 
 			rows.update(m_rowMaker, *wave, style, (size_t)(start + window), cycles, points);
 
 			rows.paint(g, inner, 12, style, m_player.zoom(),
-				GuiColor::GenWave::LineM, GuiColor::GenWave::Axis, GuiColor::GenWave::HintText);
+				GuiColor::Wave3D::PreviewLine, GuiColor::Wave3D::PreviewAxis, GuiColor::Wave3D::PreviewText);
 		}
 		else
 		{

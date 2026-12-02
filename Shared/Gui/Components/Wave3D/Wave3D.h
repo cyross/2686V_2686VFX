@@ -9,12 +9,14 @@
 
 #include "Shared/Core/Gui/GuiColor.h"
 #include "Shared/Core/Gui/GuiContext.h"
+#include "Shared/Gui/Components/Wallpaper/Wallpaper.h"
 #include "./Wave3DPaint.h"
 
 // ============================================================================
 // 3D 波形表示 (4.5.0)
 // ============================================================================
-// 線を奥へ重ねて立体に見せる窓。上の切り替えで 3 つの絵を選ぶ。
+// 線を奥へ重ねて立体に見せる窓。上の「表示」のコンボボックスで 3 つの絵を選ぶ
+// (WT+ の無いプラグインでは、ウェーブテーブルは選べない)。SETTINGS で壁紙を敷ける。
 //
 //   ウェーブテーブル : 横 = 1 周期の位相、縦 = 振幅、奥 = WT+ のスロット (1 が手前)。
 //                      時間の変化ではなく、「スロットを動かしたら音色がどう移るか」の地図
@@ -81,10 +83,12 @@ private:
 	Mode m_mode = Mode::waterfall;
 	bool m_paused = false;
 
-	juce::TextButton wavetableBtn;
-	juce::TextButton waterfallBtn;
-	juce::TextButton cyclesBtn;
+	juce::Label modeLabel;
+	juce::ComboBox modeBox;
 	juce::TextButton pauseBtn;
+
+	// 窓の壁紙 (SETTINGS。4.5.0)。描くたびに場所を見て、変わっていれば読み直す
+	GuiWallpaper m_wallpaper;
 
 	// 時間を奥へ送る絵の段。先頭が手前 (今)。段ごとに作った時刻 (ms) も持つ
 	std::deque<std::vector<float>> m_rows;

@@ -198,7 +198,7 @@ public:
     bool stageLengthDotted = false;
     int stageMidiNote = 60;           // C3
     int stageCycles = 1;              // 枠の幅 (周期の数の選択肢の番号)
-    int stageFps = 30;                // 再生の 1 秒あたりのコマ数 (15 / 30 / 60 / 120)
+    int stageFps = 30;                // 再生の 1 秒あたりのコマ数 (15 / 30 / 60 / 120 / 240。240 は 4.5.0)
     bool stageLoop = true;            // 再生を最後まで行ったら頭へ戻るか
     bool stageReleaseTail = true;     // 最後に離したあとの余韻 (リリース) まで作るか。切ると打鍵の並びの長さで切る
     int stageBeatDiv = 4;             // 1 小節の拍の音符 (4 = 4 分音符, 8 = 8 分音符)
@@ -222,6 +222,10 @@ public:
     // (0=Stretch, 1=Fill, 2=Fit, 3=Original)。空なら壁紙を出さない
     juce::String stageWallpaperPath;
     int stageWallpaperMode = 0;
+
+    // 3D 波形表示の窓の壁紙 (SETTINGS。4.5.0)。並べ方はプラグインの画面の壁紙と同じ。空なら出さない
+    juce::String wave3dWallpaperPath;
+    int wave3dWallpaperMode = 0;
 
     // 生成過程プレビューの枠の描画 (4.5.0。Wave3DStyle の番号。0=2D, 1=ウォーターフォール, 2=3D オシロ)
     int stageDrawStyle = 0;
@@ -256,7 +260,7 @@ public:
     int browserMidiNote = 60;         // C3
     int browserCycles = 1;            // 生成周期 (枠に何周期ぶんを出すか。GuiStageWave::cycleChoices の番号)
     float browserZoom = 1.0f;         // 表示倍率 (x0.1〜x32。GuiZoom::choices の値)
-    int browserFps = 30;              // 再生の 1 秒あたりのコマ数 (15 / 30 / 60 / 120)
+    int browserFps = 30;              // 再生の 1 秒あたりのコマ数 (15 / 30 / 60 / 120 / 240。240 は 4.5.0)
     int browserDrawStyle = 0;         // 行のプレビューの描画 (4.5.0。Wave3DStyle の番号。0=2D)
 
     // フォルダを開いたとき、プレビューが揃っていなければ全部を作る (SETTINGS)。既定は切

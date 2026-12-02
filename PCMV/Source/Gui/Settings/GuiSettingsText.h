@@ -57,6 +57,9 @@ namespace SettingsGuiText
 	static inline const I18n::Text stageWallpaper{ u8"プレビュー壁紙:", u8"Preview wallpaper:" };
 	static inline const I18n::Text stageWallpaperChoose{ u8"生成過程プレビューの壁紙画像ファイルを選択してください", u8"Choose a wallpaper image for the build process preview" };
 	static inline const I18n::Text stageWallpaperMode{ u8"プレビュー壁紙表示スケール:", u8"Preview wallpaper fit:" };
+	static inline const I18n::Text wave3dWallpaper{ u8"3D 表示壁紙:", u8"3D view wallpaper:" };
+	static inline const I18n::Text wave3dWallpaperChoose{ u8"3D 波形表示の壁紙画像ファイルを選択してください", u8"Choose a wallpaper image for the 3D waveform view" };
+	static inline const I18n::Text wave3dWallpaperMode{ u8"3D 表示壁紙表示スケール:", u8"3D view wallpaper fit:" };
 	static inline const I18n::Text browserAutoGenerate{ u8"ファイルブラウザーでフォルダを開いたとき、プレビューが揃っていなければ全部を自動で作る", u8"When the file browser opens a folder, build all previews if any are missing" };
 	static inline const I18n::Text liveGraphFps{ u8"速さ", u8"Rate" };
 	static inline const I18n::Text liveDetune{ u8"MUL/DET・FIX を鳴らしながら反映", u8"Apply MUL/DET and FIX while notes play" };

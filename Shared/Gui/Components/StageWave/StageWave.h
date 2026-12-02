@@ -86,7 +86,8 @@ public:
 	static constexpr std::array<int, 13> tempoPresets{ 60, 80, 90, 100, 110, 120, 130, 140, 150, 160, 174, 180, 200 };
 
 	// 再生の 1 秒あたりのコマ数の選択肢
-	static constexpr std::array<int, 4> fpsChoices{ 15, 30, 60, 120 };
+	// 240 は 4.5.0 で足した
+	static constexpr std::array<int, 5> fpsChoices{ 15, 30, 60, 120, 240 };
 
 	// 拍の音符の選択肢 (4 分音符・8 分音符) と、それぞれの拍の数の既定
 	static constexpr std::array<int, 2> beatNotes{ 4, 8 };

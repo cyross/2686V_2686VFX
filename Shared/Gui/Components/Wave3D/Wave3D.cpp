@@ -14,9 +14,8 @@ namespace
 	constexpr int barHeight = 28;
 	constexpr int gap = 6;
 
-	constexpr int wavetableButtonWidth = 150;
-	constexpr int waterfallButtonWidth = 160;
-	constexpr int cyclesButtonWidth = 110;
+	constexpr int modeLabelWidth = 40;
+	constexpr int modeBoxWidth = 220;
 	constexpr int pauseButtonWidth = 90;
 
 	// 描く面の周りに空ける余裕 (左は縦の軸の字、右は奥行きの目盛り、下は横の軸の字)
@@ -29,8 +28,8 @@ namespace
 
 	constexpr float backAlpha = Wave3DPaint::backAlpha;
 
-	// モードの切り替えはひとまとまりにする
-	constexpr int modeRadioGroup = 0x3d3d;
+	// 選択肢の番号は Mode の値 + 1
+	int modeId(GuiWave3D::Mode mode) { return (int)mode + 1; }
 }
 
 GuiWave3D::GuiWave3D(const GuiContext& context) : ctx(context)
@@ -41,20 +40,21 @@ GuiWave3D::GuiWave3D(const GuiContext& context) : ctx(context)
 	juce::dsp::WindowingFunction<float>::fillWindowingTables(m_window.data(), (size_t)fftSize,
 		juce::dsp::WindowingFunction<float>::hann, false);
 
-	const auto setupMode = [this](juce::TextButton& button, const juce::String& text, const juce::String& tip, Mode mode) {
-		button.setButtonText(text);
-		button.setTooltip(tip);
-		button.setRadioGroupId(modeRadioGroup);
-		button.onClick = [this, mode] { setMode(mode); };
-		addAndMakeVisible(button);
+	// 表示 (絵の選択)。WT+ の無いプラグインでは、ウェーブテーブルを選べなくする
+	modeLabel.setText(EditorGuiText::Wave3D::modeLabel, juce::dontSendNotification);
+	modeLabel.setFont(juce::FontOptions(13.0f));
+	modeLabel.setJustificationType(juce::Justification::centredLeft);
+	addAndMakeVisible(modeLabel);
+
+	modeBox.addItem(hasWavetable() ? EditorGuiText::Wave3D::modeWavetable.get()
+		: EditorGuiText::Wave3D::modeWavetable.get() + " (" + EditorGuiText::Wave3D::modeWavetableMissing.get() + ")", modeId(Mode::wavetable));
+	modeBox.addItem(EditorGuiText::Wave3D::modeWaterfall, modeId(Mode::waterfall));
+	modeBox.addItem(EditorGuiText::Wave3D::modeCycles, modeId(Mode::cycles));
+	modeBox.setItemEnabled(modeId(Mode::wavetable), hasWavetable());
+	modeBox.onChange = [this] {
+		if (modeBox.getSelectedId() > 0) setMode((Mode)(modeBox.getSelectedId() - 1));
 	};
-
-	setupMode(wavetableBtn, EditorGuiText::Wave3D::modeWavetable,
-		hasWavetable() ? EditorGuiText::Wave3D::modeWavetableTooltip.get() : EditorGuiText::Wave3D::modeWavetableMissing.get(), Mode::wavetable);
-	setupMode(waterfallBtn, EditorGuiText::Wave3D::modeWaterfall, EditorGuiText::Wave3D::modeWaterfallTooltip, Mode::waterfall);
-	setupMode(cyclesBtn, EditorGuiText::Wave3D::modeCycles, EditorGuiText::Wave3D::modeCyclesTooltip, Mode::cycles);
-
-	wavetableBtn.setEnabled(hasWavetable());
+	addAndMakeVisible(modeBox);
 
 	pauseBtn.onClick = [this] {
 		m_paused = !m_paused;
@@ -102,17 +102,21 @@ void GuiWave3D::setMode(Mode mode)
 
 void GuiWave3D::updateButtons()
 {
-	const auto style = [](juce::TextButton& button, bool on) {
-		button.setToggleState(on, juce::dontSendNotification);
-		button.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::CycleBg);
-		button.setColour(juce::TextButton::buttonOnColourId, GuiColor::GenWave::CycleBgOn);
-		button.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::CycleText);
-		button.setColour(juce::TextButton::textColourOnId, GuiColor::GenWave::CycleTextOn);
-	};
+	modeBox.setSelectedId(modeId(m_mode), juce::dontSendNotification);
 
-	style(wavetableBtn, m_mode == Mode::wavetable);
-	style(waterfallBtn, m_mode == Mode::waterfall);
-	style(cyclesBtn, m_mode == Mode::cycles);
+	// 選んでいる絵の説明を出す
+	switch (m_mode)
+	{
+	case Mode::wavetable: modeBox.setTooltip(EditorGuiText::Wave3D::modeWavetableTooltip); break;
+	case Mode::waterfall: modeBox.setTooltip(EditorGuiText::Wave3D::modeWaterfallTooltip); break;
+	default: modeBox.setTooltip(EditorGuiText::Wave3D::modeCyclesTooltip); break;
+	}
+
+	modeLabel.setColour(juce::Label::textColourId, GuiColor::Wave3D::AxisText);
+	modeBox.setColour(juce::ComboBox::backgroundColourId, GuiColor::GenWave::WindowControlBg);
+	modeBox.setColour(juce::ComboBox::textColourId, GuiColor::GenWave::WindowControlText);
+	modeBox.setColour(juce::ComboBox::outlineColourId, GuiColor::GenWave::WindowControlOutline);
+	modeBox.setColour(juce::ComboBox::arrowColourId, GuiColor::GenWave::WindowControlText);
 
 	pauseBtn.setButtonText(m_paused ? EditorGuiText::Wave3D::resume : EditorGuiText::Wave3D::pause);
 	pauseBtn.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
@@ -126,12 +130,10 @@ void GuiWave3D::resized()
 {
 	int x = margin;
 
-	wavetableBtn.setBounds(x, margin, wavetableButtonWidth, barHeight);
-	x += wavetableButtonWidth + gap;
-	waterfallBtn.setBounds(x, margin, waterfallButtonWidth, barHeight);
-	x += waterfallButtonWidth + gap;
-	cyclesBtn.setBounds(x, margin, cyclesButtonWidth, barHeight);
-	x += cyclesButtonWidth + gap * 3;
+	modeLabel.setBounds(x, margin, modeLabelWidth, barHeight);
+	x += modeLabelWidth + gap;
+	modeBox.setBounds(x, margin, modeBoxWidth, barHeight);
+	x += modeBoxWidth + gap * 3;
 	pauseBtn.setBounds(x, margin, pauseButtonWidth, barHeight);
 }
 
@@ -152,6 +154,9 @@ juce::Rectangle<int> GuiWave3D::plotArea() const
 // ---------------------------------------------------------------------------
 void GuiWave3D::tick()
 {
+	// SETTINGS で壁紙を変えたら、開いている窓にもすぐ当てる
+	if (m_wallpaper.load(ctx.audioProcessor.wave3dWallpaperPath)) repaint();
+
 	if (m_mode == Mode::wavetable)
 	{
 		// スロットを動かしたり読み込んだりしたら追う
@@ -334,10 +339,17 @@ void GuiWave3D::drawDepthTicks(juce::Graphics& g, const Frame& frame, const std:
 
 void GuiWave3D::paint(juce::Graphics& g)
 {
-	g.fillAll(GuiColor::Wave3D::WindowBg);
+	// 壁紙 (4.5.0)。敷いたときは描く面の地を塗らず、壁紙を見せる
+	// (段の下は面の地で塗って奥を隠すので、山の形が壁紙の上に立って見える)
+	m_wallpaper.load(ctx.audioProcessor.wave3dWallpaperPath);
 
-	g.setColour(GuiColor::Wave3D::PlotBg);
-	g.fillRect(getLocalBounds().withTrimmedTop(margin * 2 + barHeight));
+	if (!m_wallpaper.draw(g, getLocalBounds().toFloat(), ctx.audioProcessor.wave3dWallpaperMode))
+	{
+		g.fillAll(GuiColor::Wave3D::WindowBg);
+
+		g.setColour(GuiColor::Wave3D::PlotBg);
+		g.fillRect(getLocalBounds().withTrimmedTop(margin * 2 + barHeight));
+	}
 
 	if (m_mode == Mode::wavetable) paintWavetable(g);
 	else paintHistory(g);

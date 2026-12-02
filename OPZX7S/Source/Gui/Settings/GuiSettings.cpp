@@ -919,6 +919,43 @@ void GuiSettings::setup()
         pluginOf(ctx).stageWallpaperMode = stageWallpaperModeSelector.getSelectedId() - 1;
     };
 
+    // 3D 波形表示の窓の壁紙 (4.5.0)。開いている窓には、窓の側が次の描き直しで当てる
+    setupRow(wave3dWallpaperLabel, SettingsGuiText::wave3dWallpaper, wave3dWallpaperPathLabel, wave3dWallpaperBrowseBtn);
+    wave3dWallpaperPathLabel.setText(pluginOf(ctx).wave3dWallpaperPath.isEmpty()
+        ? Io::empty : juce::File(pluginOf(ctx).wave3dWallpaperPath).getFileName(), juce::dontSendNotification);
+    wave3dWallpaperPathLabel.setWantsKeyboardFocus(false);
+    wave3dWallpaperBrowseBtn.setWantsKeyboardFocus(true);
+    wave3dWallpaperBrowseBtn.setExplicitFocusOrder(++tabOrder);
+    wave3dWallpaperBrowseBtn.onClick = [this] {
+        editorOf(ctx).openFileChooser(
+            SettingsGuiText::wave3dWallpaperChoose,
+            "*.png;*.jpg;*.jpeg",
+            [this](const juce::FileChooser& fc) {
+                auto file = fc.getResult();
+                if (file.existsAsFile()) {
+                    pluginOf(ctx).wave3dWallpaperPath = file.getFullPathName();
+                    wave3dWallpaperPathLabel.setText(file.getFileName(), juce::dontSendNotification);
+                }
+            }
+        );
+    };
+
+    wave3dWallpaperClearBtn.setup({ .parent = *this, .title = SettingsGuiText::wallpaperClear, .textColor = GuiColor::Button::CautionText, .bgColor = GuiColor::Button::CautionBg, .isReset = false });
+    wave3dWallpaperClearBtn.setWantsKeyboardFocus(true);
+    wave3dWallpaperClearBtn.setExplicitFocusOrder(++tabOrder);
+    wave3dWallpaperClearBtn.onClick = [this] {
+        pluginOf(ctx).wave3dWallpaperPath = "";
+        wave3dWallpaperPathLabel.setText(Io::empty, juce::dontSendNotification);
+    };
+
+    wave3dWallpaperModeSelector.setup({ .parent = *this, .title = SettingsGuiText::wave3dWallpaperMode, .items = wpModeItems, .isReset = false });
+    wave3dWallpaperModeSelector.setSelectedId(pluginOf(ctx).wave3dWallpaperMode + 1, juce::dontSendNotification);
+    wave3dWallpaperModeSelector.setWantsKeyboardFocus(true);
+    wave3dWallpaperModeSelector.setExplicitFocusOrder(++tabOrder);
+    wave3dWallpaperModeSelector.onChange = [this] {
+        pluginOf(ctx).wave3dWallpaperMode = wave3dWallpaperModeSelector.getSelectedId() - 1;
+    };
+
     separator5.setupComponent(*this);
 
     virtualMidiKeyboardToggle.setup({ .parent = *this, .title = SettingsGuiText::showVirtualKeyboard, .font = toggleFont , .isReset = false });
@@ -1502,6 +1539,27 @@ void GuiSettings::layout(juce::Rectangle<int> content)
         stageWallpaperModeSelector.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ModeSelectorWidth));
     }
 
+    // 3D 波形表示の窓の壁紙と、その並べ方 (4.5.0)。生成過程プレビューの壁紙の 2 行と同じ形
+    sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+    {
+        auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+        wave3dWallpaperLabel.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LongLabelWidth));
+        wave3dWallpaperClearBtn.setBounds(row.removeFromRight(SettingsGuiValue::Settings::ClearButtonWidth));
+        wave3dWallpaperBrowseBtn.setBounds(row.removeFromRight(SettingsGuiValue::Settings::BrowseButtonWidth));
+        wave3dWallpaperPathLabel.setBounds(row);
+    }
+
+    sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+    {
+        auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+        wave3dWallpaperModeSelector.label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LongLabelWidth));
+        wave3dWallpaperModeSelector.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ModeSelectorWidth));
+    }
+
     separator5.layoutComponent(sRect);
 
     // 22. Virtual Keyboard Row
@@ -1614,6 +1672,9 @@ void GuiSettings::setSettings()
     stageWallpaperPathLabel.setText(pluginOf(ctx).stageWallpaperPath.isEmpty()
         ? Io::empty : juce::File(pluginOf(ctx).stageWallpaperPath).getFileName(), juce::dontSendNotification);
     stageWallpaperModeSelector.setSelectedId(pluginOf(ctx).stageWallpaperMode + 1, juce::dontSendNotification);
+    wave3dWallpaperPathLabel.setText(pluginOf(ctx).wave3dWallpaperPath.isEmpty()
+        ? Io::empty : juce::File(pluginOf(ctx).wave3dWallpaperPath).getFileName(), juce::dontSendNotification);
+    wave3dWallpaperModeSelector.setSelectedId(pluginOf(ctx).wave3dWallpaperMode + 1, juce::dontSendNotification);
 
     // 設定を読み込み直したときも、つまみの見せ方を合わせる
     if (auto* editor = dynamic_cast<juce::Component*>(&ctx.editor)) GuiSlider::refreshN88Display(*editor);

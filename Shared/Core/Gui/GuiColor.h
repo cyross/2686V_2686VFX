@@ -562,6 +562,12 @@ namespace GuiColor {
 		// 軸と目盛り、その字
 		inline Entry Axis{ "Wave3D.Axis", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.35f); } };
 		inline Entry AxisText{ "Wave3D.AxisText", []() -> juce::Colour { return Palette::OffWhite; } };
+
+		// 生成過程プレビューの枠・ファイルブラウザーの行を「描画」で 3D にしたときの線・床・奥行きの字。
+		// 枠の地は 2D と同じ GenWave.Bg
+		inline Entry PreviewLine{ "Wave3D.PreviewLine", []() -> juce::Colour { return juce::Colours::green.brighter(0.5f); } };
+		inline Entry PreviewAxis{ "Wave3D.PreviewAxis", []() -> juce::Colour { return juce::Colours::yellow.withAlpha(0.35f); } };
+		inline Entry PreviewText{ "Wave3D.PreviewText", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.5f); } };
 	};
 
 	namespace WaveFile {

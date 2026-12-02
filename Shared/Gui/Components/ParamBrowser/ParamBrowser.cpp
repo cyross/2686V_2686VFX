@@ -162,7 +162,8 @@ namespace
     juce::String divisionName(int division) { return GuiStageWave::divisionName(division); }
     int divisionIndex(int division) { return GuiStageWave::divisionIndex(division); }
 
-    constexpr std::array<int, 4> browserFpsChoices{ 15, 30, 60, 120 };
+    // 240 は 4.5.0 で足した
+    constexpr std::array<int, 5> browserFpsChoices{ 15, 30, 60, 120, 240 };
 
     void styleLabel(juce::Label& label, const juce::String& text)
     {
@@ -2435,7 +2436,7 @@ void GuiParamBrowser::drawWave(juce::Graphics& g, juce::Rectangle<int> area, con
             GuiStageWave::cycleChoices[(size_t)cycleIndex], points);
 
         item.rows3d.paint(g, area, 0, style, zoom,
-            GuiColor::GenWave::LineM, GuiColor::GenWave::Axis, GuiColor::GenWave::HintText);
+            GuiColor::Wave3D::PreviewLine, GuiColor::Wave3D::PreviewAxis, GuiColor::Wave3D::PreviewText);
 
         return;
     }

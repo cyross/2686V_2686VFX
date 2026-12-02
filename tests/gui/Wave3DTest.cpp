@@ -14,6 +14,10 @@
 #include "Shared/Gui/Components/StageWave/StageWave.h"
 #include "Shared/Gui/Components/StageWave/StageWaveRender.h"
 #include "Shared/Gui/Components/ParamBrowser/ParamBrowser.h"
+#include "Shared/Core/Gui/GuiBase.h"
+#include "Shared/Core/Gui/GuiComponents.h"
+#include "Gui/Settings/GuiSettingsText.h"
+#include "./EditorTestAccess.h"
 #include "Shared/Core/Editor/EditorStageWaveText.h"
 #include "Shared/Core/Editor/EditorWave3DText.h"
 
@@ -52,6 +56,14 @@ namespace
 			if (auto* t = dynamic_cast<T*>(child); t != nullptr && match(*t)) out.push_back(t);
 
 			findAllInto<T>(*child, match, out);
+		}
+
+		// 裏のタブ (SETTINGS など) の中身は、表に出るまで子に入っていない
+		if (auto* tabs = dynamic_cast<juce::TabbedComponent*>(&root))
+		{
+			for (int i = 0; i < tabs->getNumTabs(); ++i)
+				if (auto* content = tabs->getTabContentComponent(i); content != nullptr && content->getParentComponent() != &root)
+					findAllInto<T>(*content, match, out);
 		}
 	}
 
@@ -470,7 +482,7 @@ TEST_CASE("生成過程プレビュー: FPS の右の「描画」で枠を 2D・
 	// FPS の右、同じ段
 	std::vector<juce::ComboBox*> fps;
 
-	findAllInto<juce::ComboBox>(stage, [](juce::ComboBox& b) { return b.getNumItems() == 4 && b.getItemText(0) == "15"; }, fps);
+	findAllInto<juce::ComboBox>(stage, [](juce::ComboBox& b) { return b.getNumItems() == 5 && b.getItemText(0) == "15" && b.getItemText(4) == "240"; }, fps);
 
 	REQUIRE(fps.size() == 1);
 	CHECK(box.getY() == fps[0]->getY());
@@ -574,7 +586,7 @@ TEST_CASE("ファイルブラウザー: 作り方・見せ方の行の右端に�
 
 	std::vector<juce::ComboBox*> fps;
 
-	findAllInto<juce::ComboBox>(browser, [](juce::ComboBox& b) { return b.getNumItems() == 4 && b.getItemText(0) == "15"; }, fps);
+	findAllInto<juce::ComboBox>(browser, [](juce::ComboBox& b) { return b.getNumItems() == 5 && b.getItemText(0) == "15" && b.getItemText(4) == "240"; }, fps);
 
 	REQUIRE(fps.size() == 1);
 
@@ -596,3 +608,187 @@ TEST_CASE("ファイルブラウザー: 作り方・見せ方の行の右端に�
 
 	editor.reset();
 }
+
+TEST_CASE("3D 波形表示: 絵は「表示」のコンボボックスで選び、WT+ の無いプラグインではウェーブテーブルを選べない (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	GuiWave3D view(context);
+
+	view.setSize(GuiWave3D::contentWidth, GuiWave3D::contentHeight);
+
+	std::vector<juce::ComboBox*> boxes;
+
+	findAllInto<juce::ComboBox>(view, [](juce::ComboBox& b) {
+		return b.getNumItems() == 3 && b.getItemText(1) == EditorGuiText::Wave3D::modeWaterfall.get()
+			&& b.getItemText(2) == EditorGuiText::Wave3D::modeCycles.get();
+	}, boxes);
+
+	REQUIRE(boxes.size() == 1);
+
+	auto& box = *boxes[0];
+
+	// 3 つのボタンは無くなった
+	std::vector<juce::TextButton*> modeButtons;
+
+	findAllInto<juce::TextButton>(view, [](juce::TextButton& b) { return b.getButtonText() == EditorGuiText::Wave3D::modeWaterfall.get(); }, modeButtons);
+
+	CHECK(modeButtons.empty());
+
+	// 既定はウォーターフォール。選ぶと絵が変わる
+	CHECK(box.getSelectedId() == (int)GuiWave3D::Mode::waterfall + 1);
+
+	box.setSelectedId((int)GuiWave3D::Mode::cycles + 1, juce::sendNotificationSync);
+
+	CHECK(view.mode() == GuiWave3D::Mode::cycles);
+
+	// ウェーブテーブルは WT+ を持つプラグインだけ選べる
+	const bool hasWt = host.wtPlusWaveSlotsForView() != nullptr;
+
+	CHECK(box.isItemEnabled((int)GuiWave3D::Mode::wavetable + 1) == hasWt);
+
+	view.setMode(GuiWave3D::Mode::waterfall);
+
+	CHECK(box.getSelectedId() == (int)GuiWave3D::Mode::waterfall + 1);
+
+	editor.reset();
+}
+
+TEST_CASE("3D 波形表示: SETTINGS で選んだ壁紙を窓に敷く (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	EditorTestAccess::materializeAll(*static_cast<AudioPlugin2686VEditor*>(editor.get()));
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	CHECK(host.wave3dWallpaperPath.isEmpty());
+	CHECK(host.wave3dWallpaperMode == 0);
+
+	// SETTINGS: 生成過程プレビューの壁紙の 2 行の下に、3D 表示の壁紙の行、並べ方の行の順に並ぶ
+	std::vector<GuiLabel*> labels;
+	std::vector<GuiComboBox*> stageModes;
+
+	findAllInto<GuiLabel>(*editor, [](GuiLabel& l) { return l.getText() == SettingsGuiText::wave3dWallpaper.get(); }, labels);
+
+	REQUIRE(labels.size() == 1);
+
+	auto* page = labels[0]->getParentComponent();
+	auto* settings = dynamic_cast<GuiBase*>(page);
+
+	REQUIRE(settings != nullptr);
+
+	settings->layout(page->getLocalBounds());
+
+	std::vector<GuiComboBox*> modes;
+
+	findAllInto<GuiComboBox>(*page, [](GuiComboBox& b) { return b.label.getText() == SettingsGuiText::wave3dWallpaperMode.get(); }, modes);
+	findAllInto<GuiComboBox>(*page, [](GuiComboBox& b) { return b.label.getText() == SettingsGuiText::stageWallpaperMode.get(); }, stageModes);
+
+	REQUIRE(modes.size() == 1);
+	REQUIRE(stageModes.size() == 1);
+	CHECK(modes[0]->getNumItems() == 4);
+	CHECK(stageModes[0]->getBottom() <= labels[0]->getY());
+	CHECK(labels[0]->getBottom() <= modes[0]->getY());
+	CHECK(modes[0]->getBottom() <= page->getHeight());
+
+	modes[0]->setSelectedId(1, juce::sendNotificationSync);
+
+	CHECK(host.wave3dWallpaperMode == 0);
+
+	// 赤一色の壁紙を敷くと、窓の隅 (操作の段の外) が赤みを帯びる (壁紙の上には暗い膜が掛かる)
+	const auto file = juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile("wave3d_wallpaper", ".png");
+
+	{
+		juce::Image red(juce::Image::RGB, 32, 16, true);
+		juce::Graphics(red).fillAll(juce::Colours::red);
+
+		juce::FileOutputStream out(file);
+		REQUIRE(out.openedOk());
+		juce::PNGImageFormat().writeImageToStream(red, out);
+	}
+
+	GuiWave3D view(context);
+
+	view.setSize(GuiWave3D::contentWidth, GuiWave3D::contentHeight);
+
+	const auto corner = [&] {
+		juce::Image image(juce::Image::ARGB, view.getWidth(), view.getHeight(), true);
+
+		{
+			juce::Graphics g(image);
+			view.paintEntireComponent(g, true);
+		}
+
+		return image.getPixelAt(view.getWidth() - 2, view.getHeight() - 2);
+	};
+
+	CHECK(corner() == GuiColor::Wave3D::PlotBg.get());
+
+	host.wave3dWallpaperPath = file.getFullPathName();
+
+	const auto withWallpaper = corner();
+
+	CHECK(withWallpaper.getRed() > withWallpaper.getGreen() + 40);
+	CHECK(withWallpaper.getRed() > withWallpaper.getBlue() + 40);
+
+	host.wave3dWallpaperPath = {};
+	file.deleteFile();
+
+	editor.reset();
+}
+
+TEST_CASE("3D 波形表示: 枠の中の 3D は専用の色 (Wave3D.PreviewLine / PreviewAxis / PreviewText) で描く (4.5.0)")
+{
+	auto& entries = GuiColor::registry();
+
+	for (const auto* id : { "Wave3D.PreviewLine", "Wave3D.PreviewAxis", "Wave3D.PreviewText" })
+	{
+		CAPTURE(id);
+		CHECK(entries.count(id) == 1);
+	}
+
+	// 線の色を変えると、作り置きの絵も作り直して新しい色で描く
+	const auto wave = madeSine(440.0, 2.0, 440.0);
+	Wave3DRowMaker maker;
+	Wave3DRows rows;
+
+	rows.update(maker, wave, Wave3DStyle::cycles, wave.size(), 1, 96);
+
+	const auto countPixels = [&](juce::Colour line) {
+		juce::Image image(juce::Image::ARGB, 200, 120, true);
+
+		{
+			juce::Graphics g(image);
+			rows.paint(g, image.getBounds(), 0, Wave3DStyle::cycles, 1.0f, line, GuiColor::Wave3D::PreviewAxis, GuiColor::Wave3D::PreviewText);
+		}
+
+		int count = 0;
+
+		for (int y = 0; y < image.getHeight(); ++y)
+			for (int x = 0; x < image.getWidth(); ++x)
+				if (image.getPixelAt(x, y) == line) ++count;
+
+		return count;
+	};
+
+	CHECK(countPixels(GuiColor::Wave3D::PreviewLine) > 50);
+	CHECK(countPixels(juce::Colours::magenta) > 50);
+}
+

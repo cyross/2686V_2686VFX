@@ -193,6 +193,13 @@ class GuiSettings : public GuiBase
     GuiTextButton stageWallpaperClearBtn;
     GuiComboBox stageWallpaperModeSelector;
 
+    // 3D 波形表示の窓の壁紙と、その並べ方 (4.5.0)。生成過程プレビューの壁紙と同じ造り
+    GuiLabel wave3dWallpaperLabel;
+    GuiLabel wave3dWallpaperPathLabel;
+    GuiTextButton wave3dWallpaperBrowseBtn;
+    GuiTextButton wave3dWallpaperClearBtn;
+    GuiComboBox wave3dWallpaperModeSelector;
+
     NormalSeparator separator5;
 
     // 仮想MIDIキーボード表示制御
@@ -324,6 +331,11 @@ public:
         stageWallpaperBrowseBtn(context),
         stageWallpaperClearBtn(context),
         stageWallpaperModeSelector(context),
+        wave3dWallpaperLabel(context),
+        wave3dWallpaperPathLabel(context),
+        wave3dWallpaperBrowseBtn(context),
+        wave3dWallpaperClearBtn(context),
+        wave3dWallpaperModeSelector(context),
         separator5(context),
         virtualMidiKeyboardToggle(context),
         separator6(context),
