@@ -141,7 +141,12 @@ void GuiAdpcm::setup()
         // 値は CPV::Pcm::ToneFit の並び
         std::vector<SelectItem> fitItems = {
             {.name = I18n::pick(u8"間引き", u8"Decimate"), .value = 1 },
-            {.name = I18n::pick(u8"スライス", u8"Slice"), .value = 2 }
+            {.name = I18n::pick(u8"スライス", u8"Slice"), .value = 2 },
+            {.name = I18n::pick(u8"圧縮(平均値)", u8"Compress (mean)"), .value = 3 },
+            {.name = I18n::pick(u8"圧縮(中央値)", u8"Compress (median)"), .value = 4 },
+            {.name = I18n::pick(u8"ピーク", u8"Peak"), .value = 5 },
+            {.name = I18n::pick(u8"周期平均", u8"Cycle average"), .value = 6 },
+            {.name = I18n::pick(u8"倍音抽出", u8"Harmonics"), .value = 7 }
         };
 
         pcmToneFitSelector.setup(GuiComboBox::Config{ .parent = mainGroup.contentCanvas, .id = code + CPK::pcmToneFit, .title = AdpcmGuiText::Adpcm::pcmToneFit, .items = fitItems, .isReset = true });

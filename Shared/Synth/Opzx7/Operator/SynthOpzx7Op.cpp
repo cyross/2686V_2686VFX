@@ -143,6 +143,28 @@ void Opzx7Operator::updateFrequency()
     m_phaseDelta = finalFreq / m_sampleRate;
 }
 
+// 音色モードで表へ作り直す端折り方の表を受け取る (4.5.0)。区間は calcWaveform と同じく切り出す
+void Opzx7Operator::acquireToneTable()
+{
+    if (!m_params.pcm.tone || !PcmToneTable::usesTable(m_params.pcm.toneFit)) return;
+
+    const std::vector<float>* buffer = m_pcmBuffer;
+    const size_t totalSize = buffer != nullptr ? buffer->size() : 0;
+
+    if (totalSize == 0) {
+        m_toneTable = PcmToneTable::acquire(m_params.pcm.toneFit, (const float*)nullptr, 0, 0, 0, [](float v) { return v; });
+        return;
+    }
+
+    size_t offsetSamples = (size_t)((m_params.pcm.offset / 1000.0f) * m_hostSampleRate);
+
+    if (offsetSamples >= totalSize) offsetSamples = totalSize - 1;
+
+    const size_t playSize = std::max<size_t>(1, (size_t)((totalSize - offsetSamples) * m_params.pcm.ratio));
+
+    m_toneTable = PcmToneTable::acquire(m_params.pcm.toneFit, buffer->data(), totalSize, offsetSamples, playSize, [](float v) { return v; });
+}
+
 void Opzx7Operator::noteOn(float frequency, float velocity, int noteNumber, bool isLegato)
 {
     m_noteNumber = noteNumber;
@@ -156,6 +178,9 @@ void Opzx7Operator::noteOn(float frequency, float velocity, int noteNumber, bool
     if (!isLegato) m_wtAmpMod.reset();
     if (!isLegato) m_ssgHwEnv.noteOn();
     if (!isLegato) m_wtMod.reset();
+
+    // 音色モードの表 (4.5.0) は押したときに受け取る
+    if (!isLegato) acquireToneTable();
 
     if (!isLegato)
     {
@@ -571,6 +596,19 @@ float Opzx7Operator::calcWaveform(double phase, int wave)
             size_t playSize = (size_t)(remainingSize * m_params.pcm.ratio);
 
             if (playSize < 1) playSize = 1;
+
+            // 音色モードで表へ作り直す端折り方 (4.5.0)。区間から作った 1 周期の表を位相で読む
+            if (m_params.pcm.tone && PcmToneTable::usesTable(m_params.pcm.toneFit)) {
+                if (m_toneTable == nullptr) acquireToneTable();
+
+                const auto& table = *m_toneTable;
+                const float pos = (normPhase - std::floor(normPhase)) * (float)PcmToneTable::size;
+                const int i0 = std::min((int)pos, PcmToneTable::size - 1);
+                const int i1 = (i0 + 1) % PcmToneTable::size;
+                const float tableFrac = pos - (float)i0;
+
+                return table[(size_t)i0] * (1.0f - tableFrac) + table[(size_t)i1] * tableFrac;
+            }
 
             // 音色モード (4.5.0)。スライスでは 1 周期に入る長さだけを使い、ループポイントは使わない
             // 1 秒モード (4.5.0) でもループポイントは使わない

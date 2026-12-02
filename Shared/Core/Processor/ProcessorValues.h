@@ -446,9 +446,20 @@ namespace CPV
 			inline constexpr int decimate = 0;
 			// スライス (素材の速さのまま、1 周期に入る長さだけ頭から抜き出す)
 			inline constexpr int slice = 1;
+			// ここから下は、区間を 1 周期の表へ作り直す (PcmToneTable)
+			// 圧縮 (平均値)。1 周期の 1 点ぶんに入る標本を平均する
+			inline constexpr int mean = 2;
+			// 圧縮 (中央値)。同じく中央値をとる
+			inline constexpr int median = 3;
+			// ピーク。同じく絶対値が最も大きい標本を符号ごと採る
+			inline constexpr int peak = 4;
+			// 周期平均。素材の周期を見つけ、全周期を重ねて平均する
+			inline constexpr int periodAverage = 5;
+			// 倍音抽出。区間のスペクトルを倍音の強さへ写し、足し合わせる
+			inline constexpr int harmonics = 6;
 
 			inline constexpr int min = decimate;
-			inline constexpr int max = slice;
+			inline constexpr int max = harmonics;
 			inline constexpr int initial = decimate;
 		}
 

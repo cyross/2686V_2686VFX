@@ -156,7 +156,8 @@ void AdpcmCore::followBufferRate(double rate)
 {
     if (rate <= 0.0) return;
 
-    if (m_playRate > 0.0 && rate != m_playRate) {
+    // 音色モードの表を回しているあいだは、位置も進む量も表の上で数えるので直さない
+    if (m_playRate > 0.0 && rate != m_playRate && !usesToneTable()) {
         const double scale = rate / m_playRate;
 
         m_position *= scale;
@@ -167,6 +168,49 @@ void AdpcmCore::followBufferRate(double rate)
     }
 
     m_playRate = rate;
+}
+
+// 音色モードの表を受け取る (4.5.0)。表は P.OFFSET・P.RATIO で切り出した区間から作る
+void AdpcmCore::acquireToneTable(bool isEncodedMode)
+{
+    if (m_pcm == nullptr) return;
+
+    const double rate = isEncodedMode ? m_pcm->encodedRate : m_pcm->sourceRate;
+    const size_t total = isEncodedMode ? m_pcm->encoded.size() : m_pcm->raw.size();
+
+    if (total == 0) return;
+
+    const size_t start = std::min((size_t)std::max(0.0, (m_pcmOffset / 1000.0) * rate), total - 1);
+    const size_t length = (size_t)std::max(1.0, (double)(total - start) * m_pcmRatio);
+
+    m_toneTable = isEncodedMode
+        ? PcmToneTable::acquire(m_toneFit, m_pcm->encoded.data(), total, start, length, [](int16_t v) { return v / 32768.0f; })
+        : PcmToneTable::acquire(m_toneFit, m_pcm->raw.data(), total, start, length, [](float v) { return v; });
+}
+
+// 音色モードの表を読む (4.5.0)。補間は INTERP のとおり
+float AdpcmCore::readToneTable(bool isEncodedMode)
+{
+    // 押したときにまだ素材が無かった (レガートで音色モードに入ったなど)
+    if (m_toneTable == nullptr) acquireToneTable(isEncodedMode);
+    if (m_toneTable == nullptr) return 0.0f;
+
+    const std::vector<float>& table = *m_toneTable;
+    const double n = (double)PcmToneTable::size;
+
+    m_position = std::fmod(m_position, n);
+
+    if (m_position < 0.0) m_position += n;
+
+    const int i0 = (int)m_position;
+    const auto at = [&table](int i) { return table[(size_t)((i + PcmToneTable::size) % PcmToneTable::size)]; };
+
+    float output = SynthInterp::process(m_interpolationMode, at(i0 - 1), at(i0), at(i0 + 1), at(i0 + 2), (float)(m_position - i0));
+
+    // Raw/BitCrusher のビットリダクションは、素材をそのまま読むときと同じく掛ける
+    if (!isEncodedMode) output = GenPcmHelper::bitReduction(output, m_qualityMode);
+
+    return output;
 }
 
 // MUL/DET・FIX から周波数を決める
@@ -187,7 +231,11 @@ void AdpcmCore::updateFrequency()
     // どちらも引き伸ばす。
     m_toneCycleFrac = 1.0;
 
-    if (m_toneMode && m_pcm != nullptr && m_currentFrequency > 0.0f && m_playRate > 0.0) {
+    // 表へ作り直す端折り方では、表を 1 秒に周波数の回数だけ回す
+    if (usesToneTable()) {
+        if (m_currentFrequency > 0.0f) m_pitchRatio = (float)(PcmToneTable::size * m_currentFrequency / m_sampleRate);
+    }
+    else if (m_toneMode && m_pcm != nullptr && m_currentFrequency > 0.0f && m_playRate > 0.0) {
         const bool encoded = GenPcmHelper::isEncodedMode(m_qualityMode);
         const double totalSize = (double)(encoded ? m_pcm->encoded.size() : m_pcm->raw.size());
 
@@ -271,6 +319,12 @@ void AdpcmCore::noteOn(float freq, float velocity, int midiNote, bool isLegato)
     if (!isLegato) {
         // 再生位置を先頭(オフセット位置)に戻す
         m_position = (m_pcmOffset / 1000.0) * currentBufferRate;
+
+        // 音色モードの表は押したときに受け取り、頭から回す
+        if (usesToneTable()) {
+            acquireToneTable(isEncodedMode);
+            m_position = 0.0;
+        }
         m_hasFinished = false;
         m_isReleased = false;
         m_lpCounter = 0;
@@ -434,7 +488,11 @@ float AdpcmCore::getSample()
     followBufferRate(isEncodedMode ? m_pcm->encodedRate : m_pcm->sourceRate);
 
     // ノイズを出すために、バッファが空でも最後まで通す
-    if (isEncodedMode && !m_pcm->encoded.empty()) {
+    // 音色モードで表へ作り直す端折り方 (4.5.0)。素材の代わりに表を読む
+    if (usesToneTable() && !(isEncodedMode ? m_pcm->encoded.empty() : m_pcm->raw.empty())) {
+        output = readToneTable(isEncodedMode);
+    }
+    else if (isEncodedMode && !m_pcm->encoded.empty()) {
         if (m_hasFinished) return 0.0f;
 
         size_t totalSize = m_pcm->encoded.size();

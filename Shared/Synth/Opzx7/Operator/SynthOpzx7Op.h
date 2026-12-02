@@ -5,6 +5,7 @@
 #include "Shared/Effect/Envelope/Pitch/Adsr/EnvPirchAdsr.h"
 #include "Shared/Generator/Noise/Lfsr/GenNoiseLfsr.h"
 #include "Shared/Generator/Fm/Fix/FmFix.h"
+#include "Shared/Core/Synth/PcmToneTable.h"
 #include "Shared/Effect/Detune/Opzx7/DetuneOpzx7.h"
 #include "Shared/Effect/Lfo/Opzx7/LfoOpzx7.h"
 #include "Shared/Effect/Envelope/Amp/Opzx7Adddr/EnvOpzx7Adddr.h"
@@ -96,6 +97,11 @@ private:
 
 	// 音色モードのスライスで、1 周期に使う長さの再生区間に対する割合 (4.5.0)
 	double m_toneCycleFrac = 1.0;
+
+	// 音色モードで表へ作り直す端折り方 (平均値・中央値・ピーク・周期平均・倍音抽出) の表 (4.5.0)。
+	// 押したときに受け取る
+	PcmToneTable::TablePtr m_toneTable;
+	void acquireToneTable();
 
 	// 1 秒モード (4.5.0) か。音色モードが優先
 	bool isOneSec() const { return m_params.pcm.oneSec && !m_params.pcm.tone; }

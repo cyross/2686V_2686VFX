@@ -172,7 +172,7 @@ struct PcmParams {
     // キーの周波数で繰り返す。ループポイントは使わない
     bool tone = false;
 
-    // 音色モードの端折り方。0: 間引き、1: スライス (CPV::Pcm::ToneFit)
+    // 音色モードの端折り方。0: 間引き、1: スライス、2〜6: 1 周期の表へ作り直す (CPV::Pcm::ToneFit)
     int toneFit = 0;
 
     // 1 秒モード (4.5.0)。再生区間 (OFFSET・RATIO) を 1 秒の素材にまとめてから

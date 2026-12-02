@@ -40,6 +40,14 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - When on, the loaded sample is treated as one tone (one cycle) and repeated as many times a second as the frequency of the key pressed (440 times for 440 Hz). Off by default
   - The range cut out by the start position (P.OFFSET) and length (P.RATIO) is one cycle. Loop, loop points and the loop counter are not used (they are shown as unavailable while tone mode is on)
   - "Fit" decides what to do with a sample too long for one cycle. "Decimate" (the default) shrinks the whole range into one cycle (the same as changing the speed). "Slice" keeps the sample's own speed and takes only as much from the start as fits in one cycle. When the range is shorter than one cycle, both stretch it
+  - Added five Fit choices that rebuild the range into a one-cycle table (2048 points). The table is built when a key is pressed; moving P.OFFSET and the like while a note sounds takes effect from the next key press
+    - "Compress (mean)": averages the samples that fall into each point. Gives a rounder sound
+    - "Compress (median)": takes their median instead. Keeps more body than the mean and shrugs off sharp noise
+    - "Peak": takes the sample with the largest absolute value, keeping its sign. Attacks and transients survive, giving a bright, gritty sound
+    - "Cycle average": finds the sample's own period and averages every cycle on top of each other (for long samples, up to 256 cycles picked evenly across the range). Pulls the actual timbre of a sustained sound such as a voice or a string into one cycle. Samples with no period (noise, drums and so on) are built with "Compress (mean)"
+    - "Harmonics": maps the range's spectrum onto harmonic strengths and adds up sines. No aliasing and no step at the seam. Samples with no period have their spectral outline spread over 64 harmonics from the bottom up. The level matches the RMS of the range
+    - Mean, median and peak stretch the whole range when it is shorter than 2048 points
+    - Except for Harmonics, the table is then tilted so its end joins its start without a step, and its DC offset is removed (a step would make a click at the note's frequency)
   - Per OPZX7 operator (when WS is PCM file), ADPCM (PCM in 86V) and per ADPCM+ slot (TARGET). 2686V, 2686VLight, 86V, OPZX7S, PCMV
   - Saved to the parameter files as `pcmTone` / `pcmToneFit`
 - **PCM: added "1 sec mode" with "If longer" / "If shorter"**
