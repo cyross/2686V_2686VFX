@@ -49,8 +49,11 @@ void GuiGenWave::setup(juce::Component& parent)
     wave3dShortBtn.setButtonText(EditorGuiText::Wave3D::openShort);
     stageShortBtn.setButtonText(EditorGuiText::StageWave::openShort);
 
-    parent.addAndMakeVisible(wave3dShortBtn);
-    parent.addAndMakeVisible(stageShortBtn);
+    // エディタにはあとからタブのページが重なるので、写しは常に上に置く (下に隠れると押せない)
+    for (auto* b : { &wave3dShortBtn, &stageShortBtn }) {
+        b->setAlwaysOnTop(true);
+        parent.addAndMakeVisible(*b);
+    }
 
     updateButton();
 }

@@ -1030,6 +1030,21 @@ TEST_CASE("エディタ: MIDI ランプの右に、3D 波形表示 (3DV) と生�
 	CHECK(wave3dShort->isVisible());
 	CHECK(stageShort->isVisible());
 
+	// 押せる (タブのページの下に隠れていない)。画面の上で押した場所にあるのがボタンそのもの。
+	// ページはあとから作られて重なるので、全部作ってから確かめる
+	EditorTestAccess::materializeAll(*static_cast<AudioPlugin2686VEditor*>(editor.get()));
+	editor->resized();
+	editor->setVisible(true);
+
+	for (auto* button : { wave3dShort, stageShort })
+	{
+		auto* hit = editor->getComponentAt(button->getBounds().getCentre());
+
+		CAPTURE(button->getButtonText());
+		CAPTURE(hit != nullptr ? hit->getName() + " / " + juce::String(typeid(*hit).name()) : juce::String("null"));
+		CHECK(hit == button);
+	}
+
 	editor.reset();
 }
 
