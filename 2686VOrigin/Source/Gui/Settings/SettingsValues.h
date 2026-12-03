@@ -12,6 +12,9 @@ namespace SettingsValue
 
 		// 既存のプロジェクトの鳴りを変えないよう、切った状態から始める
 		static inline constexpr bool liveDetune = false;
+
+		// FM のレートと DT を実機の値にする (4.5.0)。鳴りが変わるので切った状態から始める
+		static inline constexpr bool fmHwValues = false;
 		static inline constexpr bool showVirtualKeyboard = true;
 	};
 

@@ -41,6 +41,18 @@ namespace SettingsGuiText
 	static inline const I18n::Text showTooltips{ u8"ツールチップを表示", u8"Show tooltips" };
 	static inline const I18n::Text useHeadroom{ u8"ヘッドルームを確保", u8"Keep headroom" };
 	static inline const I18n::Text headroomGain{ u8"ヘッドルームゲイン", u8"Headroom gain" };
+	static inline const I18n::Text fmHwValues{ u8"FM のレート (RR 0・1、いちばん速いレート) と DT を実機の値にする", u8"Use hardware values for FM rates (RR 0/1, fastest rates) and DT" };
+	static inline const I18n::Text fmHwValuesTooltip{
+		u8"入れると次のように鳴らす (切ると 4.4.1 までと同じ)。\n"
+		u8"・RR 0・1 を 5 秒に決め打ちせず、ほかの値と同じ式で長さを決める\n"
+		u8"・実効レート 60 以上も同じ式で短くする (切っているときは 0.001 秒で打ち切り、56〜59 より遅くなる)\n"
+		u8"・OPNA・OPN の DT と OPM の DT1 を、実機と同じ向き (1〜3 で上げ、5〜7 で下げる) と、キーコードで決まる Hz で足す\n"
+		u8"OPL・OPL3・OPZX7 はレートだけが変わる (OPZX7 の DT1 は 16 段の独自のものなのでそのまま)",
+		u8"When on (off sounds the same as up to 4.4.1):\n"
+		u8"- RR 0 and 1 follow the same formula as other values instead of a fixed 5 seconds\n"
+		u8"- Effective rates of 60 and above keep getting shorter by the same formula (when off they stop at 0.001 s, slower than 56-59)\n"
+		u8"- OPNA / OPN DT and OPM DT1 detune in the hardware direction (1-3 up, 5-7 down) by a key-code-dependent amount in Hz\n"
+		u8"OPL, OPL3 and OPZX7 only change their rates (OPZX7 DT1 is its own 16-step design and stays as it is)" };
 	static inline const I18n::Text fmN88Display{ u8"一部の FM パラメータ表示を、98 の N88-BASIC(86) 準拠にする", u8"Show some FM parameters as in 98 N88-BASIC(86)" };
 	static inline const I18n::Text tapLiveGraph{ u8"TAP SEQUENCER のいまの段を、弾くのに合わせて動かす", u8"Move the current TAP SEQUENCER step as you play" };
 	static inline const I18n::Text paramEnvLiveGraph{ u8"PARAM ENV[256] の鳴っている位置を、グラフに動かして出す", u8"Show where PARAM ENV[256] is playing on the graph" };

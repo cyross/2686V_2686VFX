@@ -6,8 +6,8 @@
 
 Opzx7Adddr::Opzx7Adddr()
 {
-    auto calcTimeInSecond = [&](int effectiveRate, bool isAttack) -> float {
-        if (effectiveRate >= 60) {
+    auto calcTimeInSecond = [&](int effectiveRate, bool isAttack, bool hw) -> float {
+        if (effectiveRate >= 60 && !hw) {
             // Rate 60以上はほぼ瞬時（1ミリ秒）
             return 0.001f;
         }
@@ -26,9 +26,20 @@ Opzx7Adddr::Opzx7Adddr()
         };
 
     for (int i = 0; i < 64; i++) {
-		timeInSecondsLut[i] = calcTimeInSecond(i, false);
-        attcckTimeInSecondsLut[i] = calcTimeInSecond(i, true);
+		timeInSecondsLut[i] = calcTimeInSecond(i, false, false);
+        attcckTimeInSecondsLut[i] = calcTimeInSecond(i, true, false);
+        timeInSecondsLutHw[i] = calcTimeInSecond(i, false, true);
+        attcckTimeInSecondsLutHw[i] = calcTimeInSecond(i, true, true);
     }
+}
+
+void Opzx7Adddr::setHardwareRates(bool on)
+{
+    if (m_hwRates == on) return;
+
+    m_hwRates = on;
+
+    this->updateIncrements(m_noteNumber);
 }
 
 void Opzx7Adddr::prepare(int posIndex, double sampleRate) {
@@ -272,7 +283,7 @@ void Opzx7Adddr::updateIncrements(int noteNumber)
 
                 // DAW向け安全装置: RRが0（baseRateが1）の場合でも、永遠に鳴り止まないのを防ぐため
                 // ゆっくり（約5秒）減衰して消えるようにする。
-                if (regVal <= 1 && isRR) {
+                if (regVal <= 1 && isRR && !m_hwRates) {
                     return 1.0f / (Global::RateMaxSeconds::reg * (float)m_sampleRate);
                 }
 
@@ -281,7 +292,7 @@ void Opzx7Adddr::updateIncrements(int noteNumber)
                 int effectiveRate = (int)((float)regVal * 63.0 / (float)regMax) + ksrValue;
                 if (effectiveRate > 63) effectiveRate = 63;
 
-                float timeInSeconds = isAttack ? attcckTimeInSecondsLut[effectiveRate] : timeInSecondsLut[effectiveRate];
+                float timeInSeconds = rateSeconds(effectiveRate, isAttack);
 
                 // 最終的なデクリック保証
                 if (isRR) {
@@ -357,14 +368,14 @@ void Opzx7Adddr::updateIncrements(int noteNumber)
             auto calcRegRate = [&](int regVal, int regMax, int prmIdx, bool isRR, bool isAttack) -> float {
                 if (regVal == 0 && !isRR) return 0.0f;
 
-                if (regVal <= 1 && isRR) {
+                if (regVal <= 1 && isRR && !m_hwRates) {
                     return 1.0f / (Global::RateMaxSeconds::reg * (float)m_sampleRate);
                 }
 
                 int effectiveRate = (int)((float)regVal * 63.0 / (float)regMax) + ksrValue;
                 if (effectiveRate > 63) effectiveRate = 63;
 
-                float timeInSeconds = isAttack ? attcckTimeInSecondsLut[effectiveRate] : timeInSecondsLut[effectiveRate];
+                float timeInSeconds = rateSeconds(effectiveRate, isAttack);
                 float normRate = (float)effectiveRate / 63.0f;
                 float curveFactor = m_curveCore->processAudio(m_positionIndex, (int)CurveParams::Target::RegValue, prmIdx, normRate);
 

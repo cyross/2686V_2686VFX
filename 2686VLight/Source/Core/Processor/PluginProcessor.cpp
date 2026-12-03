@@ -430,6 +430,7 @@ void AudioPlugin2686V::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     m_currentParams.pitchResetOnLegato = ptResetOnLegato;
 
     m_currentParams.liveDetune = liveDetune;
+    m_currentParams.fmHwValues = fmHwValues;
 
     float fixedVelocity = PrHelper::getFloat(pFixedVelocity);
 

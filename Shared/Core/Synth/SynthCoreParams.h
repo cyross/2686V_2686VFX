@@ -39,6 +39,10 @@ struct SynthCoreParams
     // MUL/DET・FIX を、鳴らしている最中にも反映する (SETTINGS)。切っていれば
     // 押したときの値のまま鳴らす (3.6.1 までと同じ)。
     bool liveDetune = false;
+
+    // FM のレート (RR 0・1 と実効レート 60 以上) と DT / DT1 を実機の値にする (SETTINGS, 4.5.0)。
+    // 切っていれば 4.4.1 までと同じ値で鳴らす。
+    bool fmHwValues = false;
     float fixedVelocity = 1.0f;
 
     OpnaParams opna;

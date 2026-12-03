@@ -5,8 +5,8 @@
 
 FmRgAdssr::FmRgAdssr()
 {
-    auto calcTimeInSecond = [&](int effectiveRate, bool isAttack) -> float {
-        if (effectiveRate >= 60) {
+    auto calcTimeInSecond = [&](int effectiveRate, bool isAttack, bool hw) -> float {
+        if (effectiveRate >= 60 && !hw) {
             // Rate 60以上はほぼ瞬時（1ミリ秒）
             return 0.001f;
         }
@@ -25,9 +25,20 @@ FmRgAdssr::FmRgAdssr()
         };
 
     for (int i = 0; i < 64; i++) {
-        timeInSecondsLut[i] = calcTimeInSecond(i, false);
-        attcckTimeInSecondsLut[i] = calcTimeInSecond(i, true);
+        timeInSecondsLut[i] = calcTimeInSecond(i, false, false);
+        attcckTimeInSecondsLut[i] = calcTimeInSecond(i, true, false);
+        timeInSecondsLutHw[i] = calcTimeInSecond(i, false, true);
+        attcckTimeInSecondsLutHw[i] = calcTimeInSecond(i, true, true);
     }
+}
+
+void FmRgAdssr::setHardwareRates(bool on)
+{
+    if (m_hwRates == on) return;
+
+    m_hwRates = on;
+
+    this->updateIncrementsWithKeyScale(m_noteNumber);
 }
 
 void FmRgAdssr::prepare(int posIndex, double sampleRate) {
@@ -177,7 +188,7 @@ void FmRgAdssr::updateIncrementsWithKeyScale(int noteNumber)
 
             // DAW向け安全装置: RRが0（baseRateが1）の場合でも、永遠に鳴り止まないのを防ぐため
             // ゆっくり（約5秒）減衰して消えるようにする。
-            if (regVal <= 1 && isRR) {
+            if (regVal <= 1 && isRR && !m_hwRates) {
                 return 1.0f / (5.0f * (float)sampleRate);
             }
 
@@ -186,7 +197,7 @@ void FmRgAdssr::updateIncrementsWithKeyScale(int noteNumber)
             int effectiveRate = (int)((float)regVal * 63.0 / (float)regMax) + ksrValue;
             if (effectiveRate > 63) effectiveRate = 63;
 
-            float timeInSeconds = isAttack ? attcckTimeInSecondsLut[effectiveRate] : timeInSecondsLut[effectiveRate];
+            float timeInSeconds = rateSeconds(effectiveRate, isAttack);
 
             // 最終的なデクリック保証
             if (isRR) {
@@ -223,14 +234,14 @@ void FmRgAdssr::updateIncrementsWithKeyScale(int noteNumber)
         auto calcRegRate = [&](int regVal, int regMax, int prmIdx, bool isRR, bool isAttack) -> float {
             if (regVal == 0 && !isRR) return 0.0f;
 
-            if (regVal <= 1 && isRR) {
+            if (regVal <= 1 && isRR && !m_hwRates) {
                 return 1.0f / (5.0f * (float)sampleRate);
             }
 
             int effectiveRate = (int)((float)regVal * 63.0 / (float)regMax) + ksrValue;
             if (effectiveRate > 63) effectiveRate = 63;
 
-            float timeInSeconds = isAttack ? attcckTimeInSecondsLut[effectiveRate] : timeInSecondsLut[effectiveRate];
+            float timeInSeconds = rateSeconds(effectiveRate, isAttack);
             float normRate = (float)effectiveRate / 63.0f;
             float curveFactor = m_curveCore->processAudio(positionIndex, (int)CurveParams::Target::RegValue, prmIdx, normRate);
 

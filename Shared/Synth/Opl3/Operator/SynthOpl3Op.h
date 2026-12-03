@@ -25,6 +25,9 @@ public:
 
 	void prepare(int opIndex, double sampleRate);
 	void setParameters(const Opl3OpParams& params, int feedback);
+
+	// SETTINGS の「FM のレートと DT を実機の値にする」(4.5.0)。レートを実機の値にする
+	void setHardwareValues(bool on) { m_ampAdsr.setHardwareRates(on); }
 	void setSampleRate(double sampleRate) override;
 	void noteOn(float frequency, float velocity, int noteNumber, bool isLegato = false) override;
 	void updateFrequency() override;

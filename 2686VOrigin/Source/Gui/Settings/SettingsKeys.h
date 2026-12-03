@@ -39,6 +39,7 @@ namespace SettingsKey
 	static inline const juce::String headroomGain = "headRoomGain";
 	static inline const juce::String liveDetune = "liveDetune";
 	static inline const juce::String fmN88Display = "fmN88Display";
+	static inline const juce::String fmHwValues = "fmHwValues";
 	static inline const juce::String tapLiveGraph = "tapLiveGraph";
 	static inline const juce::String tapLiveFps = "tapLiveFps";
 	static inline const juce::String paramEnvLiveGraph = "paramEnvLiveGraph";

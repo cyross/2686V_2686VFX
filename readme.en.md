@@ -186,6 +186,14 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
 - **Clicking a row in the TAP PARAM SEQUENCER pair list now makes that step the S.TARGET**
   - Works the same for the channel one and the per-operator / per-pad ones. The cursor becomes a pointing hand over the list. Nothing changes while S.TARGET cannot be moved (STEPS is 1)
   - Every plugin except 2686VFX
+- **SETTINGS now has "Use hardware values for FM rates (RR 0/1, fastest rates) and DT"**
+  - Off by default; while off, everything sounds the same as up to 4.4.1. Turning it on changes the three things below, from the next key press
+  - RR 0 and 1: instead of a fixed 5 seconds, their length follows the same formula as other values (for a 0-15 RR, 0 is 14.75 s and 1 is 7.373 s; for a 0-31 RR, 0 is 14.75 s and 1 is 10.43 s). While off, 1 was shorter than 2
+  - Effective rates of 60 and above: instead of stopping at 0.001 s, they keep getting shorter by the same formula (0.00045 s at 60, 0.00027 s at 63). While off, they were slower than 56-59. The AR floor of 0.001 s and the RR floor of 0.005 s stay
+  - OPNA / OPN DT and OPM DT1: 1-3 detune up and 5-7 detune down as on the hardware (reversed while off). The amount is no longer proportional to the frequency but a key-code-dependent amount in Hz (the YM2608 / YM2203 / YM2151 table; 1 is about 0.053 Hz)
+  - OPL, OPL3 and OPZX7 only change their rates. OPZX7 DT1 is its own 16-step design and stays as it is
+  - Saved in the settings file (`fmHwValues`). Not stored in presets or the DAW state
+  - Every plugin except 2686VFX
 - **The version is now 4.5.0**
 
 ### 3-0-2. What v4.4.1 adds and changes

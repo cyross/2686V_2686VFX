@@ -747,6 +747,17 @@ void GuiSettings::setup()
         if (auto* editor = dynamic_cast<juce::Component*>(&ctx.editor)) GuiSlider::refreshN88Display(*editor);
         };
 
+    separatorFmHw.setupComponent(*this);
+
+    // FM のレート (RR 0・1 と実効レート 60 以上) と DT / DT1 を実機の値にする (4.5.0)。
+    // 鳴りが変わるので既定は切。次に鍵を押したときから効く
+    fmHwToggle.setup({ .parent = *this, .title = SettingsGuiText::fmHwValues, .font = toggleFont, .isReset = false });
+    fmHwToggle.setTooltip(SettingsGuiText::fmHwValuesTooltip);
+    fmHwToggle.setToggleState(pluginOf(ctx).fmHwValues, juce::dontSendNotification);
+    fmHwToggle.setWantsKeyboardFocus(true);
+    fmHwToggle.setExplicitFocusOrder(++tabOrder);
+    fmHwToggle.onClick = [this] { pluginOf(ctx).fmHwValues = fmHwToggle.getToggleState(); };
+
     separatorLiveGraph.setupComponent(*this);
 
     // グラフの、鳴っている位置を動かして見せるか (4.3.0)。見た目だけで、音は変わらない。
@@ -1479,6 +1490,12 @@ void GuiSettings::layout(juce::Rectangle<int> content)
     auto rowFmN88 = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
     fmN88Toggle.setBounds(rowFmN88.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
 
+    separatorFmHw.layoutComponent(sRect);
+
+    // 23-2b. FM のレートと DT を実機の値にする (4.5.0)
+    auto rowFmHw = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+    fmHwToggle.setBounds(rowFmHw.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
+
     separatorLiveGraph.layoutComponent(sRect);
 
     // 23-3. グラフの、鳴っている位置を動かして見せる (4.3.0)。同じ行に速さ (FPS)
@@ -1670,6 +1687,7 @@ void GuiSettings::setSettings()
     headroomGainSlider.setEnabledWithLabel(pluginOf(ctx).useHeadroom);
     liveDetuneToggle.setToggleState(pluginOf(ctx).liveDetune, juce::dontSendNotification);
     fmN88Toggle.setToggleState(pluginOf(ctx).fmN88Display, juce::dontSendNotification);
+    fmHwToggle.setToggleState(pluginOf(ctx).fmHwValues, juce::dontSendNotification);
     tapLiveToggle.setToggleState(pluginOf(ctx).tapLiveGraph, juce::dontSendNotification);
     tapLiveFpsSelector.setSelectedId(LiveGraph::clampFps(pluginOf(ctx).tapLiveFps), juce::dontSendNotification);
     tapLiveFpsSelector.setEnabledWithLabel(pluginOf(ctx).tapLiveGraph);

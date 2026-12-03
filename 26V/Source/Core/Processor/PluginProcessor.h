@@ -627,6 +627,7 @@ public:
         visit(SettingsKey::headroomGain, headroomGain);
         visit(SettingsKey::liveDetune, liveDetune);
         visit(SettingsKey::fmN88Display, fmN88Display);
+        visit(SettingsKey::fmHwValues, fmHwValues);
         visit(SettingsKey::tapLiveGraph, tapLiveGraph);
         visit(SettingsKey::tapLiveFps, tapLiveFps);
         visit(SettingsKey::paramEnvLiveGraph, paramEnvLiveGraph);
@@ -707,6 +708,10 @@ public:
     // MUL/DET・FIX を鳴らしている最中にも反映するか。切っていれば、
     // 押したときの値のまま鳴らす (3.6.1 までと同じ)。
     bool liveDetune = SettingsValue::Initial::liveDetune;
+
+    // FM のレート (RR 0・1 と実効レート 60 以上) と DT / DT1 を実機の値にするか (4.5.0)。
+    // 切っていれば 4.4.1 までと同じ値で鳴らす。
+    bool fmHwValues = SettingsValue::Initial::fmHwValues;
     bool showVirtualKeyboard = true; // 仮想キーボードの表示フラグ（デフォルトON）
 
     bool saveEnvironment(const juce::File& file);

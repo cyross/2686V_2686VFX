@@ -152,6 +152,11 @@ class GuiSettings : public GuiBase
     // FM の AR / DR / SR / RR / SL / TL を N88-BASIC(86) の向きで見せるか
     GuiToggleButton fmN88Toggle;
 
+    NormalSeparator separatorFmHw;
+
+    // FM のレートと DT を実機の値にするか (4.5.0)
+    GuiToggleButton fmHwToggle;
+
     NormalSeparator separatorLiveGraph;
 
     // グラフの、鳴っている位置を動かして見せるか (TAP SEQUENCER / PARAM ENV[256] / エンベロープ) と、その速さ
@@ -307,6 +312,8 @@ public:
         liveDetuneToggle(context),
         separatorFmN88(context),
         fmN88Toggle(context),
+        separatorFmHw(context),
+        fmHwToggle(context),
         separatorLiveGraph(context),
         tapLiveToggle(context),
         tapLiveFpsSelector(context),

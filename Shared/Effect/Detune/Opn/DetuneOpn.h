@@ -13,10 +13,14 @@ public:
 private:
 
 	int detune;
+
+	// SETTINGS の「FM のレートと DT を実機の値にする」(4.5.0)。入っていれば DT を実機の向きと Hz で足す
+	bool hardwareDt = false;
 	float realDetune;
 	int multiple;
 	float realMultiple;
 public:
 	void setParameters(const OpnDetuneParams& params);
+	void setHardwareDt(bool on) { hardwareDt = on; }
 	float noteOn(float baseFreq) const;
 };

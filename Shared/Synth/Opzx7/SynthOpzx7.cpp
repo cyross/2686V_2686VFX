@@ -292,6 +292,9 @@ void Opzx7Core::setParameters(const SynthCoreParams& params) {
 	m_interpMode = chipParams.quality.interp;
 
     // 高速化のためのループアンローリング
+    // FM のレートと DT を実機の値にするか (SETTINGS, 4.5.0)
+    for (auto& op : m_operators) op.setHardwareValues(params.fmHwValues);
+
     m_operators[0].setParameters(chipParams.op[0], chipParams.algFb.feedback1);
     m_operators[0].setMonoMode(m_isMonoMode);
     m_operators[0].m_pitchResetOnLegato = params.pitchResetOnLegato;
