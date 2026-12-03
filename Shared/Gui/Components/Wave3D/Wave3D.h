@@ -85,6 +85,9 @@ private:
 
 	juce::Label modeLabel;
 	juce::ComboBox modeBox;
+
+	// ウェーブテーブルを選んでいるあいだだけ出す「WT+ のみ有効」(4.5.0)
+	juce::Label modeNote;
 	juce::TextButton pauseBtn;
 
 	// 窓の壁紙 (SETTINGS。4.5.0)。描くたびに場所を見て、変わっていれば読み直す

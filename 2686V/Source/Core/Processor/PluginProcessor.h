@@ -1033,6 +1033,7 @@ public:
         visit(SettingsKey::browserZoom, browserZoom);
         visit(SettingsKey::browserFps, browserFps);
         visit(SettingsKey::browserDrawStyle, browserDrawStyle);
+        visit(SettingsKey::browserRowHeight, browserRowHeight);
         visit(SettingsKey::browserAutoGenerate, browserAutoGenerate);
         visit(SettingsKey::showVirtualKeyboard, showVirtualKeyboard);
 

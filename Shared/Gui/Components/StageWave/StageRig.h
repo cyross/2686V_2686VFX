@@ -29,6 +29,16 @@ public:
 	// ヘッドルーム (SETTINGS)。使わないなら 1
 	float headroom = 1.0f;
 
+	// SETTINGS でヘッドルームを使っているか。使っていれば、入れ切り (StageSwitch::headroom) に出す
+	bool headroomInUse = false;
+
+	// ヘッドルームを決める。入れ切りで切っていれば掛けない (4.5.0)
+	void setHeadroom(bool use, float gain, StageSwitch::Mask off)
+	{
+		headroomInUse = use;
+		headroom = (use && (off & StageSwitch::bit(StageSwitch::headroom)) == 0) ? gain : 1.0f;
+	}
+
 	juce::AudioProcessorValueTreeState* apvts = nullptr;
 
 	// ボイスを作り、コアへ写す口を持たせる。prepareVoice は鳴らすボイスと同じ参照を与える
@@ -130,6 +140,9 @@ public:
 
 		out.chipDac = (dac != nullptr);
 
+		// ヘッドルームは音源ではなくこの一式が掛けるので、使っていればここで足す
+		if (headroomInUse) out.modules |= StageSwitch::bit(StageSwitch::headroom);
+
 		if (synth.getNumVoices() == 0) return out;
 
 		const auto* voice = dynamic_cast<const Voice*>(synth.getVoice(0));
@@ -142,7 +155,7 @@ public:
 
 		out.kind = core->stageKind();
 		out.opCount = juce::jlimit(0, StageProbe::maxOps, core->stageOpCount());
-		out.modules = core->stageModules();
+		out.modules |= core->stageModules();
 
 		if (const auto* rhythm = dynamic_cast<const RhythmCore*>(core)) {
 			for (int i = 0; i < out.opCount; ++i) out.padNotes[(size_t)i] = rhythm->pads[(size_t)i].m_noteNumber;

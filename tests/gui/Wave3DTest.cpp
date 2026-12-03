@@ -20,6 +20,8 @@
 #include "./EditorTestAccess.h"
 #include "Shared/Core/Editor/EditorStageWaveText.h"
 #include "Shared/Core/Editor/EditorWave3DText.h"
+#include "Shared/Core/Gui/GuiColor.h"
+#include "Core/Editor/EditorGuiValues.h"
 
 namespace
 {
@@ -291,7 +293,7 @@ TEST_CASE("3D 波形表示: 窓を開いているあいだは音を書いても�
 	editor.reset();
 }
 
-TEST_CASE("3D 波形表示: 生成過程プレビューのボタンの下に、窓を開け閉めするボタンを置く (4.5.0)")
+TEST_CASE("3D 波形表示: 生成過程プレビューのボタンの上に、窓を開け閉めするボタンを置く (4.5.0)")
 {
 	auto processor = std::make_unique<AudioPlugin2686V>();
 	auto& host = *processor;
@@ -327,8 +329,45 @@ TEST_CASE("3D 波形表示: 生成過程プレビューのボタンの下に、�
 	REQUIRE(stageButton != nullptr);
 	REQUIRE(wave3dButton != nullptr);
 
-	CHECK(wave3dButton->getY() >= stageButton->getBottom());
-	CHECK(wave3dButton->getBottom() <= launcher.getHeight());
+	// 上が 3D 波形表示 (ダークグリーン)、下が生成過程プレビュー (ダークレッド)
+	CHECK(stageButton->getY() >= wave3dButton->getBottom());
+	CHECK(stageButton->getBottom() <= launcher.getHeight());
+	CHECK(wave3dButton->findColour(juce::TextButton::buttonColourId) == GuiColor::GenWave::Wave3DOpenBg.get());
+	CHECK(stageButton->findColour(juce::TextButton::buttonColourId) == GuiColor::GenWave::StageOpenBg.get());
+
+	// 写しのボタン (3DV・過程) は parent に置き、ランプの右へ 4px 空けて左から並べる
+	juce::TextButton* wave3dShort = nullptr;
+	juce::TextButton* stageShort = nullptr;
+
+	for (auto* child : parent.getChildren())
+	{
+		if (auto* button = dynamic_cast<juce::TextButton*>(child))
+		{
+			if (button->getButtonText() == "3DV") wave3dShort = button;
+			if (button->getButtonText() == EditorGuiText::StageWave::openShort.get()) stageShort = button;
+		}
+	}
+
+	REQUIRE(wave3dShort != nullptr);
+	REQUIRE(stageShort != nullptr);
+
+	launcher.layoutShortcuts(40, 100, 20);
+
+	CHECK(wave3dShort->getX() == 44);
+	CHECK(stageShort->getX() == wave3dShort->getRight() + GuiGenWave::shortcutGap);
+	CHECK(stageShort->getY() == 100);
+	CHECK(wave3dShort->getHeight() == 20);
+	CHECK(wave3dShort->findColour(juce::TextButton::buttonColourId) == GuiColor::GenWave::Wave3DOpenBg.get());
+	CHECK(stageShort->findColour(juce::TextButton::buttonColourId) == GuiColor::GenWave::StageOpenBg.get());
+
+	// 写しを押しても同じ窓を開け閉めする
+	wave3dShort->onClick();
+
+	CHECK(launcher.isWave3DOpen());
+
+	wave3dShort->onClick();
+
+	CHECK_FALSE(launcher.isWave3DOpen());
 
 	launcher.setWave3DOpen(true);
 
@@ -609,6 +648,95 @@ TEST_CASE("ファイルブラウザー: 作り方・見せ方の行の右端に�
 	editor.reset();
 }
 
+TEST_CASE("ファイルブラウザー: 行の高さを 5 つの選択肢か数値で変え、変わるのは波形の枠の高さだけ (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	juce::TemporaryFile tempDir;
+	const auto root = tempDir.getFile();
+
+	root.createDirectory();
+	root.getChildFile("tone.param.opna.json").replaceWithText("{}");
+
+	// 既定は「中」= 4.4 までの高さ (波形の枠 54)
+	CHECK(host.browserRowHeight == GuiParamBrowser::rowHeightMedium);
+
+	GuiParamBrowser browser(context);
+	GuiParamBrowser::Request request;
+
+	request.root = root;
+	host.browserAutoGenerate = false;
+
+	browser.open(*editor, request);
+
+	CHECK(browser.rowHeight() == GuiParamBrowser::rowHeightMedium);
+	CHECK(browser.previewHeight() == 54);
+
+	std::vector<juce::ComboBox*> boxes;
+
+	findAllInto<juce::ComboBox>(browser, [](juce::ComboBox& b) {
+		return b.getNumItems() == 5 && b.getItemText(0) == EditorGuiText::ParamBrowser::rowHeightNames[0].get()
+			&& b.getItemText(4) == EditorGuiText::ParamBrowser::rowHeightNames[4].get();
+	}, boxes);
+
+	REQUIRE(boxes.size() == 1);
+
+	auto& box = *boxes[0];
+
+	std::vector<juce::Slider*> sliders;
+
+	findAllInto<juce::Slider>(browser, [](juce::Slider& s) {
+		return s.getMinimum() == GuiParamBrowser::rowHeightMin && s.getMaximum() == GuiParamBrowser::rowHeightMax;
+	}, sliders);
+
+	REQUIRE(sliders.size() == 1);
+
+	auto& slider = *sliders[0];
+
+	CHECK(box.getText() == EditorGuiText::ParamBrowser::rowHeightNames[2].get());
+	CHECK(slider.getValue() == GuiParamBrowser::rowHeightMedium);
+
+	// 画面に収まり、数値は選択肢の右
+	CHECK(slider.getX() > box.getRight());
+	CHECK(slider.getRight() <= browser.getWidth());
+
+	// 「広+」を選ぶと数値も変わり、波形の枠だけが伸びる
+	box.setSelectedId(5, juce::sendNotificationSync);
+
+	CHECK(host.browserRowHeight == GuiParamBrowser::rowHeightChoices[4]);
+	CHECK(slider.getValue() == GuiParamBrowser::rowHeightChoices[4]);
+	CHECK(browser.rowHeight() - browser.previewHeight() == GuiParamBrowser::rowChrome);
+	CHECK(browser.previewHeight() == 144);
+
+	// 数値を入れると、選択肢に無い高さでは選択肢が空になる
+	slider.setValue(100.0, juce::sendNotificationSync);
+
+	CHECK(host.browserRowHeight == 100);
+	CHECK(browser.previewHeight() == 100 - GuiParamBrowser::rowChrome);
+	CHECK(box.getSelectedId() == 0);
+
+	// 範囲の外は丸める
+	browser.setRowHeight(1);
+
+	CHECK(browser.rowHeight() == GuiParamBrowser::rowHeightMin);
+	CHECK(box.getSelectedId() == 1);
+
+	browser.close();
+
+	root.deleteRecursively();
+
+	editor.reset();
+}
+
 TEST_CASE("3D 波形表示: 絵は「表示」のコンボボックスで選び、WT+ の無いプラグインではウェーブテーブルを選べない (4.5.0)")
 {
 	auto processor = std::make_unique<AudioPlugin2686V>();
@@ -659,6 +787,62 @@ TEST_CASE("3D 波形表示: 絵は「表示」のコンボボックスで選び�
 	view.setMode(GuiWave3D::Mode::waterfall);
 
 	CHECK(box.getSelectedId() == (int)GuiWave3D::Mode::waterfall + 1);
+
+	// ウェーブテーブルを選んでいるあいだだけ「WT+ のみ有効」を添える
+	std::vector<juce::Label*> notes;
+
+	findAllInto<juce::Label>(view, [](juce::Label& l) { return l.getText() == EditorGuiText::Wave3D::modeWavetableNote.get(); }, notes);
+
+	REQUIRE(notes.size() == 1);
+	CHECK_FALSE(notes[0]->isVisible());
+	CHECK(notes[0]->getX() >= box.getRight());
+
+	if (hasWt)
+	{
+		view.setMode(GuiWave3D::Mode::wavetable);
+
+		CHECK(notes[0]->isVisible());
+
+		view.setMode(GuiWave3D::Mode::cycles);
+
+		CHECK_FALSE(notes[0]->isVisible());
+	}
+
+	editor.reset();
+}
+
+TEST_CASE("エディタ: MIDI ランプの右に、3D 波形表示 (3DV) と生成過程プレビュー (過程) を開くボタンを並べる (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	editor->resized();
+
+	juce::TextButton* wave3dShort = nullptr;
+	juce::TextButton* stageShort = nullptr;
+
+	for (auto* child : editor->getChildren())
+	{
+		if (auto* button = dynamic_cast<juce::TextButton*>(child))
+		{
+			if (button->getButtonText() == "3DV") wave3dShort = button;
+			if (button->getButtonText() == EditorGuiText::StageWave::openShort.get()) stageShort = button;
+		}
+	}
+
+	REQUIRE(wave3dShort != nullptr);
+	REQUIRE(stageShort != nullptr);
+
+	const int lampRight = EditorGuiValue::StateBtns::paddingLeft + EditorGuiValue::StateBtns::width;
+	const int lampY = EditorGuiValue::Window::height - EditorGuiValue::StateBtns::paddingBottom - EditorGuiValue::StateBtns::height;
+
+	CHECK(wave3dShort->getX() == lampRight + GuiGenWave::shortcutGap);
+	CHECK(wave3dShort->getY() == lampY);
+	CHECK(stageShort->getX() > wave3dShort->getRight());
+	CHECK(stageShort->getY() == lampY);
+	CHECK(wave3dShort->isVisible());
+	CHECK(stageShort->isVisible());
 
 	editor.reset();
 }

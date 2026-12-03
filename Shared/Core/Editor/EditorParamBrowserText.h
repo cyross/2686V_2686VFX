@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include <array>
+
 #include <JuceHeader.h>
 
 #include "../Gui/GuiI18n.h"
@@ -48,6 +50,12 @@ namespace EditorGuiText
 		static inline const I18n::Text customCycles{ u8"生成周期", u8"Cycles" };
 		static inline const I18n::Text customZoom{ u8"表示倍率", u8"Zoom" };
 		static inline const I18n::Text customFps{ u8"FPS", u8"FPS" };
+
+		// 行の高さ (4.5.0)。選択肢の名前は GuiParamBrowser::rowHeightChoices の並び
+		static inline const I18n::Text rowHeight{ u8"行の高さ", u8"Row height" };
+		static inline const I18n::Text rowHeightTooltip{ u8"並びの 1 行の高さです。選択肢から選ぶか、数値 (ピクセル) を入れます。変わるのは波形の枠の高さだけで、字やボタンの大きさは「中」のままです。", u8"The height of one row in the list. Pick a choice or type a number (pixels). Only the waveform frame changes height; text and buttons stay the size they are at Medium." };
+		static inline const std::array<I18n::Text, 5> rowHeightNames{ {
+			{ u8"狭-", u8"Narrow-" }, { u8"狭", u8"Narrow" }, { u8"中", u8"Medium" }, { u8"広", u8"Wide" }, { u8"広+", u8"Wide+" } } };
 		static inline const I18n::Text customTooltip{ u8"行のプレビューの作り方 (テンポ〜キー) と見せ方 (生成周期〜FPS)。全フォルダで共通です。作り方を変えると、その作り方で作ったプレビューに切り替わります (無ければ未生成)。", u8"How row previews are built (Tempo to Key) and shown (Cycles to FPS). Shared by every folder. Changing how they are built switches to previews built that way (Not built if there are none)." };
 		static inline const I18n::Text empty{ u8"見つかりませんでした", u8"Nothing found" };
 		static inline const I18n::Text folderTitle{ u8"パラメータファイルのフォルダを選ぶ", u8"Choose a folder for parameter files" };

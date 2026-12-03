@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <array>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -52,10 +53,31 @@ public:
     static constexpr int frameInset = 5;
 
     // 行の中のプレビュー。波形の下に再生の操作を 1 段置く。
-    static constexpr int previewHeight = 54;
     static constexpr int rowPad = 4;
     static constexpr int playerGap = 3;
-    static constexpr int rowHeight = rowPad + previewHeight + playerGap + GenWavePlayer::height + rowPad;
+
+    // 行の高さのうち、波形の枠のほかのぶん (上下の余白と再生の操作)
+    static constexpr int rowChrome = rowPad + playerGap + GenWavePlayer::height + rowPad;
+
+    // 行の高さ (4.5.0)。変わるのは波形の枠の高さだけで、字・ボタン・再生の操作・区切り線は
+    // 「中」のまま。選択肢は「狭-」「狭」「中」「広」「広+」で、「中」が 4.4 までの高さ
+    static constexpr std::array<int, 5> rowHeightChoices{ 18 + rowChrome, 36 + rowChrome, 54 + rowChrome, 90 + rowChrome, 144 + rowChrome };
+    static constexpr int rowHeightMedium = rowHeightChoices[2];
+    static constexpr int rowHeightMin = rowHeightChoices[0];
+    static constexpr int rowHeightMax = 400;
+    static constexpr int rowHeightLabelWidth = 64;
+    static constexpr int rowHeightBoxWidth = 80;
+    static constexpr int rowHeightSliderWidth = 92;
+
+    // ファイル名・フォルダ名の字の大きさ (4.5.0 で 13 から 1.2 倍にした)
+    static constexpr float nameFontSize = 13.0f * 1.2f;
+
+    // 今の行の高さと、その中の波形の枠の高さ
+    int rowHeight() const { return m_rowHeight; }
+    int previewHeight() const { return m_rowHeight - rowChrome; }
+
+    // 行の高さを変える (範囲に丸める)。SETTINGS に残し、並びを描き直す
+    void setRowHeight(int height);
     static constexpr int scrollBarWidth = 18;
 
     static constexpr int categoryWidth = 110;
@@ -285,6 +307,11 @@ private:
     juce::Label drawStyleLabel;
     juce::ComboBox drawStyleBox;
 
+    // 行の高さ (4.5.0)。選択肢と、数値の入力
+    juce::Label rowHeightLabel;
+    juce::ComboBox rowHeightBox;
+    juce::Slider rowHeightSlider;
+
     // 3D の段を作る道具 (行で使い回す)
     Wave3DRowMaker m_rowMaker;
 
@@ -306,6 +333,7 @@ private:
 
     int m_selected = -1;            // m_view の中の位置
     int m_scroll = 0;               // 一番上に出ている行
+    int m_rowHeight = rowHeightMedium; // 行の高さ (4.5.0)
 
     Column m_sortColumn = Column::name;
     Sort m_sort = Sort::ascending;

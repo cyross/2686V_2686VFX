@@ -15,6 +15,9 @@ namespace EditorGuiText
 
 		// エディタに置く、窓を開くボタン
 		static inline const I18n::Text open{ u8"3D 波形表示を開く", u8"Open 3D waveform view" };
+		// MIDI ランプの右に置いた写しのボタン (4.5.0)
+		static inline const juce::String openShort = "3DV";
+
 		static inline const I18n::Text close{ u8"3D 波形表示を閉じる", u8"Close 3D waveform view" };
 		static inline const I18n::Text openTooltip{ u8"ウェーブテーブル・ウォーターフォール (3D スペクトル)・周期を重ねたオシロを、別の窓で立体的に見せます。", u8"Shows the wavetable, a waterfall (3D spectrum) and stacked cycles in 3D, in a separate window." };
 
@@ -24,6 +27,8 @@ namespace EditorGuiText
 		static inline const I18n::Text modeWaterfall{ u8"ウォーターフォール", u8"Waterfall" };
 		static inline const I18n::Text modeCycles{ u8"3D オシロ", u8"3D scope" };
 		static inline const I18n::Text modeWavetableTooltip{ u8"WT+ の 32 スロットの波形を奥へ並べます。スロットを動かしたら音色がどう移るかの地図です。いま鳴らしているスロットを差し色で描きます。", u8"Lines up the waveforms of WT+'s 32 slots front to back: a map of how the tone shifts as the slot moves. The slot in use is drawn in the accent colour." };
+		// ウェーブテーブルを選んでいるあいだ、コンボボックスの右に添える (4.5.0)
+		static inline const I18n::Text modeWavetableNote{ u8"WT+ のみ有効", u8"WT+ only" };
 		static inline const I18n::Text modeWavetableMissing{ u8"WT+ なし", u8"no WT+" };
 		static inline const I18n::Text modeWaterfallTooltip{ u8"鳴っている音 (FX の後) の周波数ごとの強さを、時間とともに奥へ送ります。手前が今です。", u8"Plots the strength per frequency of the output (after the FX), pushing it back over time. The front is now." };
 		static inline const I18n::Text modeCyclesTooltip{ u8"鳴っている音 (FX の後) から音の高さに合わせて 1 周期を切り出し、時間とともに奥へ送ります。手前が今です。", u8"Cuts one cycle out of the output (after the FX), in step with its pitch, and pushes it back over time. The front is now." };

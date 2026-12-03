@@ -91,6 +91,7 @@ namespace SettingsKey
 	// 生成過程プレビュー・ファイルブラウザーの行のプレビューの描画 (2D / 3D。4.5.0)
 	static inline const juce::String stageDrawStyle = "stageDrawStyle";
 	static inline const juce::String browserDrawStyle = "browserDrawStyle";
+	static inline const juce::String browserRowHeight = "browserRowHeight";
 
 	// ファイルブラウザーの行のプレビューの作り方・見せ方と自動生成 (4.4.1)。全フォルダ共通
 	static inline const juce::String browserBpm = "browserBpm";

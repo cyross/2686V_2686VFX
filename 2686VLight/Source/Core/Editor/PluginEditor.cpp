@@ -773,6 +773,10 @@ void AudioPlugin2686VEditor::resized()
             );
         }
 
+        // 3D 波形表示・生成過程プレビューを開くボタンの写し (4.5.0)。ランプの右に並べる
+        genWaveGui->layoutShortcuts(EditorGuiValue::StateBtns::paddingLeft + EditorGuiValue::StateBtns::width,
+            height - EditorGuiValue::StateBtns::paddingBottom - EditorGuiValue::StateBtns::height, EditorGuiValue::StateBtns::height);
+
         // レベルメーター (4.4.0)。paint で敷いている枠の中に置く
         if (levelMeter != nullptr) {
             levelMeter->setCompact(true);
@@ -898,6 +902,10 @@ void AudioPlugin2686VEditor::resized()
             EditorGuiValue::StateBtns::height
         );
     }
+
+    // 3D 波形表示・生成過程プレビューを開くボタンの写し (4.5.0)。ランプの右に並べる
+    genWaveGui->layoutShortcuts(EditorGuiValue::StateBtns::paddingLeft + EditorGuiValue::StateBtns::width,
+        EditorGuiValue::Window::height - EditorGuiValue::StateBtns::paddingBottom - EditorGuiValue::StateBtns::height, EditorGuiValue::StateBtns::height);
 }
 
 // レベルメーターを置く場所 (4.4.0)。枠の下から 3/4 の高さで、枠の内側へ少し寄せる

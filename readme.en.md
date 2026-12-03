@@ -1,4 +1,4 @@
-# Retro Sound VST "2686V" v4.5.0 README
+﻿# Retro Sound VST "2686V" v4.5.0 README
 
 (C)2026 CYROSS
 
@@ -67,8 +67,8 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - Also added a wallpaper for the build process preview window ("Preview wallpaper:") and how it is fitted ("Preview wallpaper fit:"). It works like the plugin screen's wallpaper, with Stretch / Fill / Fit / Original, and applies to an open window straight away. When empty, the window keeps its usual background colour
   - Saved to the settings file as `stageAutoPlay` / `stageWallpaperPath` / `stageWallpaperMode`. Every plugin except 2686VFX
 - **Added: 3D waveform view**
-  - "Open 3D waveform view" sits below "Preview build process" on the right. It opens a separate window, and the "View" combo box at the top chooses one of three views. Every view labels its depth axis and marks it with ticks. Every plugin except 2686VFX
-  - Wavetable: phase over one cycle across, amplitude up, WT+ slots into the depth (slot 1 at the front, 32 at the back). Not a change over time but a map of how the tone shifts as the slot moves. The slot in use is drawn in the accent colour; slots with nothing loaded are not drawn. Available only in plugins with WT+ (2686V, Light, WTV)
+  - "Open 3D waveform view" sits above "Preview build process" on the right. It opens a separate window, and the "View" combo box at the top chooses one of three views. Every view labels its depth axis and marks it with ticks. Every plugin except 2686VFX
+  - Wavetable: phase over one cycle across, amplitude up, WT+ slots into the depth (slot 1 at the front, 32 at the back). Not a change over time but a map of how the tone shifts as the slot moves. The slot in use is drawn in the accent colour; slots with nothing loaded are not drawn. Available only in plugins with WT+ (2686V, Light, WTV). While it is chosen, "WT+ only" is noted to the right of "View"
   - Waterfall (3D spectrum): frequency across (20 Hz to 20 kHz, logarithmic), level up (-90 to 0 dB), time into the depth (front = now, about 1.6 seconds). It runs an FFT on the output (after the FX). You can see the overtones that rise at the attack, and how they fade as a modulator decays
   - 3D scope: one cycle across, amplitude up, time into the depth (front = now). It detects the pitch of the output, cuts out one cycle starting at a rising zero crossing, and pushes it back. The detected pitch is shown at the top right. You can see the modulation depth change with the envelope, and the sway of PWM or an LFO
   - The waterfall and the 3D scope can be paused to look at them. While the window is open it picks up the output even with the level meter off
@@ -87,6 +87,23 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - To fit "Draw" into the file browser's make/show row, the tempo and key sliders and the display-zoom box were narrowed a little
 - **Added 240 to the FPS choices of the build-process preview and the file browser**
   - The choices are 15 / 30 / 60 / 120 / 240
+- **Added "HEADROOM" to the on/off switches of the build-process preview**
+  - HEADROOM appears in the row of switches at the top of the window only while SETTINGS uses headroom. Turning it off builds the preview without the headroom gain (the sound you hear does not change)
+  - Every plugin except 2686VFX
+- **Swapped and recoloured "Open 3D waveform view" and "Preview build process"**
+  - On the right, "Open 3D waveform view" is now on top and "Preview build process" below it
+  - "Open 3D waveform view" has a dark green background (`GenWave.Wave3DOpenBg`), "Preview build process" a dark red one (`GenWave.StageOpenBg`)
+- **Added "3DV" and "Stages" buttons to the right of the MIDI lamp**
+  - 4px to the right of the MIDI lamp at the bottom left, from left to right: "3DV" (open the 3D waveform view) and "Stages" (preview the build process; 「過程」 in Japanese). They use the same colours as the buttons on the right. Each opens or closes its window
+  - They also appear in the mini view
+  - Every plugin except 2686VFX
+- **The file browser's row height can be changed**
+  - "Row height" sits on the build/view row. It has five choices, Narrow- / Narrow / Medium / Wide / Wide+ (49 / 67 / 85 / 121 / 175px), and the number to its right takes any height from 49 to 400px. A height that matches no choice leaves the choice empty
+  - The default is Medium, the same height as before
+  - Only the waveform preview changes height (54px at Medium, 144px at Wide+). Text, buttons and the player keep their Medium size, and the separator lines keep their thickness
+  - Saved in the settings file as `browserRowHeight`
+  - Every plugin except 2686VFX
+- **File and folder names in the file browser are drawn 1.2 times larger**
 - **Fixed: waveforms in the build process preview and the file browser looked flattened at ±1**
   - In the third row of the build process preview (before processing, after the chip's own processing, and so on), FM carriers stacked at a high TL go past 1. These values were cut to ±1 before drawing, so the tops looked flat even though the sound was not clipped, and lowering the display zoom could not show the real peaks. The values are now kept as they are, and anything outside the box is simply hidden by its edge
   - The file browser's row previews cut the finished sound to ±1 in the same way. The cache file now stores a scale (format 3), so values past 1 are read back intact. Caches in the older format still load (they stay cut until they are rebuilt)

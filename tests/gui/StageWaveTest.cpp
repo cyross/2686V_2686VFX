@@ -474,6 +474,49 @@ TEST_CASE("生成中の波形: どのチャンネルでも段ごとの波形が�
 	CHECK(checked > 0);
 }
 
+TEST_CASE("生成中の波形: HEADROOM を切ると、SETTINGS のヘッドルームを掛けずに作る (4.5.0)")
+{
+	auto holder = std::make_unique<AudioPlugin2686V>();
+	auto& plugin = *holder;
+
+	plugin.prepareToPlay(48000.0, 512);
+
+	const auto headroomBit = StageSwitch::bit(StageSwitch::headroom);
+
+	// ヘッドルームを使っていなければ、入れ切りに出さない
+	plugin.useHeadroom = false;
+
+	CHECK((StageWaveRender::inspect(plugin).modules & headroomBit) == 0);
+
+	plugin.useHeadroom = true;
+	plugin.headroomGain = 0.5f;
+
+	CHECK((StageWaveRender::inspect(plugin).modules & headroomBit) != 0);
+
+	const auto peakWith = [&](StageSwitch::Mask off) {
+		auto options = shortOptions();
+		options.off = off;
+
+		auto job = StageWaveRender::prepare(plugin, options);
+
+		REQUIRE(job != nullptr);
+
+		const auto result = StageWaveRender::run(*job);
+
+		REQUIRE_FALSE(result.isEmpty());
+
+		return peakOf(result.stages[StageWaveRender::stageFx].left);
+	};
+
+	const float withHeadroom = peakWith(0);
+	const float withoutHeadroom = peakWith(headroomBit);
+
+	REQUIRE(withHeadroom > 1.0e-3f);
+
+	// 切ると 0.5 倍が掛からない
+	CHECK(withoutHeadroom / withHeadroom == doctest::Approx(2.0).epsilon(0.05));
+}
+
 TEST_CASE("生成中の波形: エディタのボタンから別の窓を開け閉めする")
 {
 	auto processor = std::make_unique<AudioPlugin2686V>();

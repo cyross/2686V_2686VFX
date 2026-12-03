@@ -302,6 +302,54 @@ void GuiParamBrowser::setupCustomControls()
         label->setTooltip(EditorGuiText::ParamBrowser::customTooltip);
 
     drawStyleLabel.setTooltip(EditorGuiText::Wave3D::styleTooltip);
+
+    // ---- 行の高さ (4.5.0)。選択肢を選ぶと数値へ移し、数値が選択肢と同じならそれを選んで見せる
+    styleLabel(rowHeightLabel, EditorGuiText::ParamBrowser::rowHeight);
+    rowHeightLabel.setTooltip(EditorGuiText::ParamBrowser::rowHeightTooltip);
+    addAndMakeVisible(rowHeightLabel);
+
+    for (int i = 0; i < (int)rowHeightChoices.size(); ++i) rowHeightBox.addItem(EditorGuiText::ParamBrowser::rowHeightNames[(size_t)i], i + 1);
+
+    rowHeightBox.setTooltip(EditorGuiText::ParamBrowser::rowHeightTooltip);
+    rowHeightBox.onChange = [this] {
+        const int id = rowHeightBox.getSelectedId();
+
+        if (id > 0) setRowHeight(rowHeightChoices[(size_t)(id - 1)]);
+    };
+    addAndMakeVisible(rowHeightBox);
+
+    rowHeightSlider.setSliderStyle(juce::Slider::IncDecButtons);
+    rowHeightSlider.setTextBoxStyle(juce::Slider::TextBoxLeft, false, 44, 18);
+    rowHeightSlider.setRange(rowHeightMin, rowHeightMax, 1.0);
+    rowHeightSlider.setTooltip(EditorGuiText::ParamBrowser::rowHeightTooltip);
+    rowHeightSlider.onValueChange = [this] { setRowHeight((int)rowHeightSlider.getValue()); };
+    addAndMakeVisible(rowHeightSlider);
+}
+
+// SETTINGS の既定 (GuiHost::browserRowHeight) は「中」
+static_assert(GuiParamBrowser::rowHeightMedium == 85);
+
+void GuiParamBrowser::setRowHeight(int height)
+{
+    height = juce::jlimit(rowHeightMin, rowHeightMax, height);
+
+    ctx.audioProcessor.browserRowHeight = height;
+
+    rowHeightSlider.setValue(height, juce::dontSendNotification);
+
+    // 選択肢と同じ高さならそれを、違えば空欄を見せる
+    const auto it = std::find(rowHeightChoices.begin(), rowHeightChoices.end(), height);
+
+    rowHeightBox.setSelectedId(it != rowHeightChoices.end() ? (int)(it - rowHeightChoices.begin()) + 1 : 0, juce::dontSendNotification);
+
+    if (height == m_rowHeight) return;
+
+    m_rowHeight = height;
+
+    // 1 画面に出る行の数が変わるので、送りすぎを詰める
+    m_scroll = juce::jlimit(0, juce::jmax(0, (int)m_view.size() - visibleRows()), m_scroll);
+
+    repaint();
 }
 
 void GuiParamBrowser::setupNoteControls(NoteControls& c, const juce::String& title, int& division, bool& triplet, bool& dotted)
@@ -373,15 +421,17 @@ void GuiParamBrowser::syncCustomFromHost()
 
     host.browserDrawStyle = (int)wave3DStyleFromIndex(host.browserDrawStyle);
     drawStyleBox.setSelectedId(host.browserDrawStyle + 1, juce::dontSendNotification);
+
+    setRowHeight(host.browserRowHeight);
 }
 
 // 色を部品へ写す。COLORS で変えたあとも、次に開いたときに映る
 void GuiParamBrowser::applyCustomColours()
 {
-    for (auto* label : { &tempoLabel, &barsLabel, &intervalControls.label, &lengthControls.label, &keyLabel, &cyclesLabel, &zoomLabel, &fpsLabel, &drawStyleLabel })
+    for (auto* label : { &tempoLabel, &barsLabel, &intervalControls.label, &lengthControls.label, &keyLabel, &cyclesLabel, &zoomLabel, &fpsLabel, &drawStyleLabel, &rowHeightLabel })
         label->setColour(juce::Label::textColourId, GuiColor::ParamBrowser::LabelText);
 
-    for (auto* box : { &barsBox, &intervalControls.division, &lengthControls.division, &cyclesBox, &zoomBox, &fpsBox, &drawStyleBox })
+    for (auto* box : { &barsBox, &intervalControls.division, &lengthControls.division, &cyclesBox, &zoomBox, &fpsBox, &drawStyleBox, &rowHeightBox })
     {
         box->setColour(juce::ComboBox::backgroundColourId, GuiColor::ParamBrowser::FieldBg);
         box->setColour(juce::ComboBox::textColourId, GuiColor::ParamBrowser::Text);
@@ -389,7 +439,7 @@ void GuiParamBrowser::applyCustomColours()
         box->setColour(juce::ComboBox::arrowColourId, GuiColor::ParamBrowser::Text);
     }
 
-    for (auto* slider : { &tempoSlider, &keySlider })
+    for (auto* slider : { &tempoSlider, &keySlider, &rowHeightSlider })
     {
         slider->setColour(juce::Slider::textBoxBackgroundColourId, GuiColor::ParamBrowser::FieldBg);
         slider->setColour(juce::Slider::textBoxTextColourId, GuiColor::ParamBrowser::Text);
@@ -1664,7 +1714,7 @@ juce::Rectangle<int> GuiParamBrowser::listArea() const
 
 int GuiParamBrowser::visibleRows() const
 {
-    return juce::jmax(1, listArea().getHeight() / rowHeight);
+    return juce::jmax(1, listArea().getHeight() / rowHeight());
 }
 
 juce::Rectangle<int> GuiParamBrowser::scrollTrack() const
@@ -1712,7 +1762,7 @@ int GuiParamBrowser::viewIndexAt(juce::Point<int> at) const
 {
     if (!listArea().contains(at)) return -1;
 
-    const int viewIndex = m_scroll + (at.getY() - listArea().getY()) / rowHeight;
+    const int viewIndex = m_scroll + (at.getY() - listArea().getY()) / rowHeight();
 
     return (viewIndex >= 0 && viewIndex < (int)m_view.size()) ? viewIndex : -1;
 }
@@ -1728,8 +1778,8 @@ juce::Rectangle<int> GuiParamBrowser::rowArea(int viewIndex) const
 {
     auto area = listArea().withTrimmedRight(scrollBarWidth);
 
-    return { area.getX(), area.getY() + (viewIndex - m_scroll) * rowHeight,
-             area.getWidth(), rowHeight };
+    return { area.getX(), area.getY() + (viewIndex - m_scroll) * rowHeight(),
+             area.getWidth(), rowHeight() };
 }
 
 juce::Rectangle<int> GuiParamBrowser::columnArea(juce::Rectangle<int> row, Column column) const
@@ -1753,7 +1803,7 @@ juce::Rectangle<int> GuiParamBrowser::previewArea(juce::Rectangle<int> row) cons
 // 行の中の波形。列の上側に置き、下に再生の操作を 1 段空ける。
 juce::Rectangle<int> GuiParamBrowser::waveBox(juce::Rectangle<int> row) const
 {
-    return previewArea(row).reduced(rowPad, 0).withY(row.getY() + rowPad).withHeight(previewHeight);
+    return previewArea(row).reduced(rowPad, 0).withY(row.getY() + rowPad).withHeight(previewHeight());
 }
 
 juce::Rectangle<int> GuiParamBrowser::playerBox(juce::Rectangle<int> row) const
@@ -1800,6 +1850,13 @@ void GuiParamBrowser::resized()
     bulkGenerateBtn.setBounds(row2.removeFromLeft(bulkButtonWidth));
     row2.removeFromLeft(padding);
     bulkDeleteBtn.setBounds(row2.removeFromLeft(deleteButtonWidth));
+
+    // 行の高さ (4.5.0)。見出し・選択肢・数値
+    row2.removeFromLeft(padding * 2);
+    rowHeightLabel.setBounds(row2.removeFromLeft(rowHeightLabelWidth));
+    rowHeightBox.setBounds(row2.removeFromLeft(rowHeightBoxWidth));
+    row2.removeFromLeft(padding / 2);
+    rowHeightSlider.setBounds(row2.removeFromLeft(rowHeightSliderWidth).withSizeKeepingCentre(rowHeightSliderWidth, customRowHeight));
 
     layoutCustomRow();
 
@@ -2342,7 +2399,7 @@ void GuiParamBrowser::drawRow(juce::Graphics& g, int viewIndex)
         // フォルダは名前だけ。区分も形式も持たない。ファイルと見分けが
         // 付くよう、明るい金の太字で描く。
         g.setColour(GuiColor::ParamBrowser::FolderText);
-        g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+        g.setFont(juce::FontOptions(nameFontSize, juce::Font::bold));
         g.drawText(EditorGuiText::ParamBrowser::folderMark + item.name, nameCell,
             juce::Justification::centredLeft, true);
 
@@ -2356,7 +2413,11 @@ void GuiParamBrowser::drawRow(juce::Graphics& g, int viewIndex)
     g.setColour(allowed ? GuiColor::ParamBrowser::Text.get()
                         : GuiColor::ParamBrowser::DisabledText.get());
 
+    // 名前だけ 1.2 倍の字で描く (4.5.0)
+    g.setFont(juce::FontOptions(nameFontSize));
     g.drawText(item.name, nameCell, juce::Justification::centredLeft, true);
+
+    g.setFont(juce::FontOptions(13.0f));
     g.drawText(item.category, columnArea(row, Column::category).reduced(6, 0),
         juce::Justification::centredLeft, false);
     g.drawText(item.format, columnArea(row, Column::format).reduced(6, 0),

@@ -42,7 +42,15 @@ public:
     explicit GuiGenWave(const GuiContext& context);
     ~GuiGenWave() override;
 
+    // ボタンの写し (3DV・過程) も parent (エディタ) へ置く
     void setup(juce::Component& parent);
+
+    // MIDI ランプの右に置く写しのボタン (4.5.0)。ランプの右端・上端・高さを渡す。
+    // 左から「3DV」「過程」の順に、ランプから shortcutGap 空けて並べる
+    void layoutShortcuts(int lampRight, int y, int height);
+
+    static constexpr int shortcutGap = 4;
+    static constexpr int shortcutWidth = 40;
 
     // 左上の位置と幅を渡す。高さは totalHeight で決まっている。
     void layout(int x, int y, int width);
@@ -71,6 +79,10 @@ private:
     juce::Label title;
     juce::TextButton openBtn;
     juce::TextButton wave3dBtn;
+
+    // MIDI ランプの右に置く写し (4.5.0)。押すと上の 2 つと同じく窓を開け閉めする
+    juce::TextButton wave3dShortBtn;
+    juce::TextButton stageShortBtn;
 
     std::unique_ptr<GuiStageWaveWindow> m_window;
     std::unique_ptr<GuiWave3DWindow> m_wave3d;

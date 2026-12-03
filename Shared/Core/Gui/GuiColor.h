@@ -519,6 +519,11 @@ namespace GuiColor {
 		inline Entry GenerateBg{ "GenWave.GenerateBg", []() -> juce::Colour { return juce::Colours::grey.darker(0.3f); } };
 		inline Entry GenerateText{ "GenWave.GenerateText", []() -> juce::Colour { return Palette::OffWhite; } };
 
+		// 窓を開け閉めするボタン (4.5.0)。3D 波形表示は暗めのダークグリーン、生成過程プレビューは暗めのダークレッド。
+		// MIDI ランプの右に置いた写し (3DV・過程) も同じ色
+		inline Entry Wave3DOpenBg{ "GenWave.Wave3DOpenBg", []() -> juce::Colour { return juce::Colour(0xff1e4a2c); } };
+		inline Entry StageOpenBg{ "GenWave.StageOpenBg", []() -> juce::Colour { return juce::Colour(0xff5a1f24); } };
+
 		// 削除。作り直せるとはいえ捨てる操作なので赤。
 		inline Entry DeleteBg{ "GenWave.DeleteBg", []() -> juce::Colour { return juce::Colours::red.darker(0.2f); } };
 		inline Entry DeleteText{ "GenWave.DeleteText", []() -> juce::Colour { return Palette::OffWhite; } };

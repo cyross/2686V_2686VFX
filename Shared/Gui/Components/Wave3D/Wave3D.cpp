@@ -16,6 +16,7 @@ namespace
 
 	constexpr int modeLabelWidth = 40;
 	constexpr int modeBoxWidth = 220;
+	constexpr int modeNoteWidth = 100;
 	constexpr int pauseButtonWidth = 90;
 
 	// 描く面の周りに空ける余裕 (左は縦の軸の字、右は奥行きの目盛り、下は横の軸の字)
@@ -55,6 +56,11 @@ GuiWave3D::GuiWave3D(const GuiContext& context) : ctx(context)
 		if (modeBox.getSelectedId() > 0) setMode((Mode)(modeBox.getSelectedId() - 1));
 	};
 	addAndMakeVisible(modeBox);
+
+	modeNote.setText(EditorGuiText::Wave3D::modeWavetableNote, juce::dontSendNotification);
+	modeNote.setFont(juce::FontOptions(13.0f));
+	modeNote.setJustificationType(juce::Justification::centredLeft);
+	addChildComponent(modeNote);
 
 	pauseBtn.onClick = [this] {
 		m_paused = !m_paused;
@@ -113,6 +119,8 @@ void GuiWave3D::updateButtons()
 	}
 
 	modeLabel.setColour(juce::Label::textColourId, GuiColor::Wave3D::AxisText);
+	modeNote.setColour(juce::Label::textColourId, GuiColor::Wave3D::AxisText);
+	modeNote.setVisible(m_mode == Mode::wavetable);
 	modeBox.setColour(juce::ComboBox::backgroundColourId, GuiColor::GenWave::WindowControlBg);
 	modeBox.setColour(juce::ComboBox::textColourId, GuiColor::GenWave::WindowControlText);
 	modeBox.setColour(juce::ComboBox::outlineColourId, GuiColor::GenWave::WindowControlOutline);
@@ -133,7 +141,9 @@ void GuiWave3D::resized()
 	modeLabel.setBounds(x, margin, modeLabelWidth, barHeight);
 	x += modeLabelWidth + gap;
 	modeBox.setBounds(x, margin, modeBoxWidth, barHeight);
-	x += modeBoxWidth + gap * 3;
+	x += modeBoxWidth + gap;
+	modeNote.setBounds(x, margin, modeNoteWidth, barHeight);
+	x += modeNoteWidth + gap * 3;
 	pauseBtn.setBounds(x, margin, pauseButtonWidth, barHeight);
 }
 

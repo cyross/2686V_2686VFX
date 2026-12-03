@@ -1866,7 +1866,7 @@ std::unique_ptr<GuiStageRig> AudioPlugin2686V::createStageRig(double sampleRate,
     rig->prepareSynth(voices, sampleRate, noModulation, [this, sampleRate](SynthVoice& voice) { prepareRenderVoice(voice, sampleRate); });
 
     rig->dac = nullptr;
-    rig->headroom = useHeadroom ? headroomGain : 1.0f;
+    rig->setHeadroom(useHeadroom, headroomGain, off);
     rig->apvts = &apvts;
 
     rig->fx.init(apvts);

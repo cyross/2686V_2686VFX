@@ -24,19 +24,33 @@ void GuiGenWave::setup(juce::Component& parent)
     title.setColour(juce::Label::textColourId, GuiColor::Label::Text);
     addAndMakeVisible(title);
 
-    openBtn.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
-    openBtn.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
-    openBtn.setColour(juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
-    openBtn.setTooltip(EditorGuiText::StageWave::openTooltip);
-    openBtn.onClick = [this] { setWindowOpen(!isWindowOpen()); };
+    // 3D 波形表示はダークグリーン、生成過程プレビューはダークレッド。MIDI ランプの右の写しも同じ
+    const auto style = [](juce::TextButton& b, juce::Colour bg) {
+        b.setColour(juce::TextButton::buttonColourId, bg);
+        b.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
+        b.setColour(juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
+    };
+
+    for (auto* b : { &openBtn, &stageShortBtn }) {
+        style(*b, GuiColor::GenWave::StageOpenBg);
+        b->setTooltip(EditorGuiText::StageWave::openTooltip);
+        b->onClick = [this] { setWindowOpen(!isWindowOpen()); };
+    }
+
+    for (auto* b : { &wave3dBtn, &wave3dShortBtn }) {
+        style(*b, GuiColor::GenWave::Wave3DOpenBg);
+        b->setTooltip(EditorGuiText::Wave3D::openTooltip);
+        b->onClick = [this] { setWave3DOpen(!isWave3DOpen()); };
+    }
+
+    addAndMakeVisible(wave3dBtn);
     addAndMakeVisible(openBtn);
 
-    wave3dBtn.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
-    wave3dBtn.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
-    wave3dBtn.setColour(juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
-    wave3dBtn.setTooltip(EditorGuiText::Wave3D::openTooltip);
-    wave3dBtn.onClick = [this] { setWave3DOpen(!isWave3DOpen()); };
-    addAndMakeVisible(wave3dBtn);
+    wave3dShortBtn.setButtonText(EditorGuiText::Wave3D::openShort);
+    stageShortBtn.setButtonText(EditorGuiText::StageWave::openShort);
+
+    parent.addAndMakeVisible(wave3dShortBtn);
+    parent.addAndMakeVisible(stageShortBtn);
 
     updateButton();
 }
@@ -49,8 +63,18 @@ void GuiGenWave::layout(int x, int y, int width)
 void GuiGenWave::resized()
 {
     title.setBounds(0, separatorGap, getWidth(), labelHeight);
-    openBtn.setBounds(0, separatorGap + labelHeight + gap, getWidth(), buttonHeight);
-    wave3dBtn.setBounds(0, openBtn.getBottom() + gap, getWidth(), buttonHeight);
+    // 上が 3D 波形表示、下が生成過程プレビュー (4.5.0 で入れ替えた)
+    wave3dBtn.setBounds(0, separatorGap + labelHeight + gap, getWidth(), buttonHeight);
+    openBtn.setBounds(0, wave3dBtn.getBottom() + gap, getWidth(), buttonHeight);
+}
+
+void GuiGenWave::layoutShortcuts(int lampRight, int y, int height)
+{
+    int x = lampRight + shortcutGap;
+
+    wave3dShortBtn.setBounds(x, y, shortcutWidth, height);
+    x += shortcutWidth + shortcutGap;
+    stageShortBtn.setBounds(x, y, shortcutWidth, height);
 }
 
 // 見出しの上に横の区切り線 (オフホワイト) を引く。上下に separatorPad の余裕
