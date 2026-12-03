@@ -57,6 +57,40 @@ void GuiWavePreviewGrid::setActive(int slot)
     repaint();
 }
 
+void GuiWavePreviewGrid::setOnSlotClicked(std::function<void(int)> callback)
+{
+    m_onSlotClicked = std::move(callback);
+
+    const bool clickable = (bool)m_onSlotClicked;
+
+    setInterceptsMouseClicks(clickable, false);
+    setMouseCursor(clickable ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+}
+
+int GuiWavePreviewGrid::slotAt(juce::Point<int> pos) const
+{
+    const int count = (int)m_slots.size();
+    const int rows = getRowCount();
+
+    if (count <= 0 || rows <= 0 || getWidth() <= 0 || getHeight() <= 0) return -1;
+    if (!getLocalBounds().contains(pos)) return -1;
+
+    const int col = juce::jlimit(0, columns - 1, pos.x * columns / getWidth());
+    const int row = juce::jlimit(0, rows - 1, pos.y * rows / getHeight());
+    const int slot = row * columns + col;
+
+    return slot < count ? slot : -1;
+}
+
+void GuiWavePreviewGrid::mouseDown(const juce::MouseEvent& e)
+{
+    if (!m_onSlotClicked) return;
+
+    const int slot = slotAt(e.getPosition());
+
+    if (slot >= 0) m_onSlotClicked(slot);
+}
+
 void GuiWavePreviewGrid::paint(juce::Graphics& g)
 {
     const int count = (int)m_slots.size();

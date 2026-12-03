@@ -175,6 +175,17 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
 - **(For developers) `tools/run_tests.py` no longer waits forever when a chunk does not finish**
   - Each chunk has a 15-minute time limit. Past it, the chunk is stopped and run once more. A chunk that passes on the second try is named at the end as "chunks retried after a timeout"; one that still does not finish counts as a failure
   - Very rarely a test executable did not exit and the whole run kept waiting (which chunk it happens to is not fixed)
+- **Clicking a slot in a wave list now makes it the TARGET**
+  - Applies to the WT+ WAVE MEMORY, the ADPCM+ slots, and the WT AMP MOD / WT PITCH MOD wave lists. The slot to load into or clear (the framed one) becomes the one you clicked. The slot that plays (SLOT) does not change
+  - The cursor becomes a pointing hand over the list. Nothing changes while TARGET cannot be used (for example WT AMP MOD / WT PITCH MOD when the wave is not in use)
+  - 2686V, 2686VLight and WTV for WT+; 2686V, 2686VLight and PCMV for ADPCM+; every plugin with WT AMP MOD / WT PITCH MOD
+- **Clicking a step in a step envelope's rate or level list now makes it the R.TARGET or L.TARGET**
+  - SSG SW AMP ENV[256] and SSG SW PITCH ENV[256], and also PARAM ENV[256], DUTY RATIO ENVELOPE, PEAK RATIO ENVELOPE and ALG ENV, which are built the same way. The rate list sets R.TARGET and the level list sets L.TARGET (the start value is step 0)
+  - The cursor becomes a pointing hand over the list
+  - Every plugin except 2686VFX
+- **Clicking a row in the TAP PARAM SEQUENCER pair list now makes that step the S.TARGET**
+  - Works the same for the channel one and the per-operator / per-pad ones. The cursor becomes a pointing hand over the list. Nothing changes while S.TARGET cannot be moved (STEPS is 1)
+  - Every plugin except 2686VFX
 - **The version is now 4.5.0**
 
 ### 3-0-2. What v4.4.1 adds and changes

@@ -141,6 +141,11 @@ void GuiComponentWtAmpMod::setupComponent(juce::Component& parent, const juce::S
 
     slotPreviews.setup(parent, GuiColor::WavePreview::WaveMemory, Global::WtMod::slots);
 
+    // プレビューのスロットを押すと、そのスロットを TARGET にする (4.5.0)
+    slotPreviews.setOnSlotClicked([this](int slot) {
+        if (slotTarget.isEnabled()) slotTarget.setValue(slot, juce::sendNotificationSync);
+    });
+
     for (int i = 0; i < Global::WtMod::slots; ++i) updateSlotPreview(i);
 
     applySlotTarget();

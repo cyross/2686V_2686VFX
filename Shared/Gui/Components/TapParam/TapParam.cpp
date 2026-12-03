@@ -12,6 +12,31 @@ namespace
 }
 
 // ---------------------------------------------------------------- 一覧
+void GuiTapPairList::setOnRowClicked(std::function<void(int)> callback)
+{
+    m_onRowClicked = std::move(callback);
+
+    setMouseCursor(m_onRowClicked ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+}
+
+int GuiTapPairList::rowAt(juce::Point<int> pos) const
+{
+    if (!getLocalBounds().contains(pos)) return -1;
+
+    const int row = pos.y / rowHeight;
+
+    return row < (int)lines.size() ? row : -1;
+}
+
+void GuiTapPairList::mouseDown(const juce::MouseEvent& e)
+{
+    if (!m_onRowClicked) return;
+
+    const int row = rowAt(e.getPosition());
+
+    if (row >= 0) m_onRowClicked(row);
+}
+
 void GuiTapPairList::paint(juce::Graphics& g)
 {
     auto area = getLocalBounds().toFloat();
@@ -213,6 +238,11 @@ void GuiComponentTapParam::setupComponent(juce::Component& parent, const juce::S
     setupButton(clearPairs, "CLEAR PAIRS", [this] { clearCurrentPairs(); });
 
     parent.addAndMakeVisible(list);
+
+    // 一覧の行を押すと、その段を S.TARGET にする (4.5.0)。段は 1 から数える。
+    list.setOnRowClicked([this](int row) {
+        if (target.isEnabled()) target.setValue(row + 1, juce::sendNotificationSync);
+    });
     listSeparator.setupComponent(parent);
 
     increment.setup({ .parent = parent, .title = "INCREMENT", .isReset = false });

@@ -1,5 +1,36 @@
 ﻿#include "./StepValues.h"
 
+void GuiStepValues::setOnCellClicked(std::function<void(int)> callback)
+{
+    m_onCellClicked = std::move(callback);
+
+    setMouseCursor(m_onCellClicked ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+}
+
+int GuiStepValues::cellAt(juce::Point<int> pos) const
+{
+    const int count = (int)values.size();
+    const int rows = getRowCount();
+
+    if (count <= 0 || rows <= 0 || getWidth() <= 0 || getHeight() <= 0) return -1;
+    if (!getLocalBounds().contains(pos)) return -1;
+
+    const int col = juce::jlimit(0, columns - 1, pos.x * columns / getWidth());
+    const int row = juce::jlimit(0, rows - 1, pos.y * rows / getHeight());
+    const int cell = row * columns + col;
+
+    return cell < count ? cell : -1;
+}
+
+void GuiStepValues::mouseDown(const juce::MouseEvent& e)
+{
+    if (!m_onCellClicked) return;
+
+    const int cell = cellAt(e.getPosition());
+
+    if (cell >= 0) m_onCellClicked(cell);
+}
+
 void GuiStepValues::paint(juce::Graphics& g)
 {
     const int count = (int)values.size();

@@ -287,6 +287,11 @@ void GuiAdpcmPlus::setup()
     // 32 個あるので 1 行 3 個では縦に伸びすぎる。8 個ずつ 4 行に収める。
     slotPreviews.setup(pcmGroup.contentCanvas, GuiColor::WavePreview::AudioFile,
         Global::AdpcmPlus::slots, 8);
+
+    // プレビューのスロットを押すと、そのスロットを TARGET にする (4.5.0)
+    slotPreviews.setOnSlotClicked([this](int slot) {
+        if (slotTarget.isEnabled()) slotTarget.setValue(slot, juce::sendNotificationSync);
+    });
     fileNameLabel.setJustificationType(juce::Justification::centredLeft);
     fileNameLabel.setColour(juce::Label::outlineColourId, GuiColor::FileLabel::Outline);
 

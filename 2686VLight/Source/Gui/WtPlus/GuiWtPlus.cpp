@@ -142,6 +142,11 @@ void GuiWtPlus::setup() {
     // 32 個あるので 1 行 3 個では縦に伸びすぎる。8 個ずつ 4 行に収める。
     slotPreviews.setup(waveGroup.contentCanvas, GuiColor::WavePreview::WaveMemory, Global::WtPlus::slots, 8);
 
+    // プレビューのスロットを押すと、そのスロットを TARGET にする (4.5.0)
+    slotPreviews.setOnSlotClicked([this](int slot) {
+        if (slotTarget.isEnabled()) slotTarget.setValue(slot, juce::sendNotificationSync);
+    });
+
     for (int i = 0; i < Global::WtPlus::slots; ++i) updateSlotPreview(i);
 
     applySlotTarget();

@@ -298,6 +298,7 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/TapSeqLayoutTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/PatternTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/ShowHideTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/SlotClickTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/PcmOneSecGuiTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/PcmToneFitVoiceTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/ParamModTest.cpp"

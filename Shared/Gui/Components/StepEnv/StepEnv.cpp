@@ -363,6 +363,11 @@ void GuiComponentStepEnv::setupComponent(juce::Component& parent, const juce::St
 
     parent.addAndMakeVisible(rateValues);
 
+    // 一覧の段を押すと、その段を R.TARGET にする (4.5.0)。R の段は 1 から数える。
+    rateValues.setOnCellClicked([this](int cell) {
+        if (rateTarget.isEnabled()) rateTarget.setValue(cell + 1, juce::sendNotificationSync);
+    });
+
     rateSeparator.setupComponent(parent);
 
     // 段の L。対象の 0 が開始の値 (パラメータ)、1 以降が表の段。
@@ -382,6 +387,11 @@ void GuiComponentStepEnv::setupComponent(juce::Component& parent, const juce::St
     else if (isPitch()) pitchBtns.setupComponent(parent, level.getSlider(), tabOrder, labelFont);
 
     parent.addAndMakeVisible(levelValues);
+
+    // 一覧の段を押すと、その段を L.TARGET にする (4.5.0)。0 が開始の値。
+    levelValues.setOnCellClicked([this](int cell) {
+        if (levelTarget.isEnabled()) levelTarget.setValue(cell, juce::sendNotificationSync);
+    });
 
     // リリース
     releaseSeparator.setupComponent(parent);

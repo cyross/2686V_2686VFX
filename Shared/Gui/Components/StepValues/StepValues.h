@@ -69,5 +69,19 @@ public:
     // 置き場所に必要な高さ。
     int getNaturalHeight() const { return getRowCount() * rowHeight; }
 
+    // 段を押したときに呼ぶ (4.5.0)。押した段を TARGET にするのに使う。
+    // 渡すと指の形のカーソルになる。空を渡すと元へ戻る。
+    void setOnCellClicked(std::function<void(int)> callback);
+
+    bool isClickable() const { return (bool)m_onCellClicked; }
+
+    // その位置にある段。どれにも当たらなければ -1。
+    int cellAt(juce::Point<int> pos) const;
+
+    void mouseDown(const juce::MouseEvent& e) override;
+
     void paint(juce::Graphics& g) override;
+
+private:
+    std::function<void(int)> m_onCellClicked;
 };
