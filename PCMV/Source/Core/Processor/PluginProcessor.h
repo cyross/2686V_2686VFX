@@ -599,6 +599,7 @@ public:
 
     // 生成中の波形の窓 (4.4.0) の音源一式
     std::unique_ptr<GuiStageRig> createStageRig(double sampleRate, StageSwitch::Mask off, bool noModulation, int voices) override;
+    const std::vector<float>* adpcmPlusSampleForView(int slot, double& rate) const override { if (slot < 0 || slot >= Global::AdpcmPlus::slots) return nullptr; rate = adpcmPlusPreviewRates[(size_t)slot]; return &adpcmPlusPreviewBuffers[(size_t)slot]; } // 同じく ADPCM+ のスロットの素材
 
     // --- Preset I/O ---
     void savePreset(const juce::File& file);

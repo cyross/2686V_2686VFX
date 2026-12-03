@@ -26,10 +26,12 @@ namespace EditorGuiText
 		static inline const I18n::Text modeWavetable{ u8"ウェーブテーブル", u8"Wavetable" };
 		static inline const I18n::Text modeWaterfall{ u8"ウォーターフォール", u8"Waterfall" };
 		static inline const I18n::Text modeCycles{ u8"3D オシロ", u8"3D scope" };
-		static inline const I18n::Text modeWavetableTooltip{ u8"WT+ の 32 スロットの波形を奥へ並べます。スロットを動かしたら音色がどう移るかの地図です。いま鳴らしているスロットを差し色で描きます。", u8"Lines up the waveforms of WT+'s 32 slots front to back: a map of how the tone shifts as the slot moves. The slot in use is drawn in the accent colour." };
-		// ウェーブテーブルを選んでいるあいだ、コンボボックスの右に添える (4.5.0)
-		static inline const I18n::Text modeWavetableNote{ u8"WT+ のみ有効", u8"WT+ only" };
-		static inline const I18n::Text modeWavetableMissing{ u8"WT+ なし", u8"no WT+" };
+		static inline const I18n::Text modeWavetableTooltip{ u8"右の「対象」で選んだ音源のスロットの波形を奥へ並べます。スロットを動かしたら音色がどう移るかの地図です。いま鳴らしているスロットを差し色で描きます。", u8"Lines up the waveforms of the slots of the source chosen on the right, front to back: a map of how the tone shifts as the slot moves. The slot in use is drawn in the accent colour." };
+		static inline const I18n::Text modeWavetableMissing{ u8"対象なし", u8"no source" };
+
+		// ウェーブテーブルを選んでいるあいだ、コンボボックスの右に出す「対象」(4.5.0)
+		static inline const I18n::Text sourceTooltip{ u8"スロットを奥へ並べる音源を選びます。WT+ は 32 スロットの波形、WT・WT2 の PITCH MOD・AMP MOD は 8 スロットの変調波形、ADPCM+ は 32 スロットの素材です。ADPCM+ は P.OFFSET・P.RATIO で切り出した区間を、音色モードの端折り方が表を作るもの (圧縮〜倍音抽出) ならその表で、ほかは区間全体を 1 周期へ間引いて描きます。このプラグインに無い音源は選べません。",
+			u8"Chooses whose slots are lined up into the depth. WT+ shows the waveforms of its 32 slots, the PITCH MOD and AMP MOD of WT and WT2 their 8 modulation-wave slots, and ADPCM+ the samples of its 32 slots. For ADPCM+, the region cut by P.OFFSET and P.RATIO is drawn as the tone-mode table when the fit builds one (Compress to Harmonics), and otherwise squeezed whole into one cycle. Sources this plugin lacks cannot be chosen." };
 		static inline const I18n::Text modeWaterfallTooltip{ u8"鳴っている音 (FX の後) の周波数ごとの強さを、時間とともに奥へ送ります。手前が今です。", u8"Plots the strength per frequency of the output (after the FX), pushing it back over time. The front is now." };
 		static inline const I18n::Text modeCyclesTooltip{ u8"鳴っている音 (FX の後) から音の高さに合わせて 1 周期を切り出し、時間とともに奥へ送ります。手前が今です。", u8"Cuts one cycle out of the output (after the FX), in step with its pitch, and pushes it back over time. The front is now." };
 

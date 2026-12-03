@@ -11,6 +11,10 @@
 #include "Shared/Gui/Components/Wave3D/Wave3D.h"
 #include "Shared/Gui/Components/Wave3D/Wave3DMath.h"
 #include "Shared/Gui/Components/Wave3D/Wave3DRows.h"
+#include "Shared/Gui/Components/Wave3D/Wave3DTable.h"
+#include "Shared/Core/Processor/ProcessorKeys.h"
+#include "Shared/Processor/AdpcmPlus/ProcessorAdpcmPlusKeys.h"
+#include "Shared/Processor/Wavetable/ProcessorWtKeys.h"
 #include "Shared/Gui/Components/StageWave/StageWave.h"
 #include "Shared/Gui/Components/StageWave/StageWaveRender.h"
 #include "Shared/Gui/Components/ParamBrowser/ParamBrowser.h"
@@ -737,7 +741,7 @@ TEST_CASE("ファイルブラウザー: 行の高さを 5 つの選択肢か数�
 	editor.reset();
 }
 
-TEST_CASE("3D 波形表示: 絵は「表示」のコンボボックスで選び、WT+ の無いプラグインではウェーブテーブルを選べない (4.5.0)")
+TEST_CASE("3D 波形表示: 絵は「表示」のコンボボックスで選び、並べる音源の無いプラグインではウェーブテーブルを選べない (4.5.0)")
 {
 	auto processor = std::make_unique<AudioPlugin2686V>();
 	auto& host = *processor;
@@ -779,34 +783,216 @@ TEST_CASE("3D 波形表示: 絵は「表示」のコンボボックスで選び�
 
 	CHECK(view.mode() == GuiWave3D::Mode::cycles);
 
-	// ウェーブテーブルは WT+ を持つプラグインだけ選べる
-	const bool hasWt = host.wtPlusWaveSlotsForView() != nullptr;
+	// ウェーブテーブルは、並べる音源 (WT+・WT / WT2 の変調波形・ADPCM+) を 1 つでも持つプラグインだけ選べる
+	GuiWave3DTable table(context);
+
+	const bool hasWt = table.anyAvailable();
 
 	CHECK(box.isItemEnabled((int)GuiWave3D::Mode::wavetable + 1) == hasWt);
+	CHECK(view.hasWavetable() == hasWt);
+
+	// 持つかどうかは、その音源を持つかどうかで決まる
+	CHECK(table.available(Wave3DTable::Source::wtPlus) == (host.wtPlusWaveSlotsForView() != nullptr));
+	CHECK(table.available(Wave3DTable::Source::wtPitchMod) == (host.apvts.getParameter(WtPrKey::prefix + CPK::WtMod::waveSlot) != nullptr));
+
+	double rate = 0.0;
+
+	CHECK(table.available(Wave3DTable::Source::adpcmPlus) == (host.adpcmPlusSampleForView(0, rate) != nullptr));
 
 	view.setMode(GuiWave3D::Mode::waterfall);
 
 	CHECK(box.getSelectedId() == (int)GuiWave3D::Mode::waterfall + 1);
 
-	// ウェーブテーブルを選んでいるあいだだけ「WT+ のみ有効」を添える
-	std::vector<juce::Label*> notes;
+	// ウェーブテーブルを選んでいるあいだだけ、右に「対象」を出す。無い音源は選べない
+	std::vector<juce::ComboBox*> sources;
 
-	findAllInto<juce::Label>(view, [](juce::Label& l) { return l.getText() == EditorGuiText::Wave3D::modeWavetableNote.get(); }, notes);
+	findAllInto<juce::ComboBox>(view, [](juce::ComboBox& b) {
+		return b.getNumItems() == Wave3DTable::sourceCount && b.getItemText(0) == "WT+";
+	}, sources);
 
-	REQUIRE(notes.size() == 1);
-	CHECK_FALSE(notes[0]->isVisible());
-	CHECK(notes[0]->getX() >= box.getRight());
+	REQUIRE(sources.size() == 1);
+
+	auto& sourceBox = *sources[0];
+
+	CHECK_FALSE(sourceBox.isVisible());
+	CHECK(sourceBox.getX() >= box.getRight());
+
+	for (int i = 0; i < Wave3DTable::sourceCount; ++i)
+	{
+		CAPTURE(i);
+		CHECK(sourceBox.isItemEnabled(i + 1) == table.available((Wave3DTable::Source)i));
+	}
 
 	if (hasWt)
 	{
 		view.setMode(GuiWave3D::Mode::wavetable);
 
-		CHECK(notes[0]->isVisible());
+		CHECK(sourceBox.isVisible());
+
+		// 最初は選べるうちの先頭
+		CHECK(view.source() == table.firstAvailable());
+		CHECK(sourceBox.getSelectedId() == (int)table.firstAvailable() + 1);
 
 		view.setMode(GuiWave3D::Mode::cycles);
 
-		CHECK_FALSE(notes[0]->isVisible());
+		CHECK_FALSE(sourceBox.isVisible());
 	}
+
+	editor.reset();
+}
+
+TEST_CASE("3D 波形表示: ウェーブテーブルは WT の変調波形のスロットを並べ、鳴らしているスロットを示す (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+	GuiWave3DTable table(context);
+
+	for (auto source : { Wave3DTable::Source::wtPitchMod, Wave3DTable::Source::wtAmpMod })
+	{
+		if (!table.available(source)) continue;
+
+		const bool amp = source == Wave3DTable::Source::wtAmpMod;
+		const juce::String key = WtPrKey::prefix + (amp ? CPK::WtAmpMod::waveStoreSuffix : juce::String());
+		const juce::String slotParam = WtPrKey::prefix + (amp ? CPK::WtAmpMod::waveSlot : CPK::WtMod::waveSlot);
+
+		// 3 番目のスロットに 1 周期の正弦を入れ、それを鳴らすことにする
+		auto& slot = host.modWaveSlots[key][2];
+
+		for (int i = 0; i < Global::WtMod::waveSize; ++i)
+			slot.data[(size_t)i] = (float)std::sin(juce::MathConstants<double>::twoPi * i / Global::WtMod::waveSize);
+
+		slot.hasData = true;
+
+		auto* param = host.apvts.getParameter(slotParam);
+
+		REQUIRE(param != nullptr);
+
+		param->setValueNotifyingHost(param->convertTo0to1(2.0f));
+
+		const auto& slots = table.collect(source, GuiWave3D::cyclePoints);
+
+		CAPTURE(Wave3DTable::name(source));
+		REQUIRE((int)slots.rows.size() == Global::WtMod::slots);
+		CHECK(slots.current == 2);
+		CHECK(slots.rows[0].empty());
+		REQUIRE((int)slots.rows[2].size() == GuiWave3D::cyclePoints);
+
+		// 1/4 周期で山
+		CHECK(slots.rows[2][(size_t)GuiWave3D::cyclePoints / 4] == doctest::Approx(1.0f).epsilon(0.05));
+	}
+
+	editor.reset();
+}
+
+TEST_CASE("3D 波形表示: ウェーブテーブルは ADPCM+ のスロットを、音色モードの表か区間を間引いた 1 周期で並べる (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+	GuiWave3DTable table(context);
+
+	if (!table.available(Wave3DTable::Source::adpcmPlus)) return;
+
+	// 1 番目のスロットに 440Hz の正弦波 (1 秒)
+	const auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("Wave3DTableTest");
+
+	dir.createDirectory();
+
+	const auto file = dir.getChildFile("sine440.wav");
+
+	{
+		constexpr int rate = 44100;
+		const auto wave = sine(440.0, rate, rate, 0.5f, 0.0);
+
+		juce::AudioBuffer<float> buffer(1, rate);
+
+		for (int i = 0; i < rate; ++i) buffer.setSample(0, i, wave[(size_t)i]);
+
+		file.deleteFile();
+
+		juce::WavAudioFormat format;
+		auto stream = file.createOutputStream();
+
+		REQUIRE(stream != nullptr);
+
+		std::unique_ptr<juce::AudioFormatWriter> writer(format.createWriterFor(stream.get(), rate, 1, 16, {}, 0));
+
+		REQUIRE(writer != nullptr);
+
+		stream.release();
+		writer->writeFromAudioSampleBuffer(buffer, 0, rate);
+	}
+
+	if constexpr (requires { host.loadAdpcmPlusFile(0, file); }) host.loadAdpcmPlusFile(0, file);
+
+	const auto set = [&](const juce::String& id, float value) {
+		auto* param = host.apvts.getParameter(id);
+
+		REQUIRE(param != nullptr);
+
+		param->setValueNotifyingHost(param->convertTo0to1(value));
+	};
+
+	const juce::String prefix = AdpcmPlusPrKey::prefix + CPK::AdpcmPlus::slot + juce::String(0);
+
+	// 上がりのゼロ交差の数
+	const auto crossings = [](const std::vector<float>& row) {
+		int count = 0;
+
+		for (size_t i = 1; i < row.size(); ++i)
+			if (row[i - 1] < 0.0f && row[i] >= 0.0f) ++count;
+
+		return count;
+	};
+
+	// 音色モードが切なら、区間全体 (1 秒 = 440 周期) を 1 周期へ間引く。形は保たない
+	{
+		const auto& slots = table.collect(Wave3DTable::Source::adpcmPlus, GuiWave3D::cyclePoints);
+
+		REQUIRE((int)slots.rows.size() == Global::AdpcmPlus::slots);
+		REQUIRE((int)slots.rows[0].size() == GuiWave3D::cyclePoints);
+		CHECK(slots.rows[1].empty());
+		CHECK(crossings(slots.rows[0]) > 3);
+	}
+
+	// 音色モードで周期平均なら、鳴らすときの表 = 正弦 1 周期
+	set(prefix + CPK::pcmTone, 1.0f);
+	set(prefix + CPK::pcmToneFit, (float)CPV::Pcm::ToneFit::periodAverage);
+
+	{
+		const auto& slots = table.collect(Wave3DTable::Source::adpcmPlus, GuiWave3D::cyclePoints);
+
+		REQUIRE((int)slots.rows[0].size() == GuiWave3D::cyclePoints);
+		CHECK(crossings(slots.rows[0]) <= 1);
+
+		float peak = 0.0f;
+
+		for (float v : slots.rows[0]) peak = std::max(peak, std::abs(v));
+
+		CHECK(peak == doctest::Approx(0.5f).epsilon(0.1));
+	}
+
+	// 端折り方が表を作らないもの (間引き) なら、音色モードでも区間を間引く
+	set(prefix + CPK::pcmToneFit, (float)CPV::Pcm::ToneFit::decimate);
+
+	CHECK(crossings(table.collect(Wave3DTable::Source::adpcmPlus, GuiWave3D::cyclePoints).rows[0]) > 3);
+
+	file.deleteFile();
 
 	editor.reset();
 }

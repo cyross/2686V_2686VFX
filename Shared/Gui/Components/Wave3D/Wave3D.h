@@ -11,15 +11,18 @@
 #include "Shared/Core/Gui/GuiContext.h"
 #include "Shared/Gui/Components/Wallpaper/Wallpaper.h"
 #include "./Wave3DPaint.h"
+#include "./Wave3DTable.h"
 
 // ============================================================================
 // 3D 波形表示 (4.5.0)
 // ============================================================================
 // 線を奥へ重ねて立体に見せる窓。上の「表示」のコンボボックスで 3 つの絵を選ぶ
-// (WT+ の無いプラグインでは、ウェーブテーブルは選べない)。SETTINGS で壁紙を敷ける。
+// (並べる音源を 1 つも持たないプラグインでは、ウェーブテーブルは選べない)。
+// SETTINGS で壁紙を敷ける。
 //
-//   ウェーブテーブル : 横 = 1 周期の位相、縦 = 振幅、奥 = WT+ のスロット (1 が手前)。
-//                      時間の変化ではなく、「スロットを動かしたら音色がどう移るか」の地図
+//   ウェーブテーブル : 横 = 1 周期の位相、縦 = 振幅、奥 = スロット (1 が手前)。
+//                      時間の変化ではなく、「スロットを動かしたら音色がどう移るか」の地図。
+//                      並べる音源 (WT+・WT / WT2 の変調波形・ADPCM+) は「対象」で選ぶ
 //   ウォーターフォール: 横 = 周波数 (対数)、縦 = 強さ、奥 = 時間 (手前が今)。
 //                      鳴っている音 (FX の後) を FFT して描く
 //   3D オシロ         : 横 = 1 周期、縦 = 振幅、奥 = 時間 (手前が今)。
@@ -63,8 +66,12 @@ public:
 	Mode mode() const { return m_mode; }
 	void setMode(Mode mode);
 
-	// WT+ があるか (無ければウェーブテーブルは選べない)
+	// 並べる音源を 1 つでも持つか (無ければウェーブテーブルは選べない)
 	bool hasWavetable() const;
+
+	// ウェーブテーブルで並べる音源 (4.5.0)
+	Wave3DTable::Source source() const { return m_source; }
+	void setSource(Wave3DTable::Source source);
 
 	// 時間を進める (タイマーから。テストからも呼ぶ)
 	void tick();
@@ -86,8 +93,11 @@ private:
 	juce::Label modeLabel;
 	juce::ComboBox modeBox;
 
-	// ウェーブテーブルを選んでいるあいだだけ出す「WT+ のみ有効」(4.5.0)
-	juce::Label modeNote;
+	// ウェーブテーブルを選んでいるあいだだけ出す「対象」(4.5.0)
+	juce::ComboBox sourceBox;
+
+	GuiWave3DTable m_table;
+	Wave3DTable::Source m_source = Wave3DTable::Source::wtPlus;
 	juce::TextButton pauseBtn;
 
 	// 窓の壁紙 (SETTINGS。4.5.0)。描くたびに場所を見て、変わっていれば読み直す

@@ -834,6 +834,7 @@ public:
     std::unique_ptr<GuiStageRig> createStageRig(double sampleRate, StageSwitch::Mask off, bool noModulation, int voices) override;
     // 3D 波形表示 (4.5.0) のウェーブテーブルが読む WT+ の 32 スロット
     const WtPlusWaveSlots* wtPlusWaveSlotsForView() const override { return &wtPlusWaves; }
+    const std::vector<float>* adpcmPlusSampleForView(int slot, double& rate) const override { if (slot < 0 || slot >= Global::AdpcmPlus::slots) return nullptr; rate = adpcmPlusPreviewRates[(size_t)slot]; return &adpcmPlusPreviewBuffers[(size_t)slot]; } // 同じく ADPCM+ のスロットの素材
 
     // --- Preset I/O ---
     void savePreset(const juce::File& file);

@@ -342,6 +342,10 @@ public:
     // 3D 波形表示 (4.5.0) のウェーブテーブルが読む、WT+ の 32 スロット。
     // WT+ を持たないプラグインは nullptr のまま。メッセージスレッドから読むこと
     virtual const WtPlusWaveSlots* wtPlusWaveSlotsForView() const { return nullptr; }
+
+    // 同じくウェーブテーブルが読む、ADPCM+ のスロットの素材 (読み込んだままのもの)。
+    // rate は素材の標本化周波数。ADPCM+ を持たないプラグインは nullptr のまま
+    virtual const std::vector<float>* adpcmPlusSampleForView(int slot, double& rate) const { (void)slot; rate = 0.0; return nullptr; }
 };
 
 // プリセット / チャンネルパラメータを読み書きするあいだ置いておく。

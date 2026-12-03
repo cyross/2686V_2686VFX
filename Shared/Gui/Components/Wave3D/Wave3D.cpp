@@ -6,7 +6,6 @@
 #include "./Wave3DMath.h"
 #include "Shared/Core/Editor/EditorWave3DText.h"
 #include "Shared/Core/Processor/ProcessorKeys.h"
-#include "Shared/Processor/WtPlus/ProcessorWtPlusKeys.h"
 
 namespace
 {
@@ -16,7 +15,7 @@ namespace
 
 	constexpr int modeLabelWidth = 40;
 	constexpr int modeBoxWidth = 220;
-	constexpr int modeNoteWidth = 100;
+	constexpr int sourceBoxWidth = 150;
 	constexpr int pauseButtonWidth = 90;
 
 	// 描く面の周りに空ける余裕 (左は縦の軸の字、右は奥行きの目盛り、下は横の軸の字)
@@ -33,7 +32,7 @@ namespace
 	int modeId(GuiWave3D::Mode mode) { return (int)mode + 1; }
 }
 
-GuiWave3D::GuiWave3D(const GuiContext& context) : ctx(context)
+GuiWave3D::GuiWave3D(const GuiContext& context) : ctx(context), m_table(context)
 {
 	m_fftData.assign((size_t)fftSize * 2, 0.0f);
 	m_samples.assign((size_t)pitchSamples, 0.0f);
@@ -41,7 +40,7 @@ GuiWave3D::GuiWave3D(const GuiContext& context) : ctx(context)
 	juce::dsp::WindowingFunction<float>::fillWindowingTables(m_window.data(), (size_t)fftSize,
 		juce::dsp::WindowingFunction<float>::hann, false);
 
-	// 表示 (絵の選択)。WT+ の無いプラグインでは、ウェーブテーブルを選べなくする
+	// 表示 (絵の選択)。並べる音源を持たないプラグインでは、ウェーブテーブルを選べなくする
 	modeLabel.setText(EditorGuiText::Wave3D::modeLabel, juce::dontSendNotification);
 	modeLabel.setFont(juce::FontOptions(13.0f));
 	modeLabel.setJustificationType(juce::Justification::centredLeft);
@@ -57,10 +56,21 @@ GuiWave3D::GuiWave3D(const GuiContext& context) : ctx(context)
 	};
 	addAndMakeVisible(modeBox);
 
-	modeNote.setText(EditorGuiText::Wave3D::modeWavetableNote, juce::dontSendNotification);
-	modeNote.setFont(juce::FontOptions(13.0f));
-	modeNote.setJustificationType(juce::Justification::centredLeft);
-	addChildComponent(modeNote);
+	// 対象 (並べる音源)。プラグインに無いものは選べなくする
+	for (int i = 0; i < Wave3DTable::sourceCount; ++i)
+	{
+		const auto source = (Wave3DTable::Source)i;
+
+		sourceBox.addItem(Wave3DTable::name(source), i + 1);
+		sourceBox.setItemEnabled(i + 1, m_table.available(source));
+	}
+
+	m_source = m_table.firstAvailable();
+	sourceBox.setTooltip(EditorGuiText::Wave3D::sourceTooltip);
+	sourceBox.onChange = [this] {
+		if (sourceBox.getSelectedId() > 0) setSource((Wave3DTable::Source)(sourceBox.getSelectedId() - 1));
+	};
+	addChildComponent(sourceBox);
 
 	pauseBtn.onClick = [this] {
 		m_paused = !m_paused;
@@ -85,7 +95,15 @@ GuiWave3D::~GuiWave3D()
 
 bool GuiWave3D::hasWavetable() const
 {
-	return ctx.audioProcessor.wtPlusWaveSlotsForView() != nullptr;
+	return m_table.anyAvailable();
+}
+
+void GuiWave3D::setSource(Wave3DTable::Source source)
+{
+	if (m_table.available(source)) m_source = source;
+
+	updateButtons();
+	repaint();
 }
 
 void GuiWave3D::setMode(Mode mode)
@@ -119,12 +137,17 @@ void GuiWave3D::updateButtons()
 	}
 
 	modeLabel.setColour(juce::Label::textColourId, GuiColor::Wave3D::AxisText);
-	modeNote.setColour(juce::Label::textColourId, GuiColor::Wave3D::AxisText);
-	modeNote.setVisible(m_mode == Mode::wavetable);
+	sourceBox.setSelectedId((int)m_source + 1, juce::dontSendNotification);
+	sourceBox.setVisible(m_mode == Mode::wavetable);
 	modeBox.setColour(juce::ComboBox::backgroundColourId, GuiColor::GenWave::WindowControlBg);
 	modeBox.setColour(juce::ComboBox::textColourId, GuiColor::GenWave::WindowControlText);
 	modeBox.setColour(juce::ComboBox::outlineColourId, GuiColor::GenWave::WindowControlOutline);
 	modeBox.setColour(juce::ComboBox::arrowColourId, GuiColor::GenWave::WindowControlText);
+
+	sourceBox.setColour(juce::ComboBox::backgroundColourId, GuiColor::GenWave::WindowControlBg);
+	sourceBox.setColour(juce::ComboBox::textColourId, GuiColor::GenWave::WindowControlText);
+	sourceBox.setColour(juce::ComboBox::outlineColourId, GuiColor::GenWave::WindowControlOutline);
+	sourceBox.setColour(juce::ComboBox::arrowColourId, GuiColor::GenWave::WindowControlText);
 
 	pauseBtn.setButtonText(m_paused ? EditorGuiText::Wave3D::resume : EditorGuiText::Wave3D::pause);
 	pauseBtn.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
@@ -142,8 +165,8 @@ void GuiWave3D::resized()
 	x += modeLabelWidth + gap;
 	modeBox.setBounds(x, margin, modeBoxWidth, barHeight);
 	x += modeBoxWidth + gap;
-	modeNote.setBounds(x, margin, modeNoteWidth, barHeight);
-	x += modeNoteWidth + gap * 3;
+	sourceBox.setBounds(x, margin, sourceBoxWidth, barHeight);
+	x += sourceBoxWidth + gap * 3;
 	pauseBtn.setBounds(x, margin, pauseButtonWidth, barHeight);
 }
 
@@ -367,19 +390,13 @@ void GuiWave3D::paint(juce::Graphics& g)
 
 void GuiWave3D::paintWavetable(juce::Graphics& g)
 {
-	const auto* slots = ctx.audioProcessor.wtPlusWaveSlotsForView();
+	const auto& slots = m_table.collect(m_source, cyclePoints);
 	const auto frame = makeFrame(true);
+	const int count = (int)slots.rows.size();
+	const int current = slots.current;
 
-	if (slots == nullptr) return;
+	if (count < 2) return;
 
-	int current = 0;
-
-	if (auto* value = ctx.apvts.getRawParameterValue(WtPlusPrKey::prefix + CPK::Wt::slot))
-	{
-		current = juce::jlimit(0, Global::WtPlus::slots - 1, (int)std::lround(value->load()));
-	}
-
-	const int count = Global::WtPlus::slots;
 	bool any = false;
 
 	juce::Graphics::ScopedSaveState clip(g);
@@ -390,8 +407,8 @@ void GuiWave3D::paintWavetable(juce::Graphics& g)
 	for (int i = count - 1; i >= 0; --i)
 	{
 		const float depth = (float)i / (float)(count - 1);
-		const auto& slot = (*slots)[(size_t)i];
-		const bool loaded = !slot.data.empty();
+		const auto& row = slots.rows[(size_t)i];
+		const bool loaded = !row.empty();
 
 		any = any || loaded;
 
@@ -399,7 +416,7 @@ void GuiWave3D::paintWavetable(juce::Graphics& g)
 		// 鳴らしているスロットだけは、空でも平らな線で場所を示す
 		if (!loaded && i != current) continue;
 
-		const auto values = loaded ? Wave3DMath::resample(slot.data, cyclePoints) : std::vector<float>((size_t)cyclePoints, 0.0f);
+		const auto values = loaded ? row : std::vector<float>((size_t)cyclePoints, 0.0f);
 
 		juce::Colour colour;
 		float thickness = 1.1f;
@@ -421,7 +438,13 @@ void GuiWave3D::paintWavetable(juce::Graphics& g)
 
 	std::vector<std::pair<float, juce::String>> ticks;
 
-	for (int slot : { 1, 8, 16, 24, 32 })
+	// 目盛りは 32 スロットなら 1・8・16・24・32、8 スロットなら 1〜8 のすべて
+	std::vector<int> marks;
+
+	if (count <= 8) for (int s = 1; s <= count; ++s) marks.push_back(s);
+	else marks = { 1, count / 4, count / 2, count * 3 / 4, count };
+
+	for (int slot : marks)
 	{
 		ticks.push_back({ (float)(slot - 1) / (float)(count - 1), EditorGuiText::Wave3D::slotPrefix.get() + juce::String(slot) });
 	}
