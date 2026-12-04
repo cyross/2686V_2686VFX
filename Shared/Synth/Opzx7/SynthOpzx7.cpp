@@ -634,6 +634,16 @@ void Opzx7Core::clearWt2Buffer(int opIndex) {
         m_operators[opIndex].clearWt2Buffer();
     }
 }
+// ALG ENV が固定のアルゴリズムを切り替えていくときは、途中で使うかもしれないので全部残す
+bool Opzx7Core::stageOpUsed(int op) const
+{
+    if (op < 0 || op >= Opzx7PrValue::ops) return false;
+
+    if (m_algMatrix.mode != 1 && m_algEnvEnable) return true;
+
+    return reachableOps(m_activeRoutings)[(size_t)op];
+}
+
 void Opzx7Core::updateRoutingCache()
 {
     bool modeChanged = (m_algMatrix.mode != m_cachedAlgMode);

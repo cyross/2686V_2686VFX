@@ -339,6 +339,15 @@ class GuiOpzx7 : public GuiBase
     GuiToggleButton xof; // Xof
     GuiToggleButton kor;
 
+    // アタックが登り着くレベル (AL。4.5.0)。KOR の下に区切り線を引き、SHOW AL / HIDE AL で出し入れする
+    NormalSeparator alSeparator;
+    GuiShowHideButton alToggle;
+    GuiToggleButton alEnable;
+    GuiSlider attackLevel;
+
+    // AL は USE AL が入っていて、OP が鳴るときだけ動かせる
+    void updateAttackLevelEnabled();
+
     void applyMmlString(const juce::String& mml);
 
     // チップ全体のエンベロープを見るグラフ

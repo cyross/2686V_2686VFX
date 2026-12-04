@@ -75,6 +75,10 @@ struct PrPtrsAdsrAmpEnv {
     std::atomic<float>* kor = nullptr;
     std::atomic<float>* endl = nullptr;
     std::atomic<float>* endlEnable = nullptr;
+
+    // AL (4.5.0)。パラメータが無いプラグインでは nullptr のまま
+    std::atomic<float>* al = nullptr;
+    std::atomic<float>* alEnable = nullptr;
 };
 
 // SSG SW AMP / PITCH ENV[256] の頭のパラメータと、段の R / L を持つ表。
@@ -635,6 +639,10 @@ struct PrPtrsOpzx7Adsr {
     std::atomic<float>* sus = nullptr;
     std::atomic<float>* xof = nullptr;
     std::atomic<float>* kor = nullptr;
+
+    // AL (4.5.0)
+    std::atomic<float>* al = nullptr;
+    std::atomic<float>* alEnable = nullptr;
 };
 
 struct PrPtrsOplEg {

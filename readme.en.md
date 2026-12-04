@@ -194,6 +194,17 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - OPL, OPL3 and OPZX7 only change their rates. OPZX7 DT1 is its own 16-step design and stays as it is
   - Saved in the settings file (`fmHwValues`). Not stored in presets or the DAW state
   - Every plugin except 2686VFX
+- **AMP ENV now has "AL", the level the attack climbs to**
+  - On the channel-wide AMP ENV (per pad for RHYTHM) and on the OPZX7 operator AMP ENV (below KOR). A separator line sits below KOR, and "SHOW AL" / "HIDE AL" shows or hides the group (hidden at first)
+  - With "USE AL" on, the attack ends at AL (0.0-1.0) instead of 1.0 and then heads for SL (D1L on OPZX7). If AL is below SL, the decay rises to SL. TL is not changed
+  - The channel-wide AMP ENV keeps the AR / DR times and moves to and from AL within them. The OPZX7 operator keeps its rate speeds, so a lower AL finishes the attack sooner
+  - "USE AL" is off by default; while off, patches sound as before whatever the AL value. It is included in the graph, copy / paste, and category import / export
+  - While "USE AL" is on, the graph gives the attack and decay a small width. With AR / DR at their fastest the width was zero, so the AL corner was buried in the vertical line
+  - Every plugin with a sound source (the OPZX7 operator one in 2686V, 2686VLight and OPZX7S). Not added to the MOD AMP ENV in 2686VFX
+- **The build process preview no longer builds OPZX7 operators that the algorithm never routes to the output**
+  - An operator that is not a carrier and does not modulate (feedback included) anything that reaches a carrier gets no row 1 / row 2 wave; its frame reads "Not used by the algorithm"
+  - A fixed algorithm decides it by its own routing (most use only OP1-4, so OP5-8 are not built); with the algorithm matrix, the matrix routing decides it. When ALG ENV switches algorithms along the way without the matrix, everything is built
+  - The sound itself is untouched (this is only inside the window)
 - **The version is now 4.5.0**
 
 ### 3-0-2. What v4.4.1 adds and changes

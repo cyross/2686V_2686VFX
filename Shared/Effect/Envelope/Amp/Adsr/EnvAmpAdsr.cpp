@@ -25,6 +25,8 @@ void AmpAdsrEnv::setParameters(const AmpAdsrParams& params) {
     this->kor = params.kor;
 	this->endl = params.endl;
 	this->endlEnable = params.endlEnable;
+	this->al = std::clamp(params.al, 0.0f, 1.0f);
+	this->alEnable = params.alEnable;
 	this->bypass = params.bypass;
     this->updateIncrements();
 }
@@ -39,8 +41,10 @@ void AmpAdsrEnv::updateIncrements()
     this->releaseTimeInc = 1.0f / (float)(std::max(0.00001f, this->rr) * this->sampleRate);
 
     // 2. リニアモード用のレベル増減量
-    this->attackInc = (1.0f - this->stl) * this->attackTimeInc;
-    this->decayDec = (1.0f - this->sl) * this->decayTimeInc;
+    // AL (4.5.0) を使うときは、STL から AL へ AR の時間で、AL から SL へ DR の時間で動く。
+    // AL が STL・SL より低ければ、その区間は下がる・上がる向きになる
+    this->attackInc = (this->peakLevel() - this->stl) * this->attackTimeInc;
+    this->decayDec = (this->peakLevel() - this->sl) * this->decayTimeInc;
     this->releaseDec = this->kor ? 0.0f : this->sl * this->releaseTimeInc;
 }
 
@@ -118,8 +122,15 @@ float AmpAdsrEnv::advance(float currentLevel) {
         case State::Attack:
             currentLevel += this->attackInc;
 
-            if (currentLevel >= 1.0f) {
-                currentLevel = 1.0f;
+            if (!this->alEnable) {
+                if (currentLevel >= 1.0f) {
+                    currentLevel = 1.0f;
+                    this->state = State::Decay;
+                }
+            }
+            // AL (4.5.0)。STL より低いときは下がりながら着く
+            else if (this->attackInc >= 0.0f ? currentLevel >= this->al : currentLevel <= this->al) {
+                currentLevel = this->al;
                 this->state = State::Decay;
             }
 
@@ -128,8 +139,17 @@ float AmpAdsrEnv::advance(float currentLevel) {
             // DR(Decay Rate)が0の時は、減衰せずに1.0を永遠に維持する
             if (this->dr <= 0.0f)
             {
-                currentLevel = 1.0f;
+                currentLevel = this->peakLevel();
                 this->state = State::Sustain;
+            }
+            // AL (4.5.0) が SL より低いときは、SL まで上がる
+            else if (this->alEnable && currentLevel < this->sl - 0.001f) {
+                currentLevel -= this->decayDec;
+
+                if (currentLevel >= this->sl - 0.001f) {
+                    currentLevel = this->sl;
+                    this->state = State::Sustain;
+                }
             }
             else if (currentLevel > this->sl) {
                 currentLevel -= this->decayDec;
@@ -193,12 +213,12 @@ float AmpAdsrEnv::advance(float currentLevel) {
                 (int)CurveParams::TargetAmpEnv::Ar,
                 this->m_phaseProgress);
 
-            outLevel = this->m_attackStartLevel + (1.0f - this->m_attackStartLevel) * y;
+            outLevel = this->m_attackStartLevel + (this->peakLevel() - this->m_attackStartLevel) * y;
 
             if (this->m_phaseProgress >= 1.0f) {
                 this->m_phaseProgress = 0.0f;
                 this->state = State::Decay;
-                outLevel = 1.0f;
+                outLevel = this->peakLevel();
             }
 
             return outLevel;
@@ -218,7 +238,8 @@ float AmpAdsrEnv::advance(float currentLevel) {
             // decayDecは「this->m_releaseStartLevelからslへ向かう絶対値」になっているため、全体幅(this->m_releaseStartLevel - sl)で割る
             totalDecayRange = this->m_releaseStartLevel - this->sl;
 
-            if (totalDecayRange <= 0.0f) {
+            // AL (4.5.0) が SL より低いときは、範囲が負になり SL まで上がる
+            if (this->alEnable ? totalDecayRange == 0.0f : totalDecayRange <= 0.0f) {
                 this->m_phaseProgress = 0.0f;
                 this->state = State::Sustain;
                 return this->sl;

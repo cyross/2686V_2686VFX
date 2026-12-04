@@ -81,6 +81,10 @@ namespace GuiGraphValues
         v.endlEnable = flag(apvts, code + CPK::Adsr::endlEnable);
         v.endl = value(apvts, code + CPK::Adsr::endl);
 
+        // AL (4.5.0)。パラメータが無ければ使わない (flag が切を返す)
+        v.alEnable = flag(apvts, code + CPK::Adsr::alEnable);
+        v.al = v.alEnable ? value(apvts, code + CPK::Adsr::al) : 1.0f;
+
         return v;
     }
 

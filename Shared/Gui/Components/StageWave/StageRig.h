@@ -61,6 +61,10 @@ public:
 
 			voice->setParameters(params);
 
+			// 鳴っていないボイスは押すまで値を受け取らない。窓が押す前にコアへ尋ねること
+			// (アルゴリズム・マトリックスで使っていない OP など。info) があるので、ここで渡しておく
+			if (auto* core = voice->activeCore()) core->setParameters(params);
+
 			for (auto* core : voice->coreMap) {
 				if (core != nullptr) core->setStageProbe(&m_probe, noModulation);
 			}
@@ -156,6 +160,10 @@ public:
 		out.kind = core->stageKind();
 		out.opCount = juce::jlimit(0, StageProbe::maxOps, core->stageOpCount());
 		out.modules |= core->stageModules();
+
+		if (out.kind == StageProbe::Kind::fm) {
+			for (int i = 0; i < out.opCount; ++i) out.opUnused[(size_t)i] = !core->stageOpUsed(i);
+		}
 
 		if (const auto* rhythm = dynamic_cast<const RhythmCore*>(core)) {
 			for (int i = 0; i < out.opCount; ++i) out.padNotes[(size_t)i] = rhythm->pads[(size_t)i].m_noteNumber;

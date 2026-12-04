@@ -87,6 +87,9 @@ void Opzx7Adddr::setParameters(const Opzx7AdddrParams& params) {
 
     this->m_bypass = params.bypass;
 
+    this->m_al = std::clamp(params.al, 0.0f, 1.0f);
+    this->m_alEnable = params.alEnable;
+
     if (this->m_curveCore == nullptr) {
         if (this->m_rgEnable)
         {
@@ -462,8 +465,9 @@ float Opzx7Adddr::advanceEnvelope(float currentLevel)
         case State::Attack:
             currentLevel += m_attackInc;
 
-            if (currentLevel >= 1.0f) {
-                currentLevel = 1.0f;
+            // AL (4.5.0) を使うときは、1.0 ではなく AL で登り終える。登る速さ (AR) は変えない
+            if (currentLevel >= peakLevel()) {
+                currentLevel = peakLevel();
                 m_state = State::Decay;
             }
 
@@ -474,8 +478,18 @@ float Opzx7Adddr::advanceEnvelope(float currentLevel)
             // DR(Decay Rate)が0の時は、減衰せずに1.0を永遠に維持する
             if (m_zeroDecay)
             {
-                currentLevel = 1.0;
+                currentLevel = m_alEnable ? m_al : 1.0f;
                 m_state = State::Sustain;
+            }
+            // AL (4.5.0) が D1L より低いときは、D1R の速さで D1L まで上がる
+            else if (m_alEnable && currentLevel < limitLevel) {
+                if (m_decayDec > 0.0f) {
+                    currentLevel += m_decayDec;
+                    if (currentLevel >= limitLevel) {
+                        currentLevel = limitLevel;
+                        m_state = State::Sustain;
+                    }
+                }
             }
             else if (currentLevel > limitLevel) {
                 if (m_decayDec > 0.0f) {
@@ -554,12 +568,12 @@ float Opzx7Adddr::advanceEnvelope(float currentLevel)
                 (int)CurveParams::TargetAmpEnv::Ar,
                 this->m_phaseProgress);
 
-            outLevel = this->m_attackStartLevel + (1.0f - this->m_attackStartLevel) * y;
+            outLevel = this->m_attackStartLevel + (peakLevel() - this->m_attackStartLevel) * y;
 
             if (this->m_phaseProgress >= 1.0f) {
                 this->m_phaseProgress = 0.0f; // Decayに向けて確実に進行度を0にリセット！
                 this->m_state = State::Decay;
-                outLevel = 1.0f;
+                outLevel = peakLevel();
             }
 
             return outLevel;
@@ -570,12 +584,13 @@ float Opzx7Adddr::advanceEnvelope(float currentLevel)
                 this->m_state = State::Sustain;
                 this->m_phaseProgress = 0.0f;
 
-                return 1.0f;
+                return peakLevel();
             }
 
-            totalDecayRange = 1.0f - limitLevel;
+            // AL (4.5.0) を使うときは AL から D1L へ。AL が低ければ範囲は負になり、上がっていく
+            totalDecayRange = peakLevel() - limitLevel;
 
-            if (totalDecayRange <= 0.001f) {
+            if (this->m_alEnable ? std::abs(totalDecayRange) <= 0.001f : totalDecayRange <= 0.001f) {
                 this->m_state = State::Sustain;
                 this->m_phaseProgress = 0.0f;
 
@@ -599,7 +614,7 @@ float Opzx7Adddr::advanceEnvelope(float currentLevel)
                 (int)CurveParams::TargetAmpEnv::Dr,
                 this->m_phaseProgress);
 
-            return 1.0f - (y * totalDecayRange); // 1.0 から SL へ向かって減衰
+            return peakLevel() - (y * totalDecayRange); // 1.0 (AL) から SL へ向かって減衰
         case State::Sustain:
             if (this->m_sustainRateDec <= 0.0f || m_sustain <= 0.0001f) {
                 return currentLevel; // 減衰しない場合はそのまま維持

@@ -294,7 +294,7 @@ private:
 	int windowSamples() const;
 
 	void drawView(juce::Graphics& g, juce::Rectangle<int> area, const juce::String& title,
-		const GenWaveRender::Wave* wave, bool stereo, bool off, Wave3DRows& rows);
+		const GenWaveRender::Wave* wave, bool stereo, bool off, Wave3DRows& rows, const juce::String& offText = {});
 
 	juce::String rowTitle(int row) const;
 	juce::String viewTitle(int row, int column) const;

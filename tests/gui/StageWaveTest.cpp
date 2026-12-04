@@ -451,6 +451,13 @@ TEST_CASE("生成中の波形: どのチャンネルでも段ごとの波形が�
 
 				for (int i = 0; i < info.opCount; ++i)
 				{
+					// アルゴリズムで出力へ届かない OP は作らない (4.5.0)
+					if (info.opUnused[(size_t)i]) {
+						CHECK(result.row1[(size_t)i].isEmpty());
+						CHECK(result.row2[(size_t)i].isEmpty());
+						continue;
+					}
+
 					CHECK_FALSE(result.row1[(size_t)i].isEmpty());
 					CHECK_FALSE(result.row2[(size_t)i].isEmpty());
 

@@ -52,4 +52,9 @@ struct Opzx7AdddrParams
 	bool xof = false;
 	bool kor = false;
 	bool bypass = false;
+
+	// アタックが登り着くレベル (AL。4.5.0)。USE AL が切のあいだは、これまでどおり 1.0。
+	// TL とは別に掛かる (TL はそのまま、エンベロープの頂上だけを下げる)
+	float al = 1.0f;
+	bool alEnable = false;
 };

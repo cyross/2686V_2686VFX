@@ -218,6 +218,10 @@ namespace CPK
 		static inline const juce::String xof = "_XOF";
 		static inline const juce::String kor = "_KOR";
 		static inline const juce::String bypass = "_AMP_BYPASS";
+
+		// アタックが登り着くレベルと、それを使うか (4.5.0。OPZX7 のオペレーター)
+		static inline const juce::String al = "_AL";
+		static inline const juce::String alEnable = "_AL_EN";
 	};
 
 	namespace Quality {
@@ -264,6 +268,10 @@ namespace CPK
 		static inline const juce::String kor = "_KOR";
 		static inline const juce::String endl = "_ENDL";
 		static inline const juce::String endlEnable = "_ENDL_EN";
+
+		// アタックが登り着くレベルと、それを使うか (4.5.0)
+		static inline const juce::String al = "_AL";
+		static inline const juce::String alEnable = "_AL_EN";
 	};
 
 	namespace PitchAdsr

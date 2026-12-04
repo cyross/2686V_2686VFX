@@ -74,6 +74,12 @@ class Opzx7Adddr
 	bool m_kor = false;
 	bool m_bypass = false;
 
+	// アタックが登り着くレベル (AL。4.5.0)。USE AL が切のあいだは 1.0
+	float m_al = 1.0f;
+	bool m_alEnable = false;
+
+	float peakLevel() const { return m_alEnable ? m_al : 1.0f; }
+
 	double m_sampleRate = 44100.0; // DAW Host Sample Rate
 
 	float m_totalLevel = 0.0f;
@@ -138,7 +144,7 @@ class Opzx7Adddr
 	float liveTarget() const
 	{
 		switch (m_state) {
-		case State::Attack: return 1.0f;
+		case State::Attack: return peakLevel();
 		case State::Decay: return m_sustain;
 		default: return 0.0f;
 		}

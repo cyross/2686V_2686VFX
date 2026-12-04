@@ -938,7 +938,10 @@ TEST_CASE("3D 波形表示: ウェーブテーブルは ADPCM+ のスロット�
 		writer->writeFromAudioSampleBuffer(buffer, 0, rate);
 	}
 
-	if constexpr (requires { host.loadAdpcmPlusFile(0, file); }) host.loadAdpcmPlusFile(0, file);
+	// テンプレートの中でないと、使わない側も解決しようとして ADPCM+ の無いプラグインで通らない
+	[](auto& h, const juce::File& f) {
+		if constexpr (requires { h.loadAdpcmPlusFile(0, f); }) h.loadAdpcmPlusFile(0, f);
+	}(host, file);
 
 	const auto set = [&](const juce::String& id, float value) {
 		auto* param = host.apvts.getParameter(id);

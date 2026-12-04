@@ -133,6 +133,11 @@ namespace Opzx7GuiText
 			static inline const juce::String xof = u8"XOF";
 			static inline const juce::String kor = u8"KOR";
 			static inline const juce::String bypass = u8"Bypass";
+
+			// アタックが登り着くレベル (4.5.0)
+			static inline const juce::String alParts = u8"AL";
+			static inline const juce::String useAl = u8"USE AL";
+			static inline const juce::String al = u8"AL";
 		}
 	}
 

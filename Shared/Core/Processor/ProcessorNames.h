@@ -197,6 +197,8 @@ namespace CPN
 		static inline const juce::String xof = " XOF";
 		static inline const juce::String kor = " KOR";
 		static inline const juce::String bypass = " AMP Bypass";
+		static inline const juce::String al = " AL";
+		static inline const juce::String alEnable = " AL Enable";
 	}
 
 	namespace Quality {
@@ -239,6 +241,8 @@ namespace CPN
 		static inline const juce::String kor = " KOR";
 		static inline const juce::String endl = " EndL";
 		static inline const juce::String endlEnable = " EndL Enable";
+		static inline const juce::String al = " AL";
+		static inline const juce::String alEnable = " AL Enable";
 	}
 
 	namespace PitchAdsr

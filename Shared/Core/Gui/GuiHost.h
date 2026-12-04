@@ -61,6 +61,9 @@ struct GuiStageInfo
     // 鳴らしている音源が持っている、入れ切りできるまとまり (StageSwitch::Module)
     StageSwitch::Mask modules = 0;
 
+    // アルゴリズムで出力へ届かない FM のオペレーター (4.5.0)。窓では作らない
+    std::array<bool, StageProbe::maxOps> opUnused{};
+
     // RHYTHM のパッドの鍵
     std::array<int, StageProbe::maxOps> padNotes{};
 

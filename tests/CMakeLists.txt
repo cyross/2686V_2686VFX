@@ -304,6 +304,7 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/ParamModTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/InitRedrawTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/StageWaveTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/AttackLevelGuiTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/Wave3DTest.cpp")
     endif()
 

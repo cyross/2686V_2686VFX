@@ -28,6 +28,12 @@ class AmpAdsrEnv {
 	// リリースを走り終えたあとに保つレベル
 	float endLevel() const { return this->endlEnable ? this->endl : 0.0f; }
 
+	// アタックが登り着くレベル (AL。4.5.0)。USE AL が切のあいだは 1.0
+	float al = 1.0f;
+	bool alEnable = false;
+
+	float peakLevel() const { return this->alEnable ? this->al : 1.0f; }
+
 	bool bypass = false;
 
 	double sampleRate = 44100.0; // DAW Host Sample Rate
@@ -72,7 +78,7 @@ class AmpAdsrEnv {
 	float liveTarget() const
 	{
 		switch (this->state) {
-		case State::Attack: return 1.0f;
+		case State::Attack: return this->peakLevel();
 		case State::Decay: return this->sl;
 		default: return 0.0f;
 		}

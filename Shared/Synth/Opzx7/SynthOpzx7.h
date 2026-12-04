@@ -55,6 +55,9 @@ public:
     StageProbe::Kind stageKind() const override { return StageProbe::Kind::fm; }
     int stageOpCount() const override { return Opzx7PrValue::ops; }
     StageSwitch::Mask stageModules() const override { return StageSwitch::present<Opzx7Params>(); }
+
+    // アルゴリズム (マトリックスを含む) で、キャリアにもモジュレーターにもなっていない OP は外す (4.5.0)
+    bool stageOpUsed(int op) const override;
     void setPcmBuffer(int opIndex, std::vector<float>* pcmData);
     void setWtBuffer(int opIndex, std::vector<float>* wtData);
     void setWt2Buffer(int opIndex, std::vector<float>* wtData);
@@ -108,6 +111,38 @@ public:
 
     static const std::array<AlgRouting, Opzx7PrValue::algorithms> routings;
     std::array<OpRoutingConfig, Opzx7PrValue::ops> m_activeRoutings;
+
+    // 出力へ届くオペレーター (4.5.0)。キャリアから、変調 (フィードバックを含む) をさかのぼって探す
+    static std::array<bool, Opzx7PrValue::ops> reachableOps(const std::array<OpRoutingConfig, Opzx7PrValue::ops>& routes)
+    {
+        std::array<bool, Opzx7PrValue::ops> used{};
+
+        for (int i = 0; i < Opzx7PrValue::ops; ++i) used[(size_t)i] = routes[(size_t)i].outLevel > 0.0f;
+
+        bool changed = true;
+
+        while (changed) {
+            changed = false;
+
+            for (int dest = 0; dest < Opzx7PrValue::ops; ++dest) {
+                if (!used[(size_t)dest]) continue;
+
+                const auto& r = routes[(size_t)dest];
+
+                auto mark = [&](int src) {
+                    if (src >= 0 && src < Opzx7PrValue::ops && !used[(size_t)src]) {
+                        used[(size_t)src] = true;
+                        changed = true;
+                    }
+                };
+
+                for (int m = 0; m < r.modCount; ++m) mark(r.mods[(size_t)m].srcOp);
+                for (int f = 0; f < r.fbModCount; ++f) mark(r.fbMods[(size_t)f].srcOp);
+            }
+        }
+
+        return used;
+    }
 private:
     std::array<Opzx7Operator, Opzx7PrValue::ops> m_operators;
     std::array<bool, Opzx7PrValue::ops> m_opMask{ false };

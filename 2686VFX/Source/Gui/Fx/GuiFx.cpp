@@ -272,8 +272,9 @@ void GuiFx::setup()
     // LFO は音量と音程の両方へ掛かるので、変調とも別の緑系統にする。
     modLfoGroup.setBackgroundColor(lfoBgColour);
 
+    // AL (4.5.0) は音源だけに足したので、MOD の AMP ENV には置かない
     ampEnvComponent.setupComponent(modAmpEnvGroup.contentCanvas, ModPrKey::prefix, tabOrder,
-        FxGuiText::Fx::bypass);
+        FxGuiText::Fx::bypass, false);
 
     // 見出しの色は、実機の機能か独自の機能かで塗り分けている。
     // ここは SSG チャンネルではなく出力へ借りて置くので、既定のままにする。

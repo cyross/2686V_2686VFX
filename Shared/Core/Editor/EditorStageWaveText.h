@@ -72,6 +72,9 @@ namespace EditorGuiText
 
 		static inline const juce::String off = "OFF";
 
+		// アルゴリズムで出力へ届かない OP の枠 (4.5.0)
+		static inline const I18n::Text unusedOp{ u8"アルゴリズムで使っていません", u8"Not used by the algorithm" };
+
 		// 入れ切りできるまとまりの名前 (StageSwitch::Module の順)
 		static inline const juce::String moduleNames[] = {
 			"AMP ENV", "OP EG", "PITCH ENV", "LFO", "SSG HW ENV", "SSG SW ENV", "WT MOD", "STEP ENV", "PARAM ENV", "HEADROOM",

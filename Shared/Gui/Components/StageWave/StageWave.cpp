@@ -430,7 +430,8 @@ void GuiStageWave::refreshInfo()
 	const auto info = StageWaveRender::inspect(ctx.audioProcessor);
 
 	const bool changed = info.kind != m_info.kind || info.opCount != m_info.opCount
-		|| info.modules != m_info.modules || info.padNotes != m_info.padNotes;
+		|| info.modules != m_info.modules || info.padNotes != m_info.padNotes
+		|| info.opUnused != m_info.opUnused;
 
 	m_info = info;
 
@@ -1192,7 +1193,11 @@ void GuiStageWave::paint(juce::Graphics& g)
 		{
 			const auto& w = row == 0 ? m_result.row1[(size_t)c] : m_result.row2[(size_t)c];
 
-			drawView(g, viewArea(row, c), viewTitle(row, c), built ? &w : nullptr, false, false, m_rows3d[(size_t)row][(size_t)c]);
+			// アルゴリズムで出力へ届かない OP は作らない (4.5.0)
+			const bool unused = fm && m_info.opUnused[(size_t)c];
+
+			drawView(g, viewArea(row, c), viewTitle(row, c), built && !unused ? &w : nullptr, false, unused, m_rows3d[(size_t)row][(size_t)c],
+				unused ? juce::String(EditorGuiText::StageWave::unusedOp) : juce::String());
 		}
 	}
 
@@ -1209,7 +1214,7 @@ void GuiStageWave::paint(juce::Graphics& g)
 }
 
 void GuiStageWave::drawView(juce::Graphics& g, juce::Rectangle<int> area, const juce::String& title,
-	const GenWaveRender::Wave* wave, bool stereo, bool off, Wave3DRows& rows)
+	const GenWaveRender::Wave* wave, bool stereo, bool off, Wave3DRows& rows, const juce::String& offText)
 {
 	g.setColour(GuiColor::GenWave::Bg);
 	g.fillRect(area);
@@ -1230,7 +1235,7 @@ void GuiStageWave::drawView(juce::Graphics& g, juce::Rectangle<int> area, const 
 	{
 		g.setColour(GuiColor::GenWave::OffText);
 		g.setFont(juce::FontOptions(14.0f));
-		g.drawText(EditorGuiText::StageWave::off, inner, juce::Justification::centred, false);
+		g.drawText(offText.isNotEmpty() ? offText : juce::String(EditorGuiText::StageWave::off), inner, juce::Justification::centred, true);
 	}
 	else if (wave == nullptr || wave->isEmpty())
 	{

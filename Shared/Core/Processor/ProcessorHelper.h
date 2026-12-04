@@ -204,6 +204,8 @@ namespace PrHelper {
 		ptPtrs.kor = apvts.getRawParameterValue(prefix + CPK::Adsr::kor);
 		ptPtrs.endl = apvts.getRawParameterValue(prefix + CPK::Adsr::endl);
 		ptPtrs.endlEnable = apvts.getRawParameterValue(prefix + CPK::Adsr::endlEnable);
+		ptPtrs.al = apvts.getRawParameterValue(prefix + CPK::Adsr::al);
+		ptPtrs.alEnable = apvts.getRawParameterValue(prefix + CPK::Adsr::alEnable);
 	}
 
 	static inline void setupSsgSwEnv256Ptrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsSsgSwEnv256& ptPtrs, StepTableStore& tables){
@@ -781,6 +783,8 @@ namespace PrHelper {
 		ptPtrs.sus = apvts.getRawParameterValue(prefix + CPK::Fm::sus);
 		ptPtrs.xof = apvts.getRawParameterValue(prefix + CPK::Fm::xof);
 		ptPtrs.kor = apvts.getRawParameterValue(prefix + CPK::Fm::kor);
+		ptPtrs.al = apvts.getRawParameterValue(prefix + CPK::Fm::al);
+		ptPtrs.alEnable = apvts.getRawParameterValue(prefix + CPK::Fm::alEnable);
 	}
 
 	static inline void setupOplEgPtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsOplEg& ptPtrs){
@@ -841,6 +845,10 @@ namespace PrHelper {
 		params.kor = getFloat(ptPtrs.kor);
 		params.endl = getFloat(ptPtrs.endl);
 		params.endlEnable = getBool(ptPtrs.endlEnable);
+
+		// AL (4.5.0)。パラメータが無ければ使わない
+		params.alEnable = ptPtrs.alEnable != nullptr && getBool(ptPtrs.alEnable);
+		params.al = ptPtrs.al != nullptr ? getFloat(ptPtrs.al) : 1.0f;
 	}
 
 	static inline void applySsgSwEnv256(PrPtrsSsgSwEnv256& ptPtrs, SsgSwEnv256Params& params){
@@ -1434,6 +1442,10 @@ namespace PrHelper {
 		params.sus = PrHelper::getBool(ptPtrs.sus);
 		params.xof = PrHelper::getBool(ptPtrs.xof);
 		params.kor = PrHelper::getBool(ptPtrs.kor);
+
+		// AL (4.5.0)
+		params.alEnable = ptPtrs.alEnable != nullptr && PrHelper::getBool(ptPtrs.alEnable);
+		params.al = ptPtrs.al != nullptr ? PrHelper::getFloat(ptPtrs.al) : 1.0f;
 	}
 
 	static inline void applySsgEg(PrPtrsSsgEg& ptPtrs, SsgEgParams& params){
@@ -2141,6 +2153,20 @@ namespace PrHelper {
 			namePrefix + CPN::Fm::bypass, 
 			CPV::Opzx7Rg::Bypass::initial
 		); // Bypass (Switch)
+
+		// AL (4.5.0)
+		PrHelper::addBool(layout, prefix + CPK::Fm::alEnable, namePrefix + CPN::Fm::alEnable, CPV::AttackLevel::Enable::initial);
+		PrHelper::addFloat(layout, prefix + CPK::Fm::al, namePrefix + CPN::Fm::al,
+			CPV::AttackLevel::min, CPV::AttackLevel::max, CPV::AttackLevel::initial);
+	}
+
+	// チャンネル全体の AMP ENV (RHYTHM はパッドごと) の AL (4.5.0)。
+	// 2686VFX の MOD の AMP ENV には持たせないので、addEnvParameters とは分けてある
+	static inline void addAttackLevelParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName)
+	{
+		PrHelper::addBool(layout, prefix + CPK::Adsr::alEnable, prefixName + CPN::Adsr::alEnable, CPV::AttackLevel::Enable::initial);
+		PrHelper::addFloat(layout, prefix + CPK::Adsr::al, prefixName + CPN::Adsr::al,
+			CPV::AttackLevel::min, CPV::AttackLevel::max, CPV::AttackLevel::initial);
 	}
 
 	static inline void addEnvParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName)

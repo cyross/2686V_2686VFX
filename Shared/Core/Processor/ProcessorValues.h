@@ -607,6 +607,20 @@ namespace CPV
 		}
 	}
 
+	// アタックが登り着くレベル (AL。4.5.0)。チャンネル全体の AMP ENV と OPZX7 のオペレーターで使う。
+	// 既定は使わない (USE AL 切) ので、これまでのパッチの鳴りは変わらない
+	namespace AttackLevel
+	{
+		inline constexpr float min = 0.0f;
+		inline constexpr float max = 1.0f;
+		inline constexpr float initial = 1.0f;
+
+		namespace Enable
+		{
+			inline constexpr bool initial = false;
+		}
+	}
+
 	namespace Adsr
 	{
 		namespace Bypass

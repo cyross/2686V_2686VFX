@@ -64,6 +64,10 @@ struct CopyEnvAmpAdsr {
 
 	bool kor;
 	bool bypass;
+
+	// AL (4.5.0)
+	float al = 1.0f;
+	bool alEnable = false;
 };
 
 struct CopyEnvRgAdddr {
@@ -151,6 +155,10 @@ struct CopyEnvOpzx7Adddr {
 	bool xof;
 	bool kor;
 	bool bypass;
+
+	// AL (4.5.0)
+	float al = 1.0f;
+	bool alEnable = false;
 };
 
 struct CopyEnvSsgHw {

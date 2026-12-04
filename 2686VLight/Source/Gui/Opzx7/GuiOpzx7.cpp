@@ -539,6 +539,10 @@ GuiOpzx7::GuiOpzx7(const GuiContext& context) :
     opDelaySeparator(context),
     xof(context),
     kor(context),
+    alSeparator(context),
+    alToggle(context),
+    alEnable(context),
+    attackLevel(context),
     midiComponent(context),
     editComponent(context),
     opEditComponent(context),
@@ -1163,6 +1167,19 @@ void GuiOpzx7::setup()
     kor.setup(GuiToggleButton::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::kor, .title = Opzx7GuiText::Fm::Op::kor, .isReset = true });
     kor.setWantsKeyboardFocus(true);
     kor.setExplicitFocusOrder(++tabOrder);
+
+    // AL (4.5.0)
+    alSeparator.setupComponent(colAmp.contentCanvas);
+    alToggle.setupComponent(colAmp.contentCanvas, Opzx7GuiText::Fm::Op::alParts, tabOrder);
+
+    alEnable.setup(GuiToggleButton::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::alEnable, .title = Opzx7GuiText::Fm::Op::useAl, .isReset = true });
+    alEnable.setWantsKeyboardFocus(true);
+    alEnable.setExplicitFocusOrder(++tabOrder);
+    alEnable.watchToggle([this] { updateAttackLevelEnabled(); });
+
+    attackLevel.setup(GuiSlider::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::al, .title = Opzx7GuiText::Fm::Op::al, .isReset = true });
+    attackLevel.setWantsKeyboardFocus(true);
+    attackLevel.setExplicitFocusOrder(++tabOrder);
 
     catWaveShape.setupHwCategory({ .parent = colWs.contentCanvas, .title = Opzx7GuiText::Category::waveShape, .enableChangeDetailVisible = true });
 
@@ -1850,6 +1867,10 @@ void GuiOpzx7::updateOpEnable(int idx, bool enable)
     opDelayNudge.setEnables(enable);
     xof.setEnabled(enable);
     kor.setEnabled(enable);
+    alSeparator.setEnabled(enable);
+    alToggle.setEnabled(enable);
+    alEnable.setEnabled(enable);
+    attackLevel.setEnabledWithLabel(enable && alEnable.getToggleState());
     pitchEnv.setEnabled(enable);
     opParamEnv.setEnabled(enable);
     opTapParam.setEnabled(enable);
@@ -1955,6 +1976,15 @@ void GuiOpzx7::fillWsPreview(GuiWavePreview& preview, int opIndex)
     }
 
     preview.setMarkers(markers);
+}
+
+// AL は USE AL が入っていて、TARGET のオペレーターが使われているときだけ動かせる (4.5.0)
+void GuiOpzx7::updateAttackLevelEnabled()
+{
+    const int op = currentOp();
+    const bool active = op >= 0 && op < Opzx7PrValue::ops && opActive[(size_t)op];
+
+    attackLevel.setEnabledWithLabel(active && alEnable.getToggleState());
 }
 
 // 音色モード (4.5.0) では等速とループポイントが効かないので、使えない表示にする。
@@ -2216,6 +2246,8 @@ void GuiOpzx7::rebind(int opIndex)
     sus.rebind(code + CPK::Fm::sus);
     xof.rebind(code + CPK::Fm::xof);
     kor.rebind(code + CPK::Fm::kor);
+    alEnable.rebind(code + CPK::Fm::alEnable);
+    attackLevel.rebind(code + CPK::Fm::al);
 
     ksEn.rebind(code + CPK::Fm::ksEn);
     ksMode.rebind(code + CPK::Fm::ksMode);
@@ -2940,6 +2972,8 @@ void GuiOpzx7::setupOpGraphWiring()
     xof.onStateChange = repaintGraph;
     kor.onStateChange = repaintGraph;
     sus.onStateChange = repaintGraph;
+    alEnable.onStateChange = repaintGraph;
+    attackLevel.onValueChange = repaintGraph;
 
     // 生の値とレジスタの値、どちらを使っていてもグラフは描き直す。
     ar.onValueChange = repaintGraph;
@@ -3036,6 +3070,13 @@ void GuiOpzx7::layoutOpAmpCat(juce::Rectangle<int>& rect, bool rgMode) {
     xof.setVisible(visible);
     kor.setVisible(visible);
 
+    const bool alShown = visible && alToggle.isShown();
+
+    alSeparator.setVisible(visible);
+    alToggle.setVisible(visible);
+    alEnable.setVisible(alShown);
+    attackLevel.setVisibleWithLabel(alShown);
+
     if (visible) {
         layoutRow({ .rowRect = rect, .component = &rgEn });
 		rgSeparator.layoutComponent(rect);
@@ -3063,6 +3104,15 @@ void GuiOpzx7::layoutOpAmpCat(juce::Rectangle<int>& rect, bool rgMode) {
         layoutRow({ .rowRect = rect, .component = &sus });
         layoutRow({ .rowRect = rect, .component = &xof });
         layoutRow({ .rowRect = rect, .component = &kor });
+
+        // AL (4.5.0)
+        alSeparator.layoutComponent(rect);
+        alToggle.layoutComponentRow(rect);
+
+        if (alShown) {
+            layoutRow({ .rowRect = rect, .component = &alEnable });
+            layoutRow({ .rowRect = rect, .label = &attackLevel.label, .component = &attackLevel });
+        }
 
         rect.removeFromTop(CoreGuiValue::Category::gapBelow);
     }
@@ -3278,6 +3328,10 @@ void GuiOpzx7::updateOpGraph(int opIndex)
         float sl = isRg ? (d1lMax - d1lVal) / d1lMax : d1lVal / d1lMax; // 15=0.0, 0=1.0
         float tlScale = isRg ? 1.0f - (tlVal / tlMax) : tlVal / tlMax; // TL=127で無音
 
+        // アタックが登り着くレベル (AL。4.5.0)。使わなければ 1.0
+        const bool alInUse = GuiGraphValues::flag(apvts, code + CPK::Fm::alEnable);
+        const float peak = alInUse ? juce::jlimit(0.0f, 1.0f, GuiGraphValues::value(apvts, code + CPK::Fm::al)) : 1.0f;
+
         if (std::isnan(sl) || std::isinf(sl)) sl = 0.0f;
         if (std::isnan(tlScale) || std::isinf(tlScale)) tlScale = 1.0f;
 
@@ -3288,16 +3342,21 @@ void GuiOpzx7::updateOpGraph(int opIndex)
 
         // 1. Attack
         float attackWidth = rateToWidth(arVal, arMax);
+
+        // AR・D1R がいちばん速いと幅が 0 になり、AL の角が見えなくなる
+        if (alInUse) attackWidth = std::max(attackWidth, GuiEnvelopeGraph::attackLevelMinWidthPx);
         phases.push_back({
-            .widthPx = attackWidth, .startLevel = 0.0f, .endLevel = 1.0f * tlScale, .color = color,
+            .widthPx = attackWidth, .startLevel = 0.0f, .endLevel = peak * tlScale, .color = color,
             .phaseLineColor = GuiColor::FmEnvGraph::AttackLine, .liveStep = LivePosition::attack
             });
         currentTotalWidth += attackWidth;
 
         // 2. Decay 1
         float decayWidth = rateToWidth(d1rVal, d1rMax);
+
+        if (alInUse) decayWidth = std::max(decayWidth, GuiEnvelopeGraph::attackLevelMinWidthPx);
         phases.push_back({
-            .widthPx = decayWidth, .startLevel = 1.0f * tlScale, .endLevel = sl * tlScale, .color = color,
+            .widthPx = decayWidth, .startLevel = peak * tlScale, .endLevel = sl * tlScale, .color = color,
             .phaseLineColor = GuiColor::FmEnvGraph::DecayLine, .liveStep = LivePosition::decay
             });
         currentTotalWidth += decayWidth;
@@ -3456,6 +3515,8 @@ void GuiOpzx7::copyOpParams(int p, CopyOpzx7Op& copyObj) {
     copyObj.aAdsr.kor = kor.getToggleState();
     copyObj.aAdsr.sus = sus.getToggleState();
     copyObj.aAdsr.xof = xof.getToggleState();
+    copyObj.aAdsr.alEnable = alEnable.getToggleState();
+    copyObj.aAdsr.al = (float)attackLevel.getValue();
     copyObj.aAdsr.mode = (Opzx7AdddrKeyScaleMode)ksMode.getSelectedId();
     copyObj.aAdsr.ksrMA7 = ksrMA7.getToggleState();
     copyObj.aAdsr.kslMA7 = kslMA7.getSelectedId();
@@ -3530,6 +3591,8 @@ void GuiOpzx7::pasteOpParams(int p, CopyOpzx7Op& copyObj) {
     kor.setToggleState(copyObj.aAdsr.kor, juce::sendNotification);
     sus.setToggleState(copyObj.aAdsr.sus, juce::sendNotification);
     xof.setToggleState(copyObj.aAdsr.xof, juce::sendNotification);
+    alEnable.setToggleState(copyObj.aAdsr.alEnable, juce::sendNotification);
+    attackLevel.setValue(copyObj.aAdsr.al, juce::sendNotification);
     ksMode.setSelectedId((int)copyObj.aAdsr.mode, juce::sendNotification);
     ksrMA7.setToggleState(copyObj.aAdsr.ksrMA7, juce::sendNotification);
     kslMA7.setSelectedId(copyObj.aAdsr.kslMA7, juce::sendNotification);
@@ -4079,6 +4142,9 @@ void GuiOpzx7::readOpParams(int opIndex, const Io::ParamReader& r) {
     sus.setToggleState(r.getBool("sus", sus.getToggleState()), juce::sendNotification);
     xof.setToggleState(r.getBool("xof", xof.getToggleState()), juce::sendNotification);
     kor.setToggleState(r.getBool("kor", kor.getToggleState()), juce::sendNotification);
+    // AL (4.5.0)。前のファイルには無いので、今の値のまま
+    alEnable.setToggleState(r.getBool("attackLevelEnable", alEnable.getToggleState()), juce::sendNotification);
+    attackLevel.setValue(r.getFloat("attackLevel", (float)attackLevel.getValue()), juce::sendNotification);
     mask.setToggleState(r.getBool("mask", mask.getToggleState()), juce::sendNotification);
 
     // Wave Shape
@@ -4194,6 +4260,8 @@ void GuiOpzx7::writeOpParams(int opIndex, Io::ParamWriter& w) {
     w.set("sus", sus.getToggleState());
     w.set("xof", xof.getToggleState());
     w.set("kor", kor.getToggleState());
+    w.set("attackLevelEnable", alEnable.getToggleState());
+    w.set("attackLevel", (float)attackLevel.getValue());
     w.set("mask", mask.getToggleState());
 
     // Wave Shape
