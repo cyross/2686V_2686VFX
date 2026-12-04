@@ -111,6 +111,79 @@ namespace
 		return name == "RHYTHM" || name == "ADPCM" || name == "ADPCM+" || name == "WAVETABLE" || name == "WTPLUS";
 	}
 
+	// 素材を読ませなくても鳴るチャンネルへ切り替える。どれも素材が要る本 (PCMV) では、
+	// ADPCM に正弦波を読ませて鳴らす。鳴らせなければ false
+	template <typename P>
+	bool selectSoundingChannel(P& plugin)
+	{
+		for (int m = 0; m < (int)OscMode::Count; ++m)
+		{
+			const juce::String name = getModeName((OscMode)m);
+
+			if (GuiTestChips::byModeName(name) == nullptr || isSilentByDefault(name)) continue;
+
+			setParam(plugin, "MODE", m);
+
+			return true;
+		}
+
+		if constexpr (requires(const juce::File& f) { plugin.loadAdpcmFile(f); })
+		{
+			for (int m = 0; m < (int)OscMode::Count; ++m)
+			{
+				if (getModeName((OscMode)m) != "ADPCM") continue;
+
+				const auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("StageWaveTest");
+
+				dir.createDirectory();
+
+				const auto file = dir.getChildFile("sine440.wav");
+
+				{
+					constexpr int rate = 44100;
+
+					juce::AudioBuffer<float> sine(1, rate);
+
+					for (int i = 0; i < rate; ++i)
+						sine.setSample(0, i, 0.5f * (float)std::sin(juce::MathConstants<double>::twoPi * 440.0 * i / rate));
+
+					file.deleteFile();
+
+					juce::WavAudioFormat format;
+					auto stream = file.createOutputStream();
+
+					if (stream == nullptr) return false;
+
+					std::unique_ptr<juce::AudioFormatWriter> writer(format.createWriterFor(stream.get(), rate, 1, 16, {}, 0));
+
+					if (writer == nullptr) return false;
+
+					stream.release();
+					writer->writeFromAudioSampleBuffer(sine, 0, rate);
+				}
+
+				plugin.loadAdpcmFile(file);
+
+				setParam(plugin, "MODE", m);
+
+				// 符号化の質は 1 ブロック回して決まる。回してから溜まった作り直しを済ませ、
+				// もう 1 ブロック回して出来上がった素材を受け取らせる (プレビューはそれを指す)
+				juce::AudioBuffer<float> buffer(2, 512);
+				juce::MidiBuffer midi;
+
+				plugin.processBlock(buffer, midi);
+
+				if constexpr (requires { plugin.handleUpdateNowIfNeeded(); }) plugin.handleUpdateNowIfNeeded();
+
+				plugin.processBlock(buffer, midi);
+
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	// テストを軽くするための短い並び (240 BPM・1 小節・4 分音符ごとに 8 分音符)
 	StageWaveRender::Options shortOptions()
 	{
@@ -487,6 +560,9 @@ TEST_CASE("生成中の波形: HEADROOM を切ると、SETTINGS のヘッドル�
 	auto& plugin = *holder;
 
 	plugin.prepareToPlay(48000.0, 512);
+
+	// 既定のチャンネルは素材が無いと鳴らない本がある (PCMV・WTV)。鳴るチャンネルで比べる
+	REQUIRE(selectSoundingChannel(plugin));
 
 	const auto headroomBit = StageSwitch::bit(StageSwitch::headroom);
 

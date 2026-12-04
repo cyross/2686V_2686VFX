@@ -224,10 +224,11 @@ TEST_CASE("3D 波形表示: 窓を開いているあいだは音を書いても�
 
 		CHECK((int)view.rows().size() == GuiWave3D::historyRows);
 
-		// ウェーブテーブルは WT+ を持つプラグインだけ選べる。無ければウォーターフォールのまま
+		// ウェーブテーブルは、並べる表 (WT+・WT・WT2 の変調波形・ADPCM+ のスロット) を持つプラグインだけ選べる。
+		// 無ければウォーターフォールのまま
 		view.setMode(GuiWave3D::Mode::wavetable);
 
-		if (host.wtPlusWaveSlotsForView() != nullptr) CHECK(view.mode() == GuiWave3D::Mode::wavetable);
+		if (GuiWave3DTable(context).anyAvailable()) CHECK(view.mode() == GuiWave3D::Mode::wavetable);
 		else CHECK(view.mode() == GuiWave3D::Mode::waterfall);
 
 		// 描いても落ちない (3 つとも)。見た目を確かめたいときは、置き場を環境変数で渡すと PNG に書き出す
