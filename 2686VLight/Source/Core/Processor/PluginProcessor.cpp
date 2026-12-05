@@ -141,6 +141,7 @@ AudioPlugin2686V::AudioPlugin2686V()
     prOpl3.init(apvts, modWaveSlots, stepTables);
     prOpm.init(apvts, modWaveSlots, stepTables);
     prOpzx7.init(apvts, modWaveSlots, stepTables);
+    prOpzx7.setCpuLoad(&opzx7Load);
     prSsg.init(apvts, modWaveSlots, stepTables);
     prWt.init(apvts, modWaveSlots, stepTables);
     prWt2.init(apvts, modWaveSlots, stepTables);
@@ -431,6 +432,7 @@ void AudioPlugin2686V::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
 
     m_currentParams.liveDetune = liveDetune;
     m_currentParams.fmHwValues = fmHwValues;
+    m_currentParams.polyphony = m_currentParams.mode == OscMode::OPZX7 ? opzx7Load.polyphonyMax() : 0;
 
     float fixedVelocity = PrHelper::getFloat(pFixedVelocity);
 
@@ -1114,6 +1116,7 @@ bool AudioPlugin2686V::loadEnvironment(const juce::File& file, bool tellIfLegacy
     EnvironmentReader visit{ *reader };
 
     visitEnvironment(visit);
+    opzx7Load.clamp(); // OPZX7 の処理の重さの設定。選べない値は既定へ戻す
 
     // ファイルから来た値は画面の制限を通っていない。音に直に掛かるものと
     // 表を引くものだけ、ここで妥当な範囲へ丸める。

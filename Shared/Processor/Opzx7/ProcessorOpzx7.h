@@ -10,6 +10,7 @@
 #include "../../Core/Processor/ProcessorTapSeq.h"
 #include "../../Core/Processor/ProcessorParamMod.h"
 #include "../../Core/Processor/ProcessorValueEnv.h"
+#include "./Opzx7CpuLoad.h"
 
 class Opzx7Processor : public PrBase, public ParamMod::Applier
 {
@@ -70,6 +71,9 @@ public:
     // パラメータではなくプロセッサが持つので、ここで受け取る。
     void init(juce::AudioProcessorValueTreeState& apvts, WtModWaveStore& modWaves, StepTableStore& stepTables);
 
+    // 処理の重さを抑える設定 (SETTINGS, 4.5.0)。プラグインが持つものを指す。無ければ全部使う
+    void setCpuLoad(const Opzx7CpuLoad* load) { m_load = load; }
+
     // PARAM ENV / TAP PARAM SEQUENCER (4.3.0)。ボイスが置き換えた値で読み直す
     void apply(void* chip, const ParamMod::Override* list, int count) override;
 
@@ -77,4 +81,9 @@ public:
 private:
     void applyChannel(Opzx7Params& p);
     void applyOp(Opzx7Params& p, int op);
+
+    // 切った機能を倒し、上限を当てる (4.5.0)。PARAM ENV などで読み直すときも通る
+    const Opzx7CpuLoad* m_load = nullptr;
+    void limitChannel(Opzx7Params& p) const;
+    void limitOp(Opzx7Params& p, int op) const;
 };

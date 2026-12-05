@@ -1,0 +1,165 @@
+﻿#include "./GuiOpzx7Load.h"
+
+#include <vector>
+
+#include "../../Core/Gui/GuiPluginContext.h"
+#include "../../Core/Processor/PluginProcessor.h"
+#include "../Settings/GuiSettingsValues.h"
+#include "Shared/Core/Gui/GuiStructs.h"
+
+GuiOpzx7Load::GuiOpzx7Load(const GuiContext& context) :
+	ctx(context),
+	separator(context),
+	lightToggle(context),
+	unisonSelector(context),
+	polyphonySelector(context),
+	rateSelector(context),
+	envelopesToggle(context),
+	sequencersToggle(context),
+	modulatorsToggle(context),
+	lfoToggle(context),
+	unisonToggle(context)
+{
+}
+
+void GuiOpzx7Load::setup(juce::Component& parent, const juce::Font& toggleFont, int& tabOrder)
+{
+	separator.setupComponent(parent);
+
+	lightToggle.setup({ .parent = parent, .title = Opzx7LoadGuiText::light, .font = toggleFont, .isReset = false });
+	lightToggle.setTooltip(Opzx7LoadGuiText::lightTooltip);
+	lightToggle.setWantsKeyboardFocus(true);
+	lightToggle.setExplicitFocusOrder(++tabOrder);
+	lightToggle.onClick = [this] {
+		pluginOf(ctx).opzx7Load.light = lightToggle.getToggleState();
+		enableRows();
+		};
+
+	auto numberItems = [](const auto& choices) {
+		std::vector<SelectItem> items;
+
+		for (int v : choices) items.push_back({ .name = juce::String(v), .value = v });
+
+		return items;
+		};
+
+	// 番号は RATE と同じ。1: 96k、2: 55.5k、4: 48k、5: 44.1k、7: 32k、8: 22.05k
+	auto rateName = [](int index) -> juce::String {
+		switch (index) {
+		case 2: return "55.5kHz";
+		case 4: return "48kHz";
+		case 5: return "44.1kHz";
+		case 7: return "32kHz";
+		case 8: return "22.05kHz";
+		default: return juce::String(index);
+		}
+		};
+
+	std::vector<SelectItem> rateItems;
+
+	for (int r : Opzx7CpuLoad::rateChoices) rateItems.push_back({ .name = rateName(r), .value = r });
+
+	unisonSelector.setup({ .parent = parent, .id = "", .title = Opzx7LoadGuiText::unisonMax, .items = numberItems(Opzx7CpuLoad::unisonChoices), .isReset = false });
+	unisonSelector.setWantsKeyboardFocus(true);
+	unisonSelector.setExplicitFocusOrder(++tabOrder);
+	unisonSelector.onChange = [this] { pluginOf(ctx).opzx7Load.lightUnison = unisonSelector.getSelectedId(); };
+
+	polyphonySelector.setup({ .parent = parent, .id = "", .title = Opzx7LoadGuiText::polyphonyMax, .items = numberItems(Opzx7CpuLoad::polyphonyChoices), .isReset = false });
+	polyphonySelector.setWantsKeyboardFocus(true);
+	polyphonySelector.setExplicitFocusOrder(++tabOrder);
+	polyphonySelector.onChange = [this] { pluginOf(ctx).opzx7Load.lightPolyphony = polyphonySelector.getSelectedId(); };
+
+	rateSelector.setup({ .parent = parent, .id = "", .title = Opzx7LoadGuiText::rateMax, .items = rateItems, .isReset = false });
+	rateSelector.setWantsKeyboardFocus(true);
+	rateSelector.setExplicitFocusOrder(++tabOrder);
+	rateSelector.onChange = [this] { pluginOf(ctx).opzx7Load.lightRate = rateSelector.getSelectedId(); };
+
+	struct Feature
+	{
+		GuiToggleButton* toggle;
+		const I18n::Text* title;
+		const I18n::Text* tooltip;
+		bool Opzx7CpuLoad::* field;
+	};
+
+	const Feature features[] = {
+		{ &envelopesToggle, &Opzx7LoadGuiText::envelopes, &Opzx7LoadGuiText::envelopesTooltip, &Opzx7CpuLoad::envelopes },
+		{ &sequencersToggle, &Opzx7LoadGuiText::sequencers, &Opzx7LoadGuiText::sequencersTooltip, &Opzx7CpuLoad::sequencers },
+		{ &modulatorsToggle, &Opzx7LoadGuiText::modulators, &Opzx7LoadGuiText::modulatorsTooltip, &Opzx7CpuLoad::modulators },
+		{ &lfoToggle, &Opzx7LoadGuiText::lfo, &Opzx7LoadGuiText::lfoTooltip, &Opzx7CpuLoad::lfo },
+		{ &unisonToggle, &Opzx7LoadGuiText::unison, &Opzx7LoadGuiText::unisonTooltip, &Opzx7CpuLoad::unison },
+	};
+
+	for (const auto& f : features) {
+		auto* toggle = f.toggle;
+		auto field = f.field;
+
+		toggle->setup({ .parent = parent, .title = *f.title, .font = toggleFont, .isReset = false });
+		toggle->setTooltip(*f.tooltip);
+		toggle->setWantsKeyboardFocus(true);
+		toggle->setExplicitFocusOrder(++tabOrder);
+		toggle->onClick = [this, toggle, field] { pluginOf(ctx).opzx7Load.*field = toggle->getToggleState(); };
+	}
+
+	refresh();
+}
+
+void GuiOpzx7Load::layout(juce::Rectangle<int>& area)
+{
+	separator.layoutComponent(area);
+
+	auto row = area.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+	lightToggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
+
+	for (auto* selector : { &unisonSelector, &polyphonySelector, &rateSelector }) {
+		row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
+		selector->label.setBounds(row.removeFromLeft(Opzx7LoadGuiValue::labelWidth));
+		selector->setBounds(row.removeFromLeft(Opzx7LoadGuiValue::selectorWidth));
+	}
+
+	area.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+	auto features = area.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+	envelopesToggle.setBounds(features.removeFromLeft(Opzx7LoadGuiValue::envelopesWidth));
+
+	for (auto [toggle, width] : std::initializer_list<std::pair<GuiToggleButton*, int>>{
+		{ &sequencersToggle, Opzx7LoadGuiValue::featureWidth },
+		{ &modulatorsToggle, Opzx7LoadGuiValue::featureWidth },
+		{ &lfoToggle, Opzx7LoadGuiValue::lfoWidth },
+		{ &unisonToggle, Opzx7LoadGuiValue::featureWidth } }) {
+		features.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
+		toggle->setBounds(features.removeFromLeft(width));
+	}
+}
+
+void GuiOpzx7Load::refresh()
+{
+	const auto& load = pluginOf(ctx).opzx7Load;
+
+	lightToggle.setToggleState(load.light, juce::dontSendNotification);
+	unisonSelector.setSelectedId(load.lightUnison, juce::dontSendNotification);
+	polyphonySelector.setSelectedId(load.lightPolyphony, juce::dontSendNotification);
+	rateSelector.setSelectedId(load.lightRate, juce::dontSendNotification);
+	envelopesToggle.setToggleState(load.envelopes, juce::dontSendNotification);
+	sequencersToggle.setToggleState(load.sequencers, juce::dontSendNotification);
+	modulatorsToggle.setToggleState(load.modulators, juce::dontSendNotification);
+	lfoToggle.setToggleState(load.lfo, juce::dontSendNotification);
+	unisonToggle.setToggleState(load.unison, juce::dontSendNotification);
+
+	enableRows();
+}
+
+void GuiOpzx7Load::enableRows()
+{
+	const bool light = pluginOf(ctx).opzx7Load.light;
+
+	unisonSelector.setEnabledWithLabel(light);
+	polyphonySelector.setEnabledWithLabel(light);
+	rateSelector.setEnabledWithLabel(light);
+	envelopesToggle.setEnabled(!light);
+	sequencersToggle.setEnabled(!light);
+	modulatorsToggle.setEnabled(!light);
+	lfoToggle.setEnabled(!light);
+}

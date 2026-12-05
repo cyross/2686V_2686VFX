@@ -222,6 +222,18 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
 - **SSG HW ENV / SSG HW PITCH ENV cost less while switched off (the sound is unchanged)**
   - While off, the phase still advances, so switching on mid-note carries on from there, but the shape is not drawn. The division for the cycle speed is solved only when its values change
   - Every plugin with SSG HW ENV / SSG HW PITCH ENV
+- **SETTINGS has a light mode that keeps OPZX7's processing load down, and per-feature on/off switches**
+  - These are plugin settings, not part of the patch. The same patch opened on another PC plays with that PC's settings
+  - Feature switches: "Envelopes other than AMP ENV", "Sequencers", "Modulators", "LFO" and "Unison". A feature switched off is not played on channels or operators, whatever the patch says
+    - Envelopes: PITCH ENV, SSG SW ENV, SSG SW PITCH ENV, SSG HW ENV, SSG HW PITCH ENV, PARAM ENV[256], ALG ENV and TL ENV
+    - Sequencers: TAP AMP / PITCH / PARAM SEQUENCER
+    - Modulators: WT MOD and WT AMP MOD
+    - LFO: PM and AM of the global LFO and the operator LFOs
+    - Unison: when off, every note plays with one voice
+  - Light mode: switches off the four features other than unison, and holds the unison count (1, 2, 4, 8; default 2), polyphony (2, 4, 6, 8, 10; default 6) and internal rate (55.5k, 48k, 44.1k, 32k, 22.05kHz; default 44.1k) to the chosen limits. While it is on, the limits can be chosen and the feature toggles other than unison cannot
+  - The defaults are "every feature on, light mode off", so everything sounds as before (the output of all 30 measured scenarios was checked to be identical, sample for sample)
+  - Measured (48kHz, 512 samples, 10 notes on one core): a patch with every feature on 68.2% -> 17.8% with the features off, 9.3% in light mode. The heaviest case, unison 8 at 96kHz with every feature, 919% -> 246% with the features off, 17.5% in light mode
+  - 2686V, 2686VLight and OPZX7S (in 2686V and 2686VLight it applies only while OPZX7 is playing)
 - **The version is now 4.5.0**
 
 ### 3-0-2. What v4.4.1 adds and changes

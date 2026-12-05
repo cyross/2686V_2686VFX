@@ -736,6 +736,7 @@ void GuiSettings::setup()
     fmHwToggle.setWantsKeyboardFocus(true);
     fmHwToggle.setExplicitFocusOrder(++tabOrder);
     fmHwToggle.onClick = [this] { pluginOf(ctx).fmHwValues = fmHwToggle.getToggleState(); };
+    initOpzx7Load(tabOrder);
 
     separatorLiveGraph.setupComponent(*this);
 
@@ -1452,6 +1453,7 @@ void GuiSettings::layout(juce::Rectangle<int> content)
     // 23-2b. FM のレートと DT を実機の値にする (4.5.0)
     auto rowFmHw = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
     fmHwToggle.setBounds(rowFmHw.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
+    updateOpzx7LoadLayout(sRect);
 
     separatorLiveGraph.layoutComponent(sRect);
 
@@ -1644,6 +1646,7 @@ void GuiSettings::setSettings()
     liveDetuneToggle.setToggleState(pluginOf(ctx).liveDetune, juce::dontSendNotification);
     fmN88Toggle.setToggleState(pluginOf(ctx).fmN88Display, juce::dontSendNotification);
     fmHwToggle.setToggleState(pluginOf(ctx).fmHwValues, juce::dontSendNotification);
+    refreshOpzx7Load();
     tapLiveToggle.setToggleState(pluginOf(ctx).tapLiveGraph, juce::dontSendNotification);
     tapLiveFpsSelector.setSelectedId(LiveGraph::clampFps(pluginOf(ctx).tapLiveFps), juce::dontSendNotification);
     tapLiveFpsSelector.setEnabledWithLabel(pluginOf(ctx).tapLiveGraph);

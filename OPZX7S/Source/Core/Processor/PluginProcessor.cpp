@@ -105,6 +105,7 @@ AudioPlugin2686V::AudioPlugin2686V()
     patterns.attach(apvts, stepTables);
 
     prOpzx7.init(apvts, modWaveSlots, stepTables);
+    prOpzx7.setCpuLoad(&opzx7Load);
     prFx.init(apvts);
     prCurve.init(apvts);
     m_curveCore.setParameters(prCurve.m_curveParams);
@@ -301,6 +302,7 @@ void AudioPlugin2686V::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
 
     m_currentParams.liveDetune = liveDetune;
     m_currentParams.fmHwValues = fmHwValues;
+    m_currentParams.polyphony = opzx7Load.polyphonyMax();
 
     float fixedVelocity = PrHelper::getFloat(pFixedVelocity);
 
@@ -879,6 +881,7 @@ bool AudioPlugin2686V::loadEnvironment(const juce::File& file, bool tellIfLegacy
     EnvironmentReader visit{ *reader };
 
     visitEnvironment(visit);
+    opzx7Load.clamp(); // OPZX7 の処理の重さの設定。選べない値は既定へ戻す
 
     // ファイルから来た値は画面の制限を通っていない。音に直に掛かるものと
     // 表を引くものだけ、ここで妥当な範囲へ丸める。

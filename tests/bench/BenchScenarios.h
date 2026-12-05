@@ -103,6 +103,23 @@ namespace Bench
 		};
 	}
 
+	// SETTINGS の軽量モード (4.5.0)。上限は既定のまま
+	inline std::function<void(AudioPlugin2686V&)> lightMode()
+	{
+		return [](AudioPlugin2686V& p) { p.opzx7Load.light = true; };
+	}
+
+	// SETTINGS の機能のオン・オフ (4.5.0)。ユニゾン以外を切る
+	inline std::function<void(AudioPlugin2686V&)> featuresOff()
+	{
+		return [](AudioPlugin2686V& p) {
+			p.opzx7Load.envelopes = false;
+			p.opzx7Load.sequencers = false;
+			p.opzx7Load.modulators = false;
+			p.opzx7Load.lfo = false;
+		};
+	}
+
 	inline std::vector<Scenario> scenarios()
 	{
 		const std::vector<Setting> uni2{ { "OPZX7_UNI_VOICES", 2 } };
@@ -150,6 +167,12 @@ namespace Bench
 
 			// ---- いちばん重い組み合わせ ----
 			{ "worst 10 x uni 8 x 96k x everything", 10, join(join(uni8, { { "OPZX7_RATE", 1 } }), everything()) },
+
+			// ---- SETTINGS の処理の重さ (4.5.0) ----
+			{ "load: everything, features off", 10, everything(), featuresOff() },
+			{ "load: everything, light mode", 10, everything(), lightMode() },
+			{ "load: worst, features off", 10, join(join(uni8, { { "OPZX7_RATE", 1 } }), everything()), featuresOff() },
+			{ "load: worst, light mode", 10, join(join(uni8, { { "OPZX7_RATE", 1 } }), everything()), lightMode() },
 		};
 	}
 }

@@ -45,6 +45,9 @@ struct SynthCoreParams
     bool fmHwValues = false;
     float fixedVelocity = 1.0f;
 
+    // 同時発音数の上限 (SETTINGS の軽量モード, 4.5.0)。0 は抑えない (最大同時発音数まで)
+    int polyphony = 0;
+
     OpnaParams opna;
     OpnParams opn;
     OplParams opl;

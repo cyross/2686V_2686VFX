@@ -10,6 +10,7 @@
 #include "Shared/Gui/Components/Separator/NormalSeparator.h"
 #include "Shared/Core/Gui/GuiSimpleView.h"
 #include "Shared/Gui/Components/Separator/ShortSeparator.h"
+#include "../../Gui/Opzx7/GuiOpzx7Load.h"
 
 class GuiSettings : public GuiBase
 {
@@ -164,6 +165,11 @@ class GuiSettings : public GuiBase
 
     // FM のレートと DT を実機の値にするか (4.5.0)
     GuiToggleButton fmHwToggle;
+    // OPZX7 の処理の重さを抑える行 (4.5.0)。部品は Gui/Opzx7 に置いてある
+    std::unique_ptr<GuiOpzx7Load> opzx7LoadRows;
+    void initOpzx7Load(int& tabOrder) { opzx7LoadRows = std::make_unique<GuiOpzx7Load>(ctx); opzx7LoadRows->setup(*this, toggleFont, tabOrder); }
+    void updateOpzx7LoadLayout(juce::Rectangle<int>& sRect) { if (opzx7LoadRows != nullptr) opzx7LoadRows->layout(sRect); }
+    void refreshOpzx7Load() { if (opzx7LoadRows != nullptr) opzx7LoadRows->refresh(); }
 
     NormalSeparator separatorLiveGraph;
 

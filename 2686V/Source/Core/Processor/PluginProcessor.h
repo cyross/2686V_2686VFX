@@ -162,7 +162,10 @@ public:
 
         // ポリフォニックで同時に鳴らせるのは、最大同時発音数ぶんの音。
         // ユニゾンは 1 音でボイスをその数だけ使うので、上限もその倍にする。
-        m_polyVoiceLimit = Global::voices * juce::jmax(1, uVoices);
+        // SETTINGS の軽量モードで同時発音数を抑えているときは、その数にする (4.5.0)
+        const int poly = currentParams->polyphony > 0 ? currentParams->polyphony : Global::voices;
+
+        m_polyVoiceLimit = poly * juce::jmax(1, uVoices);
 
         // TAP AMP / PITCH SEQUENCER は打鍵 1 回につき 1 段だけ進め、ユニゾンの声すべてへ
         // 同じ値を配る。鳴り残っているボイスのコアを直に叩く経路 (モノ) でも同じ。
@@ -984,6 +987,7 @@ public:
         visit(SettingsKey::liveDetune, liveDetune);
         visit(SettingsKey::fmN88Display, fmN88Display);
         visit(SettingsKey::fmHwValues, fmHwValues);
+        opzx7Load.visit(visit);
         visit(SettingsKey::tapLiveGraph, tapLiveGraph);
         visit(SettingsKey::tapLiveFps, tapLiveFps);
         visit(SettingsKey::paramEnvLiveGraph, paramEnvLiveGraph);
@@ -1068,6 +1072,8 @@ public:
     // FM のレート (RR 0・1 と実効レート 60 以上) と DT / DT1 を実機の値にするか (4.5.0)。
     // 切っていれば 4.4.1 までと同じ値で鳴らす。
     bool fmHwValues = SettingsValue::Initial::fmHwValues;
+    // OPZX7 の処理の重さを抑える設定 (4.5.0)。既定は全部使う・軽量モードは切
+    Opzx7CpuLoad opzx7Load;
     bool showVirtualKeyboard = true; // 仮想キーボードの表示フラグ（デフォルトON）
 
     bool saveEnvironment(const juce::File& file);

@@ -149,7 +149,10 @@ public:
 
         // ポリフォニックで同時に鳴らせるのは、最大同時発音数ぶんの音。
         // ユニゾンは 1 音でボイスをその数だけ使うので、上限もその倍にする。
-        m_polyVoiceLimit = Global::voices * juce::jmax(1, uVoices);
+        // SETTINGS の軽量モードで同時発音数を抑えているときは、その数にする (4.5.0)
+        const int poly = currentParams->polyphony > 0 ? currentParams->polyphony : Global::voices;
+
+        m_polyVoiceLimit = poly * juce::jmax(1, uVoices);
 
         // TAP AMP / PITCH SEQUENCER は打鍵 1 回につき 1 段だけ進め、ユニゾンの声すべてへ
         // 同じ値を配る。鳴り残っているボイスのコアを直に叩く経路 (モノ) でも同じ。
