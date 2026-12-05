@@ -80,6 +80,12 @@ void GuiGenWave::layoutShortcuts(int lampRight, int y, int height)
     stageShortBtn.setBounds(x, y, shortcutWidth, height);
 }
 
+void GuiGenWave::setShortcutsVisible(bool visible)
+{
+    wave3dShortBtn.setVisible(visible);
+    stageShortBtn.setVisible(visible);
+}
+
 // 見出しの上に横の区切り線 (オフホワイト) を引く。上下に separatorPad の余裕
 void GuiGenWave::paint(juce::Graphics& g)
 {

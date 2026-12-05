@@ -506,9 +506,12 @@ void AudioPlugin2686VEditor::changeListenerCallback(juce::ChangeBroadcaster* sou
             }
 
             playingState.setVisible(true);
+
+            if (genWaveGui != nullptr) genWaveGui->setShortcutsVisible(true);
         }
         else {
             playingState.setVisible(false);
+            if (genWaveGui != nullptr) genWaveGui->setShortcutsVisible(false);
         }
 
         updateTimerState();
@@ -656,6 +659,7 @@ void AudioPlugin2686VEditor::resized()
     // どのモードでも共通して使う「チャンネル表示中か」の判定
     bool isChannel = (OscMode)tabs.getCurrentTabIndex() < OscMode::Count;
     playingState.setVisible(isChannel);
+    if (genWaveGui != nullptr) genWaveGui->setShortcutsVisible(isChannel);
 
     if (isMini || isMin) {
         int width = getWidth();
@@ -838,6 +842,8 @@ void AudioPlugin2686VEditor::resized()
     fxGui->layout(content);
 
     playingState.setVisible(isChannel);
+
+    if (genWaveGui != nullptr) genWaveGui->setShortcutsVisible(isChannel);
 
     if (isChannel) {
         playingState.setBounds(

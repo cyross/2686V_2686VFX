@@ -49,6 +49,10 @@ public:
     // 左から「3DV」「過程」の順に、ランプから shortcutGap 空けて並べる
     void layoutShortcuts(int lampRight, int y, int height);
 
+    // 写しを出すか。ランプと同じく、音源のタブを開いているときだけ出す
+    // (ADV・PRESET・SETTINGS・COLORS・ABOUT では隠す)
+    void setShortcutsVisible(bool visible);
+
     static constexpr int shortcutGap = 4;
     static constexpr int shortcutWidth = 40;
 

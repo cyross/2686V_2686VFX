@@ -100,6 +100,7 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
 - **Added "3DV" and "Stages" buttons to the right of the MIDI lamp**
   - 4px to the right of the MIDI lamp at the bottom left, from left to right: "3DV" (open the 3D waveform view) and "Stages" (preview the build process; 「過程」 in Japanese). They use the same colours as the buttons on the right. Each opens or closes its window
   - They also appear in the mini view
+  - Like the MIDI lamp, they show only while a sound-source tab is open, and are hidden on the ADV, PRESET, SETTINGS, COLORS and ABOUT tabs (at first they stayed visible there)
   - Every plugin except 2686VFX
 - **The file browser's row height can be changed**
   - "Row height" sits on the build/view row. It has five choices, Narrow- / Narrow / Medium / Wide / Wide+ (49 / 67 / 85 / 121 / 175px), and the number to its right takes any height from 49 to 400px. A height that matches no choice leaves the choice empty
