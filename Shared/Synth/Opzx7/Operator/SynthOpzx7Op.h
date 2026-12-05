@@ -17,6 +17,16 @@
 #include "Shared/Generator/WtMod/GenWtAmpModulator.h"
 #include "Shared/Generator/WtMod/GenWtModulator.h"
 
+// グローバル LFO の倍率 (4.5.0)。8 つのオペレーターが同じ pow をそれぞれ解いていたのを、
+// コアがサンプルごとに 1 回だけ解いて渡す。式は以前オペレーターが解いていたものと同じ
+struct Opzx7GlobalLfoMod {
+	// グローバル AM の倍率
+	float amGain = 1.0f;
+
+	// オペレーターの LFO の PM が切のときの音程の倍率 (グローバル PM とモジュレーションホイール)
+	float pitchRatio = 1.0f;
+};
+
 class Opzx7Operator : public FmOperator
 {
 public:
@@ -47,7 +57,7 @@ public:
 			(m_params.ssgEnv256Enable && m_ssgSwEnv256.isPlaying());
 	}
 
-	void getSample(float& output, float modulator, float feedbackModulator, Opzx7LfoCore &glLfo, float modWheel = 0.0f);
+	void getSample(float& output, float modulator, float feedbackModulator, Opzx7LfoCore &glLfo, const Opzx7GlobalLfoMod& glMod, float modWheel = 0.0f);
 	float calcWaveform(double phase, int wave) override;
 	void setCurveCore(CurveCore* p_curveCore);
 	// PCMデータ用

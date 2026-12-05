@@ -322,3 +322,42 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
         doctest_discover_tests(${CY_GUI_TEST})
     endif()
 endforeach()
+
+# ------------------------------------------------------------------------------
+# 音を作る処理の重さを測る (4.5.0)
+# ------------------------------------------------------------------------------
+# テストではないので AllTests へは入れず、既定のビルドからも外す。測るときだけ
+# Release で組む。
+#
+#   cmake --build out/b --config Release --target SynthBench_OPZX7S
+set(CY_BENCH_PLUGINS OPZX7S)
+
+foreach(CY_PLUGIN IN LISTS CY_BENCH_PLUGINS)
+    if(NOT TARGET ${CY_PLUGIN})
+        continue()
+    endif()
+
+    set(CY_BENCH SynthBench_${CY_PLUGIN})
+
+    add_executable(${CY_BENCH}
+        "${CMAKE_CURRENT_SOURCE_DIR}/bench/SynthBench.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/bench/BenchProfiler.cpp")
+
+    target_include_directories(${CY_BENCH} PRIVATE
+        $<TARGET_PROPERTY:${CY_PLUGIN},INCLUDE_DIRECTORIES>
+        "${CMAKE_SOURCE_DIR}/${CY_PLUGIN}/Source"
+    )
+
+    target_compile_definitions(${CY_BENCH} PRIVATE
+        $<TARGET_PROPERTY:${CY_PLUGIN},COMPILE_DEFINITIONS>
+    )
+
+    target_link_libraries(${CY_BENCH} PRIVATE ${CY_PLUGIN})
+    target_compile_features(${CY_BENCH} PRIVATE cxx_std_20)
+
+    set_target_properties(${CY_BENCH} PROPERTIES EXCLUDE_FROM_ALL TRUE)
+
+    if(MSVC)
+        target_compile_options(${CY_BENCH} PRIVATE /utf-8 /FS)
+    endif()
+endforeach()

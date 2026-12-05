@@ -172,6 +172,12 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
 - **Fixed: with several sections open, the rest could not be reached even with the scroll bar at the bottom**
   - For example with SSG SW PITCH ENV[256] and PARAM ENV open together. Layout stopped at a provisional height (2000px and so on), so anything below it was outside the scroll range
   - Every plugin
+- **(For developers) Added `SynthBench_OPZX7S`, which measures how heavy sound generation is**
+  - It runs the shipped OPZX7S processBlock as is and prints, per scenario, the time one block takes and what percentage of the block's length that is. Over 100% means one core cannot keep up
+  - Scenarios cover the number of notes and unison voices, the internal rate, each feature turned on by itself, a matrix with OPs that do not reach the output, and the heaviest combination. Add more in `tests/bench/BenchScenarios.h`
+  - It is not a test, so it is not part of AllTests. Build it only when measuring with `cmake --build out/b --config Release --target SynthBench_OPZX7S`; `--only <word>` narrows the scenarios and `--list <word>` lists parameter IDs
+  - `--save <dir>` writes each scenario's output and `--compare <dir>` compares against it, sample by sample, to check that an optimisation left the sound unchanged
+  - `--profile` lists the heaviest functions and lines while measuring. It needs symbols, so use a build made in a separate folder with `/Zi` and `/DEBUG`
 - **(For developers) `tools/run_tests.py` no longer waits forever when a chunk does not finish**
   - Each chunk has a 15-minute time limit. Past it, the chunk is stopped and run once more. A chunk that passes on the second try is named at the end as "chunks retried after a timeout"; one that still does not finish counts as a failure
   - Very rarely a test executable did not exit and the whole run kept waiting (which chunk it happens to is not fixed)
@@ -205,6 +211,17 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - An operator that is not a carrier and does not modulate (feedback included) anything that reaches a carrier gets no row 1 / row 2 wave; its frame reads "Not used by the algorithm"
   - A fixed algorithm decides it by its own routing (most use only OP1-4, so OP5-8 are not built); with the algorithm matrix, the matrix routing decides it. When ALG ENV switches algorithms along the way without the matrix, everything is built
   - The sound itself is untouched (this is only inside the window)
+- **OPZX7 sound generation is lighter (the sound is unchanged)**
+  - Operators that the algorithm never routes to the output are no longer computed. No operator that reaches the output reads them, so the sound does not change. Most fixed algorithms use only OP1-4, so even the default patch takes about half the time. When ALG ENV switches algorithms along the way without the matrix, everything is computed
+  - A voice now ends even while an operator that never reaches the output is still in its release. Before, an inaudible operator kept the voice busy and still being computed
+  - The global LFO AM / PM factors were solved 8 times, once per operator; they are now solved once per sample (an operator whose own LFO PM is on still solves its own, as before)
+  - Measured (48kHz, 512 samples, 10 notes on one core, as processing time against the block length): default patch 33.6% -> 17.9%, matrix with all 8 as carriers 33.5% -> 31.1%, matrix with one carrier 33.5% -> 8.4%, global LFO on 50.2% -> 22.0%, 10 notes x unison 8 266% -> 143%
+  - The output of all 30 measured scenarios was checked to be identical, sample for sample, before and after
+  - 2686V, 2686VLight and OPZX7S
+  - Masked operators are still computed (so unmasking them carries on where they are)
+- **SSG HW ENV / SSG HW PITCH ENV cost less while switched off (the sound is unchanged)**
+  - While off, the phase still advances, so switching on mid-note carries on from there, but the shape is not drawn. The division for the cycle speed is solved only when its values change
+  - Every plugin with SSG HW ENV / SSG HW PITCH ENV
 - **The version is now 4.5.0**
 
 ### 3-0-2. What v4.4.1 adds and changes

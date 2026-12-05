@@ -193,6 +193,11 @@ private:
     void updateRoutingCache();
     void applyRoutingToCache(const AlgRouting& r);
 
+    // 回すオペレーター (4.5.0)。出力へ届かないものは回さない。
+    // ALG ENV が固定のアルゴリズムを切り替えていくときは、途中で使うかもしれないので全部回す
+    std::array<bool, Opzx7PrValue::ops> m_opRun = [] { std::array<bool, Opzx7PrValue::ops> all; all.fill(true); return all; }();
+    void updateRunningOps();
+
     double m_hostSampleRate = 44100.0;
     int m_algorithm = 0;
 
@@ -244,6 +249,10 @@ private:
     float m_amSmoothRate = 0.005f;
 
     float m_modWheel = 0.0f;
+
+    // グローバル LFO の倍率 (4.5.0)。サンプルごとに 1 回解いて、オペレーターへ渡す
+    Opzx7GlobalLfoMod m_glMod;
+    void updateGlobalLfoMod();
 
     // LFO Sync Delay とカウンター
     float m_lfoSyncDelay = 0.0f;

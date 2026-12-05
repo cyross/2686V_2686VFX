@@ -72,13 +72,16 @@ void SsgHwEnv::noteOff() {
     // 何もしない
 }
 
-float SsgHwEnv::process() {
-    // ==========================================
-    // 1. Hardware Envelope Update
-    // ==========================================
-    float hwEnvDelta = m_envFreq / (float)sampleRate;
-    m_hwEnvPhase += hwEnvDelta;
+// 周期を数え直す値を作り直す (4.5.0)。以前は毎サンプル割り算していた。
+// 同じ式を同じ値で解くので、結果は変わらない
+void SsgHwEnv::refreshDelta() {
+    m_deltaFreq = m_envFreq;
+    m_deltaRate = sampleRate;
+    m_delta = m_envFreq / (float)sampleRate;
+}
 
+// 位相が 2.0 を超えたときの折り返し
+void SsgHwEnv::wrapPhase() {
     // 実機由来のスロット 0〜7 のうち、保持形(1/3/5/7)だけが 1周期で止まる。
     // 繰り返し形(0/2/4/6)とオリジナル波形(8 以降)はすべて繰り返す。
     const bool isHolding =
@@ -93,39 +96,36 @@ float SsgHwEnv::process() {
             while (m_hwEnvPhase >= 2.0) m_hwEnvPhase -= 2.0;
         }
     }
+}
 
-    // ==========================================
-    // 2. Sample & Hold 用のサイクル検出
-    // ==========================================
-    {
-        int cycle = (int)m_hwEnvPhase;
+// 周期が変わったとき (Sample & Hold・保ち)
+void SsgHwEnv::onCycle(int cycle) {
+    m_prevCycle = cycle;
+    m_cycleCount++;
 
-        if (cycle != m_prevCycle) {
-            m_prevCycle = cycle;
-            m_cycleCount++;
+    int holdCycles = 0;
 
-            int holdCycles = 0;
-
-            switch ((SsgHwShape)m_envShape) {
-            case SsgHwShape::SampleHold:   holdCycles = 1;  break;
-            case SsgHwShape::SampleHold4:  holdCycles = 4;  break;
-            case SsgHwShape::SampleHold8:  holdCycles = 8;  break;
-            case SsgHwShape::SampleHold16: holdCycles = 16; break;
-            case SsgHwShape::SampleHold32: holdCycles = 32; break;
-            case SsgHwShape::SampleHold64: holdCycles = 64; break;
-            default: break;
-            }
-
-            if (holdCycles > 0 && (m_cycleCount % (uint32_t)holdCycles) == 0) {
-                m_holdLevel = nextRandom();
-            }
-
-            // 決めた回数まで回したら、そこから先は保つ。
-            // もともと 1 周で止まる形へは掛けない。
-            if (!isSsgHwShapeHolding(m_envShape)) m_hold.countCycle();
-        }
+    switch ((SsgHwShape)m_envShape) {
+    case SsgHwShape::SampleHold:   holdCycles = 1;  break;
+    case SsgHwShape::SampleHold4:  holdCycles = 4;  break;
+    case SsgHwShape::SampleHold8:  holdCycles = 8;  break;
+    case SsgHwShape::SampleHold16: holdCycles = 16; break;
+    case SsgHwShape::SampleHold32: holdCycles = 32; break;
+    case SsgHwShape::SampleHold64: holdCycles = 64; break;
+    default: break;
     }
 
+    if (holdCycles > 0 && (m_cycleCount % (uint32_t)holdCycles) == 0) {
+        m_holdLevel = nextRandom();
+    }
+
+    // 決めた回数まで回したら、そこから先は保つ。
+    // もともと 1 周で止まる形へは掛けない。
+    if (!isSsgHwShapeHolding(m_envShape)) m_hold.countCycle();
+}
+
+// いまの位相から形を引く。位相は advancePhase で進めてある
+float SsgHwEnv::shape() {
     // Min / Max は出力レンジ。大小が逆に設定されても破綻しないよう並べ替える。
     float lo = std::min(this->m_min, this->m_max);
     float hi = std::max(this->m_min, this->m_max);

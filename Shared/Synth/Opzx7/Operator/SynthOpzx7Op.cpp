@@ -268,7 +268,7 @@ void Opzx7Operator::noteOff()
     }
 }
 
-void Opzx7Operator::getSample(float& output, float modulator, float feedbackModulator, Opzx7LfoCore& glLfo, float modWheel)
+void Opzx7Operator::getSample(float& output, float modulator, float feedbackModulator, Opzx7LfoCore& glLfo, const Opzx7GlobalLfoMod& glMod, float modWheel)
 {
     // 待っている間は何も出さず、位相も包絡も進めない
     if (tickDelay()) {
@@ -433,14 +433,8 @@ void Opzx7Operator::getSample(float& output, float modulator, float feedbackModu
     // ========================================================
     // 1. Amplitude Modulation (Tremolo) の連続計算
     // ========================================================
-    float totalAmpMod = 1.0f;
-
-    // ① グローバルAM (最大 96dB の減衰)
-    // 揺れ幅が 0 のときは 1 倍なので、1 サンプルごとの pow を省く
-    if (glLfo.am.enable) {
-        const float amDb = glLfo.value.am * glLfo.am.depthDb;
-        if (amDb != 0.0f) totalAmpMod *= std::pow(10.0f, -amDb / 20.0f);
-    }
+    // ① グローバルAM (最大 96dB の減衰)。倍率はコアがサンプルごとに 1 回だけ解いてある (4.5.0)
+    float totalAmpMod = glMod.amGain;
 
     if (m_lfo.am.enable) {
         const float amDb = m_lfo.value.am * m_lfo.am.depthDb;
@@ -452,24 +446,28 @@ void Opzx7Operator::getSample(float& output, float modulator, float feedbackModu
     // ========================================================
     // 2. Pitch Modulation (Vibrato) の連続計算
     // ========================================================
-    float currentPitchCent = 0.0f;
-
-    // ① グローバルPM (最大 ±1200 Cent の揺れ幅 = ±1オクターブ)
-    if (glLfo.pm.enable) {
-        currentPitchCent += glLfo.value.pm * glLfo.pm.depthCent;
-    }
+    // オペレーターの LFO の PM が切なら、グローバル PM とモジュレーションホイールだけで決まるので、
+    // コアがサンプルごとに 1 回だけ解いた倍率を使う (4.5.0)
+    float lfoPitchMod = glMod.pitchRatio;
 
     if (m_lfo.pm.enable) {
+        float currentPitchCent = 0.0f;
+
+        // ① グローバルPM (最大 ±1200 Cent の揺れ幅 = ±1オクターブ)
+        if (glLfo.pm.enable) {
+            currentPitchCent += glLfo.value.pm * glLfo.pm.depthCent;
+        }
+
         currentPitchCent += m_lfo.value.pm * m_lfo.pm.depthCent;
+
+        // ③ モジュレーションホイール (Global LFO を使用、最大200セント)
+        currentPitchCent += glLfo.value.pm * (modWheel * 200.0f);
+
+        // 蓄積した Cent を周波数倍率に変換。0 セントなら 1 倍なので pow を省く
+        lfoPitchMod = (currentPitchCent != 0.0f)
+            ? std::pow(2.0f, currentPitchCent / 1200.0f)
+            : 1.0f;
     }
-
-    // ③ モジュレーションホイール (Global LFO を使用、最大200セント)
-    currentPitchCent += glLfo.value.pm * (modWheel * 200.0f);
-
-    // 蓄積した Cent を周波数倍率に変換。0 セントなら 1 倍なので pow を省く
-    float lfoPitchMod = (currentPitchCent != 0.0f)
-        ? std::pow(2.0f, currentPitchCent / 1200.0f)
-        : 1.0f;
 
     // ========================================================
     // 3. 位相と波形の生成
