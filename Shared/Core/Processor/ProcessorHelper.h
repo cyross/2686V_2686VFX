@@ -18,6 +18,7 @@
 #include "Shared/Effect/Envelope/Amp/FmRgAdddr/EnvFmRgAdddrParams.h"
 #include "Shared/Effect/Envelope/Amp/FmRgAdssr/EnvFmRgAdssrParams.h"
 #include "Shared/Effect/Envelope/Amp/Opzx7Adddr/EnvOpzx7AdddrParams.h"
+#include "Shared/Effect/Envelope/Amp/Op24Adddr/EnvOp24AdddrParams.h"
 #include "Shared/Effect/Envelope/Amp/Adsr/EnvAmpAdsr.h"
 #include "Shared/Effect/Envelope/Amp/SsgSw256/EnvSsgSw256Params.h"
 #include "Shared/Effect/Envelope/Pitch/Adsr/EnvPirchAdsr.h"
@@ -28,11 +29,13 @@
 #include "Shared/Effect/Detune/Opm/DetuneOpmParams.h"
 #include "Shared/Effect/Detune/Opn/DetuneOpnParams.h"
 #include "Shared/Effect/Detune/Opzx7/DetuneOpzx7Params.h"
+#include "Shared/Effect/Detune/Op24/DetuneOp24Params.h"
 #include "Shared/Effect/Lfo/Opl/LfoOplParams.h"
 #include "Shared/Effect/Lfo/Opm/LfoOpmParams.h"
 #include "Shared/Effect/Lfo/N88/LfoN88Params.h"
 #include "Shared/Effect/Lfo/Opna/LfoOpnaParams.h"
 #include "Shared/Effect/Lfo/Opzx7/LfoOpzx7Params.h"
+#include "Shared/Effect/Lfo/Op24/LfoOp24Params.h"
 #include "Shared/Core/Synth/UnisonParams.h"
 #include "Shared/Generator/Fm/Fix/FmFixParams.h"
 #include "Shared/Synth/Adpcm/SynthAdpcmParams.h"
@@ -44,6 +47,7 @@
 #include "Shared/Synth/Opn/SynthOpnParams.h"
 #include "Shared/Synth/Opna/SynthOpnaParams.h"
 #include "Shared/Synth/Opzx7/SynthOpzx7Params.h"
+#include "Shared/Synth/Op24/SynthOp24Params.h"
 #include "Shared/Synth/Rhythm/SynthRhythmParams.h"
 #include "Shared/Synth/Ssg/SynthSsgParams.h"
 #include "Shared/Synth/Wavetable/SynthWtParams.h"
@@ -183,6 +187,18 @@ namespace PrHelper {
 	}
 
 	static inline void setupOpzx7AlgFbPtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsOpzx7AlgFb& ptPtrs) {
+		ptPtrs.alg = apvts.getRawParameterValue(prefix + CPK::Fm::alg);
+		ptPtrs.fb1 = apvts.getRawParameterValue(prefix + CPK::Fm::fb1);
+		ptPtrs.fb2 = apvts.getRawParameterValue(prefix + CPK::Fm::fb2);
+		ptPtrs.fb3 = apvts.getRawParameterValue(prefix + CPK::Fm::fb3);
+		ptPtrs.fb4 = apvts.getRawParameterValue(prefix + CPK::Fm::fb4);
+		ptPtrs.fb5 = apvts.getRawParameterValue(prefix + CPK::Fm::fb5);
+		ptPtrs.fb6 = apvts.getRawParameterValue(prefix + CPK::Fm::fb6);
+		ptPtrs.fb7 = apvts.getRawParameterValue(prefix + CPK::Fm::fb7);
+		ptPtrs.fb8 = apvts.getRawParameterValue(prefix + CPK::Fm::fb8);
+	}
+
+	static inline void setupOp24AlgFbPtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsOp24AlgFb& ptPtrs) {
 		ptPtrs.alg = apvts.getRawParameterValue(prefix + CPK::Fm::alg);
 		ptPtrs.fb1 = apvts.getRawParameterValue(prefix + CPK::Fm::fb1);
 		ptPtrs.fb2 = apvts.getRawParameterValue(prefix + CPK::Fm::fb2);
@@ -348,6 +364,14 @@ namespace PrHelper {
 		ptPtrs.detune3 = apvts.getRawParameterValue(prefix + CPK::dt3);
 	}
 
+	static inline void setupOp24DetunePtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsOp24Detune& ptPtrs){
+		ptPtrs.multiple = apvts.getRawParameterValue(prefix + CPK::mul);
+		ptPtrs.mulRatio = apvts.getRawParameterValue(prefix + CPK::mulRatio);
+		ptPtrs.detune = apvts.getRawParameterValue(prefix + CPK::dt);
+		ptPtrs.detune2 = apvts.getRawParameterValue(prefix + CPK::dt2);
+		ptPtrs.detune3 = apvts.getRawParameterValue(prefix + CPK::dt3);
+	}
+
 	static inline void setupOplLfoPtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsOplLfo& ptPtrs){
 		ptPtrs.pmEnable = apvts.getRawParameterValue(prefix + CPK::OplLfo::vib);
 		ptPtrs.pms = apvts.getRawParameterValue(prefix + CPK::OplLfo::pms);
@@ -396,6 +420,24 @@ namespace PrHelper {
 		ptPtrs.ams = apvts.getRawParameterValue(prefix + CPK::Opzx7Lfo::ams);
 		setupWaveHoldPtrs(apvts, prefix + CPK::Opzx7Lfo::pmHoldPrefix, ptPtrs.pmHold);
 		setupWaveHoldPtrs(apvts, prefix + CPK::Opzx7Lfo::amHoldPrefix, ptPtrs.amHold);
+	}
+
+	static inline void setupOp24LfoPtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsOp24Lfo& ptPtrs){
+		ptPtrs.pmSyncDelay = apvts.getRawParameterValue(prefix + CPK::Op24Lfo::pmSyncDelay);
+		ptPtrs.amSyncDelay = apvts.getRawParameterValue(prefix + CPK::Op24Lfo::amSyncDelay);
+		ptPtrs.amSmoothRatio = apvts.getRawParameterValue(prefix + CPK::Op24Lfo::amSmoothRatio);
+		ptPtrs.pmFreq = apvts.getRawParameterValue(prefix + CPK::Op24Lfo::pmFreq);
+		ptPtrs.amFreq = apvts.getRawParameterValue(prefix + CPK::Op24Lfo::amFreq);
+		ptPtrs.pmShape = apvts.getRawParameterValue(prefix + CPK::Op24Lfo::pgShape);
+		ptPtrs.amShape = apvts.getRawParameterValue(prefix + CPK::Op24Lfo::egShape);
+		ptPtrs.pm = apvts.getRawParameterValue(prefix + CPK::Op24Lfo::pm);
+		ptPtrs.am = apvts.getRawParameterValue(prefix + CPK::Op24Lfo::am);
+		ptPtrs.pmd = apvts.getRawParameterValue(prefix + CPK::Op24Lfo::pmd);
+		ptPtrs.pms = apvts.getRawParameterValue(prefix + CPK::Op24Lfo::pms);
+		ptPtrs.amd = apvts.getRawParameterValue(prefix + CPK::Op24Lfo::amd);
+		ptPtrs.ams = apvts.getRawParameterValue(prefix + CPK::Op24Lfo::ams);
+		setupWaveHoldPtrs(apvts, prefix + CPK::Op24Lfo::pmHoldPrefix, ptPtrs.pmHold);
+		setupWaveHoldPtrs(apvts, prefix + CPK::Op24Lfo::amHoldPrefix, ptPtrs.amHold);
 	}
 
 	static inline void setupN88LfoPtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsN88Lfo& ptPtrs){
@@ -624,6 +666,11 @@ namespace PrHelper {
 		ptPtrs.delay = apvts.getRawParameterValue(prefix + CPK::delay);
 	}
 
+	static inline void setupOp24BasicPtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsOp24Basic& ptPtrs){
+		ptPtrs.level = apvts.getRawParameterValue(prefix + CPK::level);
+		ptPtrs.delay = apvts.getRawParameterValue(prefix + CPK::delay);
+	}
+
 	static inline void setupRhythmBasicPtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsRhythmBasic& ptPtrs){
 		ptPtrs.level = apvts.getRawParameterValue(prefix + CPK::level);
 		ptPtrs.delay = apvts.getRawParameterValue(prefix + CPK::delay);
@@ -787,6 +834,44 @@ namespace PrHelper {
 		ptPtrs.alEnable = apvts.getRawParameterValue(prefix + CPK::Fm::alEnable);
 	}
 
+	static inline void setupOp24AdsrPtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsOp24Adsr& ptPtrs){
+		ptPtrs.bypass = apvts.getRawParameterValue(prefix + CPK::Fm::bypass);
+		ptPtrs.rgEnable = apvts.getRawParameterValue(prefix + CPK::Fm::rgEn);
+
+		ptPtrs.realAr = apvts.getRawParameterValue(prefix + CPK::Fm::ar);
+		ptPtrs.realD1r = apvts.getRawParameterValue(prefix + CPK::Fm::d1r);
+		ptPtrs.realD1l = apvts.getRawParameterValue(prefix + CPK::Fm::d1l);
+		ptPtrs.realD2r = apvts.getRawParameterValue(prefix + CPK::Fm::d2r);
+		ptPtrs.realRr = apvts.getRawParameterValue(prefix + CPK::Fm::rr);
+		ptPtrs.realTl = apvts.getRawParameterValue(prefix + CPK::Fm::tl);
+
+		ptPtrs.ar = apvts.getRawParameterValue(prefix + CPK::Fm::rgAr);
+		ptPtrs.d1r = apvts.getRawParameterValue(prefix + CPK::Fm::rgD1r);
+		ptPtrs.d1l = apvts.getRawParameterValue(prefix + CPK::Fm::rgD1l);
+		ptPtrs.d2r = apvts.getRawParameterValue(prefix + CPK::Fm::rgD2r);
+		ptPtrs.rr = apvts.getRawParameterValue(prefix + CPK::Fm::rgRr);
+		ptPtrs.tl = apvts.getRawParameterValue(prefix + CPK::Fm::rgTl);
+
+		ptPtrs.ksEn = apvts.getRawParameterValue(prefix + CPK::Fm::ksEn);
+		ptPtrs.ksMode = apvts.getRawParameterValue(prefix + CPK::Fm::ksMode);
+		ptPtrs.ksrMA7 = apvts.getRawParameterValue(prefix + CPK::Fm::ksrMA7);
+		ptPtrs.kslMA7 = apvts.getRawParameterValue(prefix + CPK::Fm::kslMA7);
+		ptPtrs.ksrOPZ = apvts.getRawParameterValue(prefix + CPK::Fm::ksrOPZ);
+		ptPtrs.kslOPZ = apvts.getRawParameterValue(prefix + CPK::Fm::kslOPZ);
+		ptPtrs.ksBp = apvts.getRawParameterValue(prefix + CPK::Fm::ksBp);
+		ptPtrs.ksLc = apvts.getRawParameterValue(prefix + CPK::Fm::ksLc);
+		ptPtrs.ksRc = apvts.getRawParameterValue(prefix + CPK::Fm::ksRc);
+		ptPtrs.ksLd = apvts.getRawParameterValue(prefix + CPK::Fm::ksLd);
+		ptPtrs.ksRd = apvts.getRawParameterValue(prefix + CPK::Fm::ksRd);
+		ptPtrs.ksRs = apvts.getRawParameterValue(prefix + CPK::Fm::ksRs);
+
+		ptPtrs.sus = apvts.getRawParameterValue(prefix + CPK::Fm::sus);
+		ptPtrs.xof = apvts.getRawParameterValue(prefix + CPK::Fm::xof);
+		ptPtrs.kor = apvts.getRawParameterValue(prefix + CPK::Fm::kor);
+		ptPtrs.al = apvts.getRawParameterValue(prefix + CPK::Fm::al);
+		ptPtrs.alEnable = apvts.getRawParameterValue(prefix + CPK::Fm::alEnable);
+	}
+
 	static inline void setupOplEgPtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsOplEg& ptPtrs){
 		ptPtrs.eg = apvts.getRawParameterValue(prefix + CPK::Fm::eg);
 	}
@@ -823,6 +908,18 @@ namespace PrHelper {
 	}
 
 	static inline void applyOpzx7AlgFb(PrPtrsOpzx7AlgFb& ptPtrs, Opzx7AlgFbParams& params) {
+		params.algorithm = getInt(ptPtrs.alg);
+		params.feedback1 = getInt(ptPtrs.fb1);
+		params.feedback2 = getInt(ptPtrs.fb2);
+		params.feedback3 = getInt(ptPtrs.fb3);
+		params.feedback4 = getInt(ptPtrs.fb4);
+		params.feedback5 = getInt(ptPtrs.fb5);
+		params.feedback6 = getInt(ptPtrs.fb6);
+		params.feedback7 = getInt(ptPtrs.fb7);
+		params.feedback8 = getInt(ptPtrs.fb8);
+	}
+
+	static inline void applyOp24AlgFb(PrPtrsOp24AlgFb& ptPtrs, Op24AlgFbParams& params) {
 		params.algorithm = getInt(ptPtrs.alg);
 		params.feedback1 = getInt(ptPtrs.fb1);
 		params.feedback2 = getInt(ptPtrs.fb2);
@@ -988,6 +1085,14 @@ namespace PrHelper {
 		params.detune3 = getInt(ptPtrs.detune3);
 	}
 
+	static inline void applyOp24Detune(PrPtrsOp24Detune& ptPtrs, Op24DetuneParams& params){
+		params.multiple = getInt(ptPtrs.multiple);
+		params.mulRatio = getFloat(ptPtrs.mulRatio);
+		params.detune = getInt(ptPtrs.detune);
+		params.detune2 = getInt(ptPtrs.detune2);
+		params.detune3 = getInt(ptPtrs.detune3);
+	}
+
 	static inline void applyOplLfo(PrPtrsOplLfo& ptPtrs, LfoOplParams& params){
 		params.pm = getBool(ptPtrs.pmEnable);
 		params.am = getBool(ptPtrs.amEnable);
@@ -1023,6 +1128,24 @@ namespace PrHelper {
 	}
 
 	static inline void applyOpzx7Lfo(PrPtrsOpzx7Lfo& ptPtrs, LfoOpzx7Params& params){
+		params.pmFreq = getFloat(ptPtrs.pmFreq);
+		params.amFreq = getFloat(ptPtrs.amFreq);
+		params.pgIndex = getInt(ptPtrs.pmShape);
+		params.egIndex = getInt(ptPtrs.amShape);
+		params.amSmoothRate = getFloat(ptPtrs.amSmoothRatio);
+		params.amEnable = getBool(ptPtrs.am);
+		params.pmEnable = getBool(ptPtrs.pm);
+		params.pms = getFloat(ptPtrs.pms);
+		params.ams = getFloat(ptPtrs.ams);
+		params.pmd = getFloat(ptPtrs.pmd);
+		params.amd = getFloat(ptPtrs.amd);
+		params.pmSyncDelay = getFloat(ptPtrs.pmSyncDelay);
+		params.amSyncDelay = getFloat(ptPtrs.amSyncDelay);
+		applyWaveHold(ptPtrs.pmHold, params.pmHold);
+		applyWaveHold(ptPtrs.amHold, params.amHold);
+	}
+
+	static inline void applyOp24Lfo(PrPtrsOp24Lfo& ptPtrs, LfoOp24Params& params){
 		params.pmFreq = getFloat(ptPtrs.pmFreq);
 		params.amFreq = getFloat(ptPtrs.amFreq);
 		params.pgIndex = getInt(ptPtrs.pmShape);
@@ -1276,6 +1399,11 @@ namespace PrHelper {
 		params.delay = PrHelper::getFloat(ptPtrs.delay);
 	}
 
+	static inline void applyOp24Basic(PrPtrsOp24Basic& ptPtrs, Op24Params& params){
+		params.level = PrHelper::getFloat(ptPtrs.level);
+		params.delay = PrHelper::getFloat(ptPtrs.delay);
+	}
+
 	static inline void applyRhythmBasic(PrPtrsRhythmBasic& ptPtrs, RhythmParams& params){
 		params.level = PrHelper::getFloat(ptPtrs.level);
 		params.delay = PrHelper::getFloat(ptPtrs.delay);
@@ -1428,6 +1556,47 @@ namespace PrHelper {
 
 		params.ksEn = PrHelper::getBool(ptPtrs.ksEn);
 		params.ksMode = (Opzx7AdddrKeyScaleMode)PrHelper::getInt(ptPtrs.ksMode);
+		params.ksMA7.ksr = PrHelper::getBool(ptPtrs.ksrMA7);
+		params.ksMA7.ksl = PrHelper::getInt(ptPtrs.kslMA7);
+		params.ksOPZ.ksr = PrHelper::getInt(ptPtrs.ksrOPZ);
+		params.ksOPZ.ksl = PrHelper::getInt(ptPtrs.kslOPZ);
+		params.ksOPS.ksBp = PrHelper::getInt(ptPtrs.ksBp);
+		params.ksOPS.ksLc = PrHelper::getInt(ptPtrs.ksLc);
+		params.ksOPS.ksRc = PrHelper::getInt(ptPtrs.ksRc);
+		params.ksOPS.ksLd = PrHelper::getFloat(ptPtrs.ksLd);
+		params.ksOPS.ksRd = PrHelper::getFloat(ptPtrs.ksRd);
+		params.ksOPS.ksRs = PrHelper::getInt(ptPtrs.ksRs);
+
+		params.sus = PrHelper::getBool(ptPtrs.sus);
+		params.xof = PrHelper::getBool(ptPtrs.xof);
+		params.kor = PrHelper::getBool(ptPtrs.kor);
+
+		// AL (4.5.0)
+		params.alEnable = ptPtrs.alEnable != nullptr && PrHelper::getBool(ptPtrs.alEnable);
+		params.al = ptPtrs.al != nullptr ? PrHelper::getFloat(ptPtrs.al) : 1.0f;
+	}
+
+	static inline void applyOp24Adsr(PrPtrsOp24Adsr& ptPtrs, Op24AdddrParams& params){
+		params.live = ptPtrs.live;
+		params.bypass = PrHelper::getBool(ptPtrs.bypass);
+		params.rgEnable = PrHelper::getBool(ptPtrs.rgEnable);
+
+		params.real.ar = PrHelper::getFloat(ptPtrs.realAr);
+		params.real.d1r = PrHelper::getFloat(ptPtrs.realD1r);
+		params.real.d1l = PrHelper::getFloat(ptPtrs.realD1l);
+		params.real.d2r = PrHelper::getFloat(ptPtrs.realD2r);
+		params.real.rr = PrHelper::getFloat(ptPtrs.realRr);
+		params.real.tl = PrHelper::getFloat(ptPtrs.realTl);
+
+		params.rg.ar = PrHelper::getInt(ptPtrs.ar);
+		params.rg.d1r = PrHelper::getInt(ptPtrs.d1r);
+		params.rg.d1l = PrHelper::getInt(ptPtrs.d1l);
+		params.rg.d2r = PrHelper::getInt(ptPtrs.d2r);
+		params.rg.rr = PrHelper::getInt(ptPtrs.rr);
+		params.rg.tl = PrHelper::getInt(ptPtrs.tl);
+
+		params.ksEn = PrHelper::getBool(ptPtrs.ksEn);
+		params.ksMode = (Op24AdddrKeyScaleMode)PrHelper::getInt(ptPtrs.ksMode);
 		params.ksMA7.ksr = PrHelper::getBool(ptPtrs.ksrMA7);
 		params.ksMA7.ksl = PrHelper::getInt(ptPtrs.kslMA7);
 		params.ksOPZ.ksr = PrHelper::getInt(ptPtrs.ksrOPZ);
@@ -2160,6 +2329,191 @@ namespace PrHelper {
 			CPV::AttackLevel::min, CPV::AttackLevel::max, CPV::AttackLevel::initial);
 	}
 
+	static inline void addOpOp24AmpEnvParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& namePrefix) {
+		PrHelper::addBool(
+			layout,
+			prefix + CPK::Fm::rgEn, 
+			namePrefix + CPN::Fm::rgEn, 
+			CPV::Op24Rg::Enable::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::rgAr, 
+			namePrefix + CPN::Fm::rgAr, 
+			CPV::Op24Rg::Ar::min, CPV::Op24Rg::Ar::max, CPV::Op24Rg::Ar::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::rgD1r, 
+			namePrefix + CPN::Fm::rgD1r, 
+			CPV::Op24Rg::D1r::min, CPV::Op24Rg::D1r::max, CPV::Op24Rg::D1r::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::rgD1l, 
+			namePrefix + CPN::Fm::rgD1l, 
+			CPV::Op24Rg::D1l::min, CPV::Op24Rg::D1l::max, CPV::Op24Rg::D1l::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::rgD2r, 
+			namePrefix + CPN::Fm::rgD2r, 
+			CPV::Op24Rg::D2r::min, CPV::Op24Rg::D2r::max, CPV::Op24Rg::D2r::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::rgRr, 
+			namePrefix + CPN::Fm::rgRr, 
+			CPV::Op24Rg::Rr::min, CPV::Op24Rg::Rr::max, CPV::Op24Rg::Rr::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::rgTl, 
+			namePrefix + CPN::Fm::rgTl, 
+			CPV::Op24Rg::Tl::min, CPV::Op24Rg::Tl::max, CPV::Op24Rg::Tl::initial
+		);
+
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Fm::ar, 
+			namePrefix + CPN::Fm::ar, 
+			CPV::Op24Real::Ar::min, CPV::Op24Real::Ar::max, CPV::Op24Real::Ar::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Fm::d1r, 
+			namePrefix + CPN::Fm::d1r, 
+			CPV::Op24Real::D1r::min, CPV::Op24Real::D1r::max, CPV::Op24Real::D1r::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Fm::d1l, 
+			namePrefix + CPN::Fm::d1l, 
+			CPV::Op24Real::D1l::min, CPV::Op24Real::D1l::max, CPV::Op24Real::D1l::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Fm::d2r, 
+			namePrefix + CPN::Fm::d2r, 
+			CPV::Op24Real::D2r::min, CPV::Op24Real::D2r::max, CPV::Op24Real::D2r::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Fm::rr, 
+			namePrefix + CPN::Fm::rr, 
+			CPV::Op24Real::Rr::min, CPV::Op24Real::Rr::max, CPV::Op24Real::Rr::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Fm::tl, 
+			namePrefix + CPN::Fm::tl, 
+			CPV::Op24Real::Tl::min, CPV::Op24Real::Tl::max, CPV::Op24Real::Tl::initial
+		);
+
+		PrHelper::addBool(
+			layout, 
+			prefix + CPK::Fm::ksEn, 
+			namePrefix + CPN::Fm::ksEn, 
+			CPV::Op24Ks::KsEn::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::ksMode, 
+			namePrefix + CPN::Fm::ksMode, 
+			CPV::Op24Ks::KsMode::min, CPV::Op24Ks::KsMode::max, CPV::Op24Ks::KsMode::initial
+		);
+		PrHelper::addBool(
+			layout, 
+			prefix + CPK::Fm::ksrMA7, 
+			namePrefix + CPN::Fm::ksrMA7, 
+			CPV::Op24Ks::KsMA7::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::kslMA7, 
+			namePrefix + CPN::Fm::kslMA7, 
+			CPV::Op24Ks::KslMA7::min, CPV::Op24Ks::KslMA7::max, CPV::Op24Ks::KslMA7::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::ksrOPZ, 
+			namePrefix + CPN::Fm::ksrOPZ, 
+			CPV::Op24Ks::KsrOPZ::min, CPV::Op24Ks::KsrOPZ::max, CPV::Op24Ks::KsrOPZ::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::kslOPZ, 
+			namePrefix + CPN::Fm::kslOPZ, 
+			CPV::Op24Ks::KslOPZ::min, CPV::Op24Ks::KslOPZ::max, CPV::Op24Ks::KslOPZ::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::ksBp, 
+			namePrefix + CPN::Fm::ksBp, 
+			CPV::Op24Ks::KsBp::min, CPV::Op24Ks::KsBp::max, CPV::Op24Ks::KsBp::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::ksLc, 
+			namePrefix + CPN::Fm::ksLc, 
+			CPV::Op24Ks::KsLc::min, CPV::Op24Ks::KsLc::max, CPV::Op24Ks::KsLc::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::ksRc, 
+			namePrefix + CPN::Fm::ksRc, 
+			CPV::Op24Ks::KsRc::min, CPV::Op24Ks::KsRc::max, CPV::Op24Ks::KsRc::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Fm::ksLd, 
+			namePrefix + CPN::Fm::ksLd, 
+			CPV::Op24Ks::KsLd::min, CPV::Op24Ks::KsLd::max, CPV::Op24Ks::KsLd::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Fm::ksRd, 
+			namePrefix + CPN::Fm::ksRd, 
+			CPV::Op24Ks::KsRd::min, CPV::Op24Ks::KsRd::max, CPV::Op24Ks::KsRd::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::ksRs, 
+			namePrefix + CPN::Fm::ksRs, 
+			CPV::Op24Ks::KsRs::min, CPV::Op24Ks::KsRs::max, CPV::Op24Ks::KsRs::initial
+		);
+
+		PrHelper::addBool(
+			layout, 
+			prefix + CPK::Fm::sus, 
+			namePrefix + CPN::Fm::sus, 
+			CPV::Op24Rg::Sus::initial
+		); // Sus (Switch)
+		PrHelper::addBool(
+			layout, 
+			prefix + CPK::Fm::xof, 
+			namePrefix + CPN::Fm::xof, 
+			CPV::Op24Rg::Xof::initial
+		); // Xof (Switch)
+		PrHelper::addBool(
+			layout, 
+			prefix + CPK::Fm::kor, 
+			namePrefix + CPN::Fm::kor, 
+			CPV::Op24Rg::Kor::initial
+		); // Kor (Switch)
+		PrHelper::addBool(
+			layout, 
+			prefix + CPK::Fm::bypass, 
+			namePrefix + CPN::Fm::bypass, 
+			CPV::Op24Rg::Bypass::initial
+		); // Bypass (Switch)
+
+		// AL (4.5.0)
+		PrHelper::addBool(layout, prefix + CPK::Fm::alEnable, namePrefix + CPN::Fm::alEnable, CPV::AttackLevel::Enable::initial);
+		PrHelper::addFloat(layout, prefix + CPK::Fm::al, namePrefix + CPN::Fm::al,
+			CPV::AttackLevel::min, CPV::AttackLevel::max, CPV::AttackLevel::initial);
+	}
+
 	// チャンネル全体の AMP ENV (RHYTHM はパッドごと) の AL (4.5.0)。
 	// 2686VFX の MOD の AMP ENV には持たせないので、addEnvParameters とは分けてある
 	static inline void addAttackLevelParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName)
@@ -2603,6 +2957,93 @@ namespace PrHelper {
 			prefixName + CPN::Opzx7Lfo::amHoldPrefix, WaveHoldUnit::Bipolar);
 	}
 
+	static inline void addOp24LfoParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName)
+	{
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::pmFreq, 
+			prefixName + CPN::Op24Lfo::pmFreq, 
+			CPV::Op24Lfo::PmFreq::min, CPV::Op24Lfo::PmFreq::max, CPV::Op24Lfo::PmFreq::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::amFreq, 
+			prefixName + CPN::Op24Lfo::amFreq, 
+			CPV::Op24Lfo::AmFreq::min, CPV::Op24Lfo::AmFreq::max, CPV::Op24Lfo::AmFreq::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Op24Lfo::pmSyncDelay, 
+			prefixName + CPN::Op24Lfo::pmSyncDelay, 
+			CPV::Op24Lfo::SyncDelay::min, CPV::Op24Lfo::SyncDelay::max, CPV::Op24Lfo::SyncDelay::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Op24Lfo::amSyncDelay, 
+			prefixName + CPN::Op24Lfo::amSyncDelay, 
+			CPV::Op24Lfo::SyncDelay::min, CPV::Op24Lfo::SyncDelay::max, CPV::Op24Lfo::SyncDelay::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::amSmoothRatio, 
+			prefixName + CPN::Op24Lfo::amSmoothRatio, 
+			CPV::Op24Lfo::AmSmRt::min, CPV::Op24Lfo::AmSmRt::max, CPV::Op24Lfo::AmSmRt::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Op24Lfo::pgShape, 
+			prefixName + CPN::Op24Lfo::pgShape, 
+			CPV::Op24Lfo::PmShape::min, CPV::Op24Lfo::PmShape::max, CPV::Op24Lfo::PmShape::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Op24Lfo::egShape, 
+			prefixName + CPN::Op24Lfo::egShape, 
+			CPV::Op24Lfo::AmShape::min, CPV::Op24Lfo::AmShape::max, CPV::Op24Lfo::AmShape::initial
+		);
+		PrHelper::addBool(
+			layout, 
+			prefix + CPK::Op24Lfo::am, 
+			prefixName + CPN::Op24Lfo::am, 
+			CPV::Op24Lfo::Am::initial
+		); // AM Enable (Switch)
+		PrHelper::addBool(
+			layout, 
+			prefix + CPK::Op24Lfo::pm, 
+			prefixName + CPN::Op24Lfo::pm, 
+			CPV::Op24Lfo::Pm::initial
+		); // PM Enable (Switch)
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::pms, 
+			prefixName + CPN::Op24Lfo::pms, 
+			CPV::Op24Lfo::Pms::min, CPV::Op24Lfo::Pms::max, CPV::Op24Lfo::Pms::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::ams, 
+			prefixName + CPN::Op24Lfo::ams, 
+			CPV::Op24Lfo::Ams::min, CPV::Op24Lfo::Ams::max, CPV::Op24Lfo::Ams::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::pmd, 
+			prefixName + CPN::Op24Lfo::pmd, 
+			CPV::Op24Lfo::Pmd::min, CPV::Op24Lfo::Pmd::max, CPV::Op24Lfo::Pmd::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::amd, 
+			prefixName + CPN::Op24Lfo::amd, 
+			CPV::Op24Lfo::Amd::min, CPV::Op24Lfo::Amd::max, CPV::Op24Lfo::Amd::initial
+		);
+		// ホールドと部分再生。保つのは深さを掛ける前の形なので両振り。
+		PrHelper::addWaveHoldParameters(layout, prefix + CPK::Op24Lfo::pmHoldPrefix,
+			prefixName + CPN::Op24Lfo::pmHoldPrefix, WaveHoldUnit::Bipolar);
+		PrHelper::addWaveHoldParameters(layout, prefix + CPK::Op24Lfo::amHoldPrefix,
+			prefixName + CPN::Op24Lfo::amHoldPrefix, WaveHoldUnit::Bipolar);
+	}
+
 	static inline void addN88LfoParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName) {
 		PrHelper::addInt(
 			layout, 
@@ -2837,6 +3278,98 @@ namespace PrHelper {
 			namePrefix + CPN::Opzx7Lfo::pmHoldPrefix, WaveHoldUnit::Bipolar);
 		PrHelper::addWaveHoldParameters(layout, prefix + CPK::Opzx7Lfo::amHoldPrefix,
 			namePrefix + CPN::Opzx7Lfo::amHoldPrefix, WaveHoldUnit::Bipolar);
+	}
+
+	static inline void addOpOp24LfoParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& namePrefix)
+	{
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::pmFreq, 
+			namePrefix + CPN::Op24Lfo::pmFreq, 
+			CPV::Op24Lfo::PmFreq::min, CPV::Op24Lfo::PmFreq::max, CPV::Op24Lfo::PmFreq::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::amFreq, 
+			namePrefix + CPN::Op24Lfo::amFreq, 
+			CPV::Op24Lfo::PmFreq::min, CPV::Op24Lfo::PmFreq::max, CPV::Op24Lfo::PmFreq::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Op24Lfo::pmSyncDelay, 
+			namePrefix + CPN::Op24Lfo::pmSyncDelay, 
+			CPV::Op24Lfo::SyncDelay::min, CPV::Op24Lfo::SyncDelay::max, CPV::Op24Lfo::SyncDelay::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Op24Lfo::amSyncDelay, 
+			namePrefix + CPN::Op24Lfo::amSyncDelay, 
+			CPV::Op24Lfo::SyncDelay::min, CPV::Op24Lfo::SyncDelay::max, CPV::Op24Lfo::SyncDelay::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::amSmoothRatio, 
+			namePrefix + CPN::Op24Lfo::amSmoothRatio, 
+			CPV::Op24Lfo::AmSmRt::min, CPV::Op24Lfo::AmSmRt::max, CPV::Op24Lfo::AmSmRt::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Op24Lfo::pgShape, 
+			namePrefix + CPN::Op24Lfo::pgShape, 
+			CPV::Op24Lfo::PmShape::min, CPV::Op24Lfo::PmShape::max, CPV::Op24Lfo::PmShape::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Op24Lfo::egShape, 
+			namePrefix + CPN::Op24Lfo::egShape, 
+			CPV::Op24Lfo::AmShape::min, CPV::Op24Lfo::AmShape::max, CPV::Op24Lfo::AmShape::initial
+		);
+		PrHelper::addBool(
+			layout, 
+			prefix + CPK::Op24Lfo::am, 
+			namePrefix + CPN::Op24Lfo::am, 
+			CPV::Op24Lfo::Am::initial
+		); // AM Enable (Switch)
+		PrHelper::addBool(
+			layout, 
+			prefix + CPK::Op24Lfo::pm, 
+			namePrefix + CPN::Op24Lfo::pm, 
+			CPV::Op24Lfo::Pm::initial
+		); // PM Enable (Switch)
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::pms, 
+			namePrefix + CPN::Op24Lfo::pms, 
+			CPV::Op24Lfo::Pms::min, CPV::Op24Lfo::Pms::max, CPV::Op24Lfo::Pms::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::ams, 
+			namePrefix + CPN::Op24Lfo::ams, 
+			CPV::Op24Lfo::Ams::min, CPV::Op24Lfo::Ams::max, CPV::Op24Lfo::Ams::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::pmd, 
+			namePrefix + CPN::Op24Lfo::pmd, 
+			CPV::Op24Lfo::Pmd::min, CPV::Op24Lfo::Pmd::max, CPV::Op24Lfo::Pmd::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::Op24Lfo::amd, 
+			namePrefix + CPN::Op24Lfo::amd, 
+			CPV::Op24Lfo::Amd::min, CPV::Op24Lfo::Amd::max, CPV::Op24Lfo::Amd::initial
+		);
+
+		// ホールドと部分再生。保つのは深さを掛ける前の形なので両振り。
+		//
+		// チャンネル全体のぶんと同じものが要る。束ねるところ
+		// (setupOp24LfoPtrs) は両方で共通で、ここを足しておかないと
+		// 見つからないパラメータを指したまま音の側が読みに行く。
+		PrHelper::addWaveHoldParameters(layout, prefix + CPK::Op24Lfo::pmHoldPrefix,
+			namePrefix + CPN::Op24Lfo::pmHoldPrefix, WaveHoldUnit::Bipolar);
+		PrHelper::addWaveHoldParameters(layout, prefix + CPK::Op24Lfo::amHoldPrefix,
+			namePrefix + CPN::Op24Lfo::amHoldPrefix, WaveHoldUnit::Bipolar);
 	}
 
 	static inline void addOpN88LfoParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& namePrefix) {
@@ -3079,6 +3612,40 @@ namespace PrHelper {
 		);
 	}
 
+	static inline void addOp24DetuneParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName) {
+		// Detune
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::mul, 
+			prefixName + CPN::mul, 
+			CPV::Op24Detune::Mul::min, CPV::Op24Detune::Mul::max, CPV::Op24Detune::Mul::initial
+		);
+		PrHelper::addFloat(
+			layout, 
+			prefix + CPK::mulRatio, 
+			prefixName + CPN::mulRatio, 
+			CPV::Op24Detune::MulRatio::min, CPV::Op24Detune::MulRatio::max, CPV::Op24Detune::MulRatio::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::dt, 
+			prefixName + CPN::dt1, 
+			CPV::Op24Detune::Dt1::min, CPV::Op24Detune::Dt1::max, CPV::Op24Detune::Dt1::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::dt2, 
+			prefixName + CPN::dt2, 
+			CPV::Op24Detune::Dt2::min, CPV::Op24Detune::Dt2::max, CPV::Op24Detune::Dt2::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::dt3, 
+			prefixName + CPN::dt3, 
+			CPV::Op24Detune::Dt3::min, CPV::Op24Detune::Dt3::max, CPV::Op24Detune::Dt3::initial
+		);
+	}
+
 	static inline void addOpOplEgParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& namePrefix) {
 		PrHelper::addInt(
 			layout, 
@@ -3127,6 +3694,15 @@ namespace PrHelper {
 			prefix + CPK::Fm::ws, 
 			namePrefix + CPN::Fm::ws, 
 			CPV::Opzx7Ws::min, CPV::Opzx7Ws::max, CPV::Opzx7Ws::initial
+		);
+	}
+
+	static inline void addOpOp24WsParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& namePrefix) {
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::Fm::ws, 
+			namePrefix + CPN::Fm::ws, 
+			CPV::Op24Ws::min, CPV::Op24Ws::max, CPV::Op24Ws::initial
 		);
 	}
 
@@ -3233,6 +3809,63 @@ namespace PrHelper {
 			prefix + CPK::Fm::fb8,
 			prefixName + CPN::Fm::fb8,
 			CPV::Opzx7Fb::min, CPV::Opzx7Fb::max, CPV::Opzx7Fb::initial
+		);
+	}
+
+	static inline void addOp24AlgFbParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName, int maxAlg, int initAlg) {
+		PrHelper::addInt(
+			layout,
+			prefix + CPK::Fm::alg,
+			prefixName + CPN::Fm::alg,
+			CPV::Alg::min, maxAlg, initAlg
+		);
+		PrHelper::addFloat(
+			layout,
+			prefix + CPK::Fm::fb1,
+			prefixName + CPN::Fm::fb1,
+			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
+		);
+		PrHelper::addFloat(
+			layout,
+			prefix + CPK::Fm::fb2,
+			prefixName + CPN::Fm::fb2,
+			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
+		);
+		PrHelper::addFloat(
+			layout,
+			prefix + CPK::Fm::fb3,
+			prefixName + CPN::Fm::fb3,
+			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
+		);
+		PrHelper::addFloat(
+			layout,
+			prefix + CPK::Fm::fb4,
+			prefixName + CPN::Fm::fb4,
+			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
+		);
+		PrHelper::addFloat(
+			layout,
+			prefix + CPK::Fm::fb5,
+			prefixName + CPN::Fm::fb5,
+			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
+		);
+		PrHelper::addFloat(
+			layout,
+			prefix + CPK::Fm::fb6,
+			prefixName + CPN::Fm::fb6,
+			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
+		);
+		PrHelper::addFloat(
+			layout,
+			prefix + CPK::Fm::fb7,
+			prefixName + CPN::Fm::fb7,
+			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
+		);
+		PrHelper::addFloat(
+			layout,
+			prefix + CPK::Fm::fb8,
+			prefixName + CPN::Fm::fb8,
+			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
 		);
 	}
 
@@ -3432,6 +4065,21 @@ namespace PrHelper {
 	}
 
 	static inline void addOpzx7PanpotParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName) {
+		PrHelper::addBool(
+			layout, 
+			prefix + CPK::panpot_en, 
+			prefixName + CPN::panpot_en, 
+			CPV::Panpot::Enable::initial
+		);
+		PrHelper::addInt(
+			layout, 
+			prefix + CPK::panpot, 
+			prefixName + CPN::panpot, 
+			CPV::Panpot::Panpot::min, CPV::Panpot::Panpot::max, CPV::Panpot::Panpot::initial
+		);
+	}
+
+	static inline void addOp24PanpotParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName) {
 		PrHelper::addBool(
 			layout, 
 			prefix + CPK::panpot_en, 

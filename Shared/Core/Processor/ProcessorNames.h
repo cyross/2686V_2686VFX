@@ -324,6 +324,29 @@ namespace CPN
 		static inline const juce::String amHoldPrefix = " LFO AM";
 	};
 
+	namespace Op24Lfo
+	{
+		static inline const juce::String pmFreq = " LFO PM Freq";
+		static inline const juce::String amFreq = " LFO AM Freq";
+		static inline const juce::String shape = " LFO Shape";
+		static inline const juce::String pgShape = " LFO PG Shape";
+		static inline const juce::String egShape = " LFO EG Shape";
+		static inline const juce::String am = " LFO AM";
+		static inline const juce::String pm = " LFO PM";
+		static inline const juce::String vib = " LFO Vibrato";
+		static inline const juce::String pms = " LFO PMS";
+		static inline const juce::String ams = " LFO AMS";
+		static inline const juce::String pmd = " LFO PMD";
+		static inline const juce::String amd = " LFO AMD";
+		static inline const juce::String amSmoothRatio = " LFO AM Smooth Ratio";
+		static inline const juce::String pmSyncDelay = " LFO PM Sync Delay";
+		static inline const juce::String amSyncDelay = " LFO AM Sync Delay";
+
+		// ホールドと部分再生。尻尾は CPN::WaveHold。
+		static inline const juce::String pmHoldPrefix = " LFO PM";
+		static inline const juce::String amHoldPrefix = " LFO AM";
+	};
+
 	namespace OplLfo {
 		static inline const juce::String am = " LFO AM";
 		static inline const juce::String vib = " LFO Vibrato";

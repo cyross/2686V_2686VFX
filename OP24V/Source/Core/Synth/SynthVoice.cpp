@@ -79,7 +79,7 @@ void SynthVoice::startOnGpu()
 
     const bool usesArp = m_arpEnable && m_opzx7Core.m_unison.getTotal() > 1;
 
-    if (!Opzx7Gpu::Engine::eligible(m_latestParams->opzx7, m_opzx7Core, usesArp)) return;
+    if (!Op24Gpu::Engine::eligible(m_latestParams->op24, m_opzx7Core, usesArp)) return;
 
     m_onGpu = m_gpu->startVoice(m_gpuSlot, m_opzx7Core, m_tapGain);
 }
@@ -205,7 +205,7 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
             return;
         }
 
-        m_gpu->render(m_gpuSlot, m_opzx7Core, m_latestParams->opzx7, startSample, numSamples);
+        m_gpu->render(m_gpuSlot, m_opzx7Core, m_latestParams->op24, startSample, numSamples);
         return;
     }
 

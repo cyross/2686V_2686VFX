@@ -1,0 +1,52 @@
+﻿#pragma once
+
+#include "Shared/Effect/Envelope/Step/EnvStep.h"
+
+#include "Shared/Effect/Envelope/Amp/Op24Adddr/EnvOp24AdddrParams.h"
+#include "Shared/Effect/Envelope/Pitch/Adsr/EnvPirchAdsrParams.h"
+#include "Shared/Effect/Lfo/Op24/LfoOp24Params.h"
+#include "Shared/Effect/Detune/Op24/DetuneOp24Params.h"
+#include "Shared/Effect/Envelope/Amp/SsgSw256/EnvSsgSw256Params.h"
+#include "Shared/Effect/Envelope/Pitch/SsgSw256/EnvSsgSw256Params.h"
+#include "Shared/Effect/Envelope/Pitch/SsgHw/EnvSsgHwParams.h"
+#include "Shared/Effect/Envelope/Amp/SsgHw/EnvSsgHwParams.h"
+#include "Shared/Generator/Fm/Fix/FmFixParams.h"
+#include "Shared/Core/Synth/CommonParams.h"
+#include "Shared/Generator/WtMod/GenWtAmpModulator.h"
+
+struct Op24OpParams
+{
+    // 押してから鳴り始めるまでの間 (秒)
+    float delay = 0.0f;
+
+    Op24AdddrParams m_adsrParams;
+    bool ssgEnv256Enable = false;
+    SsgSwEnv256Params ssgSwEnv256;
+
+    // TL ENV。段の TL を押したときの TL と置き換える
+    bool tlEnvEnable = false;
+    StepEnvParams tlEnv;
+
+    // TL ENV の値は 0〜1 で持つ (4.3.0 から PARAM ENV の TL)。これを掛けて TL のレジスタ値にする
+    float tlEnvMax = 127.0f;
+    bool pitchEnvEnable = true;
+    PitchAdsrParams pitchAdsr;
+    bool ssgPEnv256Enable = true;
+    SsgSwPEnv256Params ssgSwPEnv256;
+    SsgHwPEnvParams ssgHwPEnv;
+    WtAmpModParams wtAmpMod;
+    SsgHwEnvParams ssgHwEnv;
+    WtModParams wtMod;
+    Op24DetuneParams detune;
+    LfoOp24Params lfo;
+    FixModeParams fix;
+    SsgEgParams se;
+    PcmParams pcm;
+    LoopPointParams lp;
+
+    // Wave Select (0:Sine, 1:Half, 2:Abs, 3:Quarter)
+    int waveSelect = 0;
+
+    // --- Mask ---
+    bool mask = false;
+};

@@ -114,7 +114,7 @@ void GuiOp24Load::setup(juce::Component& parent, const juce::Font& toggleFont, i
 		auto& plugin = pluginOf(ctx);
 
 		plugin.opzx7Load.gpu = gpuToggle.getToggleState();
-		plugin.syncOpzx7Gpu();
+		plugin.syncOp24Gpu();
 	};
 
 	gpuStatusLabel.setup({ .parent = parent, .title = gpu.available

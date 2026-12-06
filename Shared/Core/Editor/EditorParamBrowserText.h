@@ -106,12 +106,14 @@ namespace EditorGuiText
 		static inline const juce::String kindOpl3Op = "OPL3 OP";
 		static inline const juce::String kindOpmOp = "OPM OP";
 		static inline const juce::String kindOpzx7Op = "OPZX7 OP";
+		static inline const juce::String kindOp24Op = "OP24 OP";
 		static inline const juce::String kindRhythmPad = "RHYTHM PAD";
 		static inline const juce::String kindHwLfo = "HW LFO";
 		static inline const juce::String kindLfoN88 = "LFO(N88)";
 		static inline const juce::String kindLfoOpm = "LFO(OPM)";
 		static inline const juce::String kindLfoOpl = "LFO(OPL)";
 		static inline const juce::String kindLfoOpzx7 = "LFO(OPZX7)";
+		static inline const juce::String kindLfoOp24 = "LFO(OP24)";
 		static inline const juce::String kindAmpEnv = "AMP ENV";
 		static inline const juce::String kindSsgHwEnv = "SSG HW ENV";
 		static inline const juce::String kindSsgHwPEnv = "SSG HW PENV";

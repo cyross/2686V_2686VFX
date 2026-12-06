@@ -426,6 +426,24 @@ namespace CoreGuiValue
 			}
 		}
 
+		namespace Op24Pcm
+		{
+			namespace LoadBtn
+			{
+				static constexpr int width = 50;
+			}
+
+			namespace FileLabel
+			{
+				static constexpr int width = 155;
+			}
+
+			namespace ClearBtn
+			{
+				static constexpr int width = 35;
+			}
+		}
+
 		namespace RhythmPcm
 		{
 			namespace LoadBtn

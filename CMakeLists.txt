@@ -360,6 +360,7 @@ add_subdirectory(2686VLight)
 add_subdirectory(2686VOrigin)
 add_subdirectory(26V)
 add_subdirectory(OPZX7S)
+add_subdirectory(OP24V)
 add_subdirectory(2686VFX)
 
 # 音源を絞ったもの (tools/gen_plugin.py が作る)
