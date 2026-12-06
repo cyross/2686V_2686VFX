@@ -76,15 +76,15 @@ set(FX_PROCESSOR_FILES
     "Source/Processor/Fx/ProcessorFx.cpp"
 )
 
-set(OPZX7_GUI_FILES
-    "Source/Gui/Opzx7/GuiOpzx7Helpers.h"
-    "Source/Gui/Opzx7/GuiOpzx7Helpers.cpp"
-    "Source/Gui/Opzx7/GuiOpzx7Text.h"
-    "Source/Gui/Opzx7/GuiOpzx7Values.h"
-    "Source/Gui/Opzx7/GuiOpzx7.h"
-    "Source/Gui/Opzx7/GuiOpzx7.cpp"
-    "Source/Gui/Opzx7/GuiOpzx7Load.h"
-    "Source/Gui/Opzx7/GuiOpzx7Load.cpp"
+set(OP24_GUI_FILES
+    "Source/Gui/Op24/GuiOp24Helpers.h"
+    "Source/Gui/Op24/GuiOp24Helpers.cpp"
+    "Source/Gui/Op24/GuiOp24Text.h"
+    "Source/Gui/Op24/GuiOp24Values.h"
+    "Source/Gui/Op24/GuiOp24.h"
+    "Source/Gui/Op24/GuiOp24.cpp"
+    "Source/Gui/Op24/GuiOp24Load.h"
+    "Source/Gui/Op24/GuiOp24Load.cpp"
 )
 
 set(FX_GUI_FILES
@@ -151,7 +151,7 @@ source_group("OP24V\\Effect\\Fx" FILES ${FX_EFFECT_FILES})
 source_group("OP24V\\Processor\\Core" FILES ${PROCESSOR_FILES})
 source_group("OP24V\\Gui\\Components\\AmpEnv" FILES ${GUI_COMPONENT_AMPENV_FILES})
 source_group("OP24V\\Gui\\Editor" FILES ${EDITOR_FILES})
-source_group("OP24V\\Gui\\Tab\\Opzx7" FILES ${OPZX7_GUI_FILES})
+source_group("OP24V\\Gui\\Tab\\Op24" FILES ${OP24_GUI_FILES})
 source_group("OP24V\\Gui\\Tab\\Curve" FILES ${CURVE_GUI_FILES})
 source_group("OP24V\\Gui\\Pane\\Fx" FILES ${FX_GUI_FILES})
 source_group("OP24V\\Gui\\Dialog\\Preset" FILES ${PRESET_GUI_FILES})

@@ -29,7 +29,7 @@ namespace
     {
         switch (mode)
         {
-        case OscMode::OP24: return EditorGuiText::Tab::opzx7;
+        case OscMode::OP24: return EditorGuiText::Tab::op24;
         default: break;
         }
 

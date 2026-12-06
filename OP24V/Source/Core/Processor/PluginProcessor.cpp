@@ -207,7 +207,7 @@ void AudioPlugin2686V::prepareToPlay(double sampleRate, int samplesPerBlock)
     setLatencySamples(opzx7Load.useGpu() && m_opzx7Gpu.ready() ? m_opzx7Gpu.latencySamples() : 0);
 }
 
-void AudioPlugin2686V::syncOpzx7Gpu()
+void AudioPlugin2686V::syncOp24Gpu()
 {
     // 鳴らしながら入れたときは、オーディオを止めているあいだに用意する。
     // 切ったときは、次のブロックで GPU の声を止めて遅れを 0 に戻す (用意したものは次の prepareToPlay で放す)
@@ -292,16 +292,16 @@ void AudioPlugin2686V::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
 	if (m_currentParams.mode == OscMode::OP24)
 	{
         // プラグインプロセッサから直接最新のマトリックス情報を引っ張ってくる
-        m_currentParams.opzx7.algFb.matrix.mode = getOp24AlgMode();
+        m_currentParams.op24.algFb.matrix.mode = getOp24AlgMode();
 
         // DSP用に定義した AlgMatrixParams へ移し替える
         const AlgMatrixState& guiState = getOp24AlgMatrixForAudio();
         for (int i = 0; i < 8; ++i) {
-            m_currentParams.opzx7.algFb.matrix.isCarrier[i] = guiState.isCarrier[i];
+            m_currentParams.op24.algFb.matrix.isCarrier[i] = guiState.isCarrier[i];
             for (int j = 0; j < 8; ++j) {
                 // UIで設定した値をそのままDSPの配列にマッピングする
-                m_currentParams.opzx7.algFb.matrix.mod[i][j] = guiState.mod[i][j];
-                m_currentParams.opzx7.algFb.matrix.fbMod[i][j] = guiState.fbMod[i][j];
+                m_currentParams.op24.algFb.matrix.mod[i][j] = guiState.mod[i][j];
+                m_currentParams.op24.algFb.matrix.fbMod[i][j] = guiState.fbMod[i][j];
             }
         }
     }
@@ -1792,16 +1792,16 @@ SynthParams AudioPlugin2686V::buildRenderParams()
 
     if (params.mode == OscMode::OP24)
     {
-        params.opzx7.algFb.matrix.mode = getOp24AlgMode();
+        params.op24.algFb.matrix.mode = getOp24AlgMode();
 
         const AlgMatrixState& guiState = getOp24AlgMatrixForAudio();
 
         for (int i = 0; i < 8; ++i) {
-            params.opzx7.algFb.matrix.isCarrier[i] = guiState.isCarrier[i];
+            params.op24.algFb.matrix.isCarrier[i] = guiState.isCarrier[i];
 
             for (int j = 0; j < 8; ++j) {
-                params.opzx7.algFb.matrix.mod[i][j] = guiState.mod[i][j];
-                params.opzx7.algFb.matrix.fbMod[i][j] = guiState.fbMod[i][j];
+                params.op24.algFb.matrix.mod[i][j] = guiState.mod[i][j];
+                params.op24.algFb.matrix.fbMod[i][j] = guiState.fbMod[i][j];
             }
         }
     }

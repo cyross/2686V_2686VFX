@@ -1,0 +1,48 @@
+﻿#pragma once
+
+#include "Shared/Effect/Envelope/Step/EnvStep.h"
+
+#include <array>
+
+#include "Shared/Core/Synth/ParamMod.h"
+
+#include "./Operator/SynthOp24OpParams.h"
+#include "../../Processor/Op24/ProcessorOp24Values.h"
+#include "Shared/Effect/Lfo/Op24/LfoOp24Params.h"
+#include "../../Core/Synth/UnisonParams.h"
+#include "Shared/Core/Synth/CommonParams.h"
+#include "Shared/Effect/Envelope/Amp/Adsr/EnvAmpAdsrParams.h"
+#include "Shared/Effect/Envelope/Amp/SsgHw/EnvSsgHwParams.h"
+#include "Shared/Effect/Envelope/Pitch/SsgHw/EnvSsgHwParams.h"
+#include "Shared/Effect/Envelope/Amp/SsgSw256/EnvSsgSw256Params.h"
+#include "Shared/Effect/Envelope/Pitch/SsgSw256/EnvSsgSw256Params.h"
+
+struct Op24Params
+{
+    float level = 1.0f;
+
+    // 押してから鳴り始めるまでの間 (秒)
+    float delay = 0.0f;
+
+    Op24AlgFbParams algFb;
+
+    // ALG ENV。段の ALG を ALG の代わりに使う
+    bool algEnvEnable = false;
+    StepEnvParams algEnv;
+    LfoOp24Params glLfo;
+    QualityParams quality;
+    UnisonParams unison;
+    PanpotParams panpot;
+    AmpAdsrParams ampEnvG;
+    WtModParams wtMod;
+    WtAmpModParams wtAmpMod;
+    SsgHwEnvParams ssgHwEnv;
+    SsgHwPEnvParams ssgHwPEnv;
+    SsgSwEnv256Params ssgSwEnv256g;
+    SsgSwPEnv256Params ssgSwPEnv256g;
+
+    std::array<Op24OpParams, Op24PrValue::ops> op;
+
+    // PARAM ENV[256] / TAP PARAM SEQUENCER (4.3.0)。ボイスごとに値を置き換える
+    ParamMod::ChipParams paramMod;
+};

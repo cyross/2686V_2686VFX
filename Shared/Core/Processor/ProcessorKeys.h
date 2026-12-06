@@ -352,6 +352,29 @@ namespace CPK
 		static inline const juce::String amHoldPrefix = "_LFO_AM";
 	};
 
+	namespace Op24Lfo
+	{
+		static inline const juce::String pmFreq = "_LFO_PM_FREQ";
+		static inline const juce::String amFreq = "_LFO_AM_FREQ";
+		static inline const juce::String shape = "_LFO_SHAPE";
+		static inline const juce::String pgShape = "_LFO_PG_SHAPE";
+		static inline const juce::String egShape = "_LFO_EG_SHAPE";
+		static inline const juce::String am = "_LFO_AM";
+		static inline const juce::String pm = "_LFO_PM";
+		static inline const juce::String vib = "_LFO_VIB";
+		static inline const juce::String pms = "_LFO_PMS";
+		static inline const juce::String ams = "_LFO_AMS";
+		static inline const juce::String pmd = "_LFO_PMD";
+		static inline const juce::String amd = "_LFO_AMD";
+		static inline const juce::String amSmoothRatio = "_LFO_ASMRT";
+		static inline const juce::String pmSyncDelay = "_LFO_PM_SYNC_DELAY";
+		static inline const juce::String amSyncDelay = "_LFO_AM_SYNC_DELAY";
+
+		// ホールドと部分再生。PM と AM で別に持つ。尻尾は CPK::WaveHold。
+		static inline const juce::String pmHoldPrefix = "_LFO_PM";
+		static inline const juce::String amHoldPrefix = "_LFO_AM";
+	};
+
 	namespace OplLfo {
 		static inline const juce::String am = "_LFO_AM";
 		static inline const juce::String vib = "_LFO_VIB";

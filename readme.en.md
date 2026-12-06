@@ -250,6 +250,12 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - `--gpu`: measures with the GPU setting on (implies `--paced`)
   - `--gpu-check`: compares the CPU and GPU output, shifted by the GPU's delay, and reports the largest difference and the SNR. Keys are released halfway so the release is compared too
 - **(For developers) `tools/gen_plugin.py` removes the GPU playback code from plugins without OPZX7**
+- **(For developers) OP24V is now part of the build**
+  - `OP24V` is registered in the top-level `CMakeLists.txt`, so its VST3 and Standalone build
+  - So that OP24 can grow into a chip of its own, apart from OPZX7, the OPZX7 code in Shared (the synth core, GPU playback, processor, DETUNE, LFO, AMP ENV, and the LFO and FM TO components) was copied wholesale under Op24 names. For now it sounds the same as OPZX7
+  - The shared parameter definitions, saving code and copy structures also have Op24 copies of their OPZX7 entries, and the parameters passed to the synth gained `op24`
+  - Exported LFO files use the `.lfoOp24` extension
+  - The GUI tests (`GuiTests_*`) do not cover OP24V yet
 - **The version is now 4.5.0**
 
 ### 3-0-2. What v4.4.1 adds and changes

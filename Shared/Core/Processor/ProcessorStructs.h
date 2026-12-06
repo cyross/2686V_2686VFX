@@ -43,6 +43,18 @@ struct PrPtrsOpzx7AlgFb {
     std::atomic<float>* fb8 = nullptr;
 };
 
+struct PrPtrsOp24AlgFb {
+    std::atomic<float>* alg = nullptr;
+    std::atomic<float>* fb1 = nullptr;
+    std::atomic<float>* fb2 = nullptr;
+    std::atomic<float>* fb3 = nullptr;
+    std::atomic<float>* fb4 = nullptr;
+    std::atomic<float>* fb5 = nullptr;
+    std::atomic<float>* fb6 = nullptr;
+    std::atomic<float>* fb7 = nullptr;
+    std::atomic<float>* fb8 = nullptr;
+};
+
 struct PrPtrsQuality {
     std::atomic<float>* depth = nullptr;
     std::atomic<float>* rate = nullptr;
@@ -178,6 +190,14 @@ struct PrPtrsOpzx7Detune {
     std::atomic<float>* detune3 = nullptr;
 };
 
+struct PrPtrsOp24Detune {
+    std::atomic<float>* multiple = nullptr;
+    std::atomic<float>* mulRatio = nullptr;
+    std::atomic<float>* detune = nullptr;
+    std::atomic<float>* detune2 = nullptr;
+    std::atomic<float>* detune3 = nullptr;
+};
+
 struct PrPtrsOplLfo {
     std::atomic<float>* pmEnable = nullptr;
     std::atomic<float>* pms = nullptr;
@@ -231,6 +251,26 @@ struct PrPtrsOpN88Lfo {
 };
 
 struct PrPtrsOpzx7Lfo {
+    std::atomic<float>* pmSyncDelay = nullptr;
+    std::atomic<float>* amSyncDelay = nullptr;
+    std::atomic<float>* amSmoothRatio = nullptr;
+    std::atomic<float>* pmFreq = nullptr;
+    std::atomic<float>* amFreq = nullptr;
+    std::atomic<float>* pmShape = nullptr;
+    std::atomic<float>* amShape = nullptr;
+    std::atomic<float>* pm = nullptr;
+    std::atomic<float>* am = nullptr;
+    std::atomic<float>* pmd = nullptr;
+    std::atomic<float>* pms = nullptr;
+    std::atomic<float>* amd = nullptr;
+    std::atomic<float>* ams = nullptr;
+
+    // ホールドと部分再生。PM と AM で別に持つ。
+    PrPtrsWaveHold pmHold;
+    PrPtrsWaveHold amHold;
+};
+
+struct PrPtrsOp24Lfo {
     std::atomic<float>* pmSyncDelay = nullptr;
     std::atomic<float>* amSyncDelay = nullptr;
     std::atomic<float>* amSmoothRatio = nullptr;
@@ -513,6 +553,11 @@ struct PrPtrsOpzx7Basic {
     std::atomic<float>* delay = nullptr;
 };
 
+struct PrPtrsOp24Basic {
+    std::atomic<float>* level = nullptr;
+    std::atomic<float>* delay = nullptr;
+};
+
 struct PrPtrsRhythmBasic {
     std::atomic<float>* level = nullptr;
     std::atomic<float>* delay = nullptr;
@@ -607,6 +652,45 @@ struct PrPtrsOpnAdsr {
 };
 
 struct PrPtrsOpzx7Adsr {
+    // 鳴っている位置を書く先 (グラフの縦線。4.3.0)。StepTableStore::position
+    LivePosition* live = nullptr;
+
+    std::atomic<float>* bypass = nullptr;
+    std::atomic<float>* rgEnable = nullptr;
+    std::atomic<float>* realAr = nullptr;
+    std::atomic<float>* realD1r = nullptr;
+    std::atomic<float>* realD1l = nullptr;
+    std::atomic<float>* realD2r = nullptr;
+    std::atomic<float>* realRr = nullptr;
+    std::atomic<float>* realTl = nullptr;
+    std::atomic<float>* ar = nullptr;
+    std::atomic<float>* d1r = nullptr;
+    std::atomic<float>* d1l = nullptr;
+    std::atomic<float>* d2r = nullptr;
+    std::atomic<float>* rr = nullptr;
+    std::atomic<float>* tl = nullptr;
+    std::atomic<float>* ksEn = nullptr;
+    std::atomic<float>* ksMode = nullptr;
+    std::atomic<float>* ksrMA7 = nullptr;
+    std::atomic<float>* kslMA7 = nullptr;
+    std::atomic<float>* ksrOPZ = nullptr;
+    std::atomic<float>* kslOPZ = nullptr;
+    std::atomic<float>* ksBp = nullptr;
+    std::atomic<float>* ksLc = nullptr;
+    std::atomic<float>* ksRc = nullptr;
+    std::atomic<float>* ksLd = nullptr;
+    std::atomic<float>* ksRd = nullptr;
+    std::atomic<float>* ksRs = nullptr;
+    std::atomic<float>* sus = nullptr;
+    std::atomic<float>* xof = nullptr;
+    std::atomic<float>* kor = nullptr;
+
+    // AL (4.5.0)
+    std::atomic<float>* al = nullptr;
+    std::atomic<float>* alEnable = nullptr;
+};
+
+struct PrPtrsOp24Adsr {
     // 鳴っている位置を書く先 (グラフの縦線。4.3.0)。StepTableStore::position
     LivePosition* live = nullptr;
 

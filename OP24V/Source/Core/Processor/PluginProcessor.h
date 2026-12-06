@@ -36,7 +36,7 @@
 
 #include "Shared/Gui/Components/AlgMatrix/FmAlgState.h"
 #include "Shared/Core/Gui/GuiHost.h"
-#include "Shared/Synth/Opzx7/Gpu/Opzx7GpuEngine.h"
+#include "Shared/Synth/Op24/Gpu/Op24GpuEngine.h"
 
 class RetroSynthesiser : public juce::Synthesiser
 {
@@ -244,7 +244,7 @@ public:
 		switch (currentParams->mode) {
 		case OscMode::OP24:
             voiceUnison(
-                currentParams->opzx7.unison,
+                currentParams->op24.unison,
                 midiChannel,
                 midiNoteNumber,
                 targetVelocity,
@@ -287,7 +287,7 @@ public:
                 switch (currentParams->mode) {
                 case OscMode::OP24:
                     voiceUnison(
-                        currentParams->opzx7.unison,
+                        currentParams->op24.unison,
                         midiChannel,
                         previousNote,
                         targetVelocity,
@@ -463,7 +463,7 @@ public:
     void setStateInformation(const void* data, int sizeInBytes) override;
 
     // SETTINGS の GPU を入れたときに、GPU の用意をする (メッセージスレッドから。4.5.0)
-    void syncOpzx7Gpu();
+    void syncOp24Gpu();
     juce::AudioProcessorValueTreeState apvts;
 
     // --- Metadata ---
@@ -726,8 +726,8 @@ public:
     // OP24 の処理の重さを抑える設定 (4.5.0)。既定は全部使う・軽量モードは切
     Op24CpuLoad opzx7Load;
 
-    // OPZX7 を GPU で鳴らす (4.5.0)。opzx7Load.gpu を入れ、NVIDIA の RTX があるときだけ働く
-    Opzx7Gpu::Engine m_opzx7Gpu;
+    // OP24 を GPU で鳴らす (4.5.0)。opzx7Load.gpu を入れ、NVIDIA の RTX があるときだけ働く
+    Op24Gpu::Engine m_opzx7Gpu;
     bool showVirtualKeyboard = true; // 仮想キーボードの表示フラグ（デフォルトON）
 
     bool saveEnvironment(const juce::File& file);

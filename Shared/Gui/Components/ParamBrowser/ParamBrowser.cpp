@@ -69,6 +69,7 @@ namespace
         { ".lfoopm", EditorGuiText::ParamBrowser::kindLfoOpm },
         { ".lfoopl", EditorGuiText::ParamBrowser::kindLfoOpl },
         { ".lfoopzx7", EditorGuiText::ParamBrowser::kindLfoOpzx7 },
+        { ".lfoop24", EditorGuiText::ParamBrowser::kindLfoOp24 },
         { ".ampenv", EditorGuiText::ParamBrowser::kindAmpEnv },
         { ".ssghwenv", EditorGuiText::ParamBrowser::kindSsgHwEnv },
         { ".ssghwpenv", EditorGuiText::ParamBrowser::kindSsgHwPEnv },

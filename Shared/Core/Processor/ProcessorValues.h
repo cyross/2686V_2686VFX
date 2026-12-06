@@ -548,6 +548,13 @@ namespace CPV
 		inline constexpr float initial = 0.0f;
 	}
 
+	namespace Op24Fb
+	{
+		inline constexpr float min = -8.0f;
+		inline constexpr float max = 8.0f;
+		inline constexpr float initial = 0.0f;
+	}
+
 	namespace Unison
 	{
 		namespace Voices
@@ -1270,7 +1277,140 @@ namespace CPV
 		}
 	}
 
+	namespace Op24Rg {
+		namespace Enable
+		{
+			inline constexpr bool initial = true;
+		}
+
+		namespace Ar
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 31;
+			inline constexpr int initial = 31;
+		}
+
+		namespace Rr
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 31;
+			inline constexpr int initial = 31;
+		}
+
+		namespace Tl
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 63;
+			inline constexpr int initial = 0;
+		}
+
+		namespace D1r
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 31;
+			inline constexpr int initial = 31;
+		}
+
+		namespace D1l
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 15;
+			inline constexpr int initial = 0;
+		}
+
+		namespace D2r
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 31;
+			inline constexpr int initial = 0;
+		}
+
+		namespace Sus
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace Xof
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace Kor
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace Bypass
+		{
+			inline constexpr bool initial = false;
+		}
+	}
+
 	namespace Opzx7Real {
+		namespace Ar
+		{
+			inline constexpr float min = CPV::rateMin;
+			inline constexpr float max = CPV::rateMax;
+			inline constexpr float initial = CPV::rateMin;
+		}
+
+		namespace D1r
+		{
+			inline constexpr float min = CPV::rateMin;
+			inline constexpr float max = CPV::rateMax;
+			inline constexpr float initial = CPV::rateMin;
+		}
+
+		namespace D1l
+		{
+			inline constexpr float min = 0.0f;
+			inline constexpr float max = 1.0f;
+			inline constexpr float initial = 1.0f;
+		}
+
+		namespace D2r
+		{
+			inline constexpr float min = CPV::rateMin;
+			inline constexpr float max = CPV::rateMax;
+			inline constexpr float initial = CPV::rateMin;
+		}
+
+		namespace Rr
+		{
+			inline constexpr float min = CPV::rateMin;
+			inline constexpr float max = CPV::rateMax;
+			inline constexpr float initial = CPV::rateMin;
+		}
+
+		namespace Tl
+		{
+			inline constexpr float min = 0.0f;
+			inline constexpr float max = 1.0f;
+			inline constexpr float initial = 1.0f;
+		}
+
+		namespace Sus
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace Xof
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace Kor
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace Bypass
+		{
+			inline constexpr bool initial = false;
+		}
+	}
+
+	namespace Op24Real {
 		namespace Ar
 		{
 			inline constexpr float min = CPV::rateMin;
@@ -1469,6 +1609,88 @@ namespace CPV
 		}
 	}
 
+	namespace Op24Ks {
+		namespace KsEn
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace KsMode
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 2;
+			inline constexpr int initial = 0;
+		}
+
+		namespace KsMA7
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace KslMA7
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 3;
+			inline constexpr int initial = 0;
+		}
+
+		namespace KsrOPZ
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 3;
+			inline constexpr int initial = 0;
+		}
+
+		namespace KslOPZ
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 99;
+			inline constexpr int initial = 0;
+		}
+
+		namespace KsBp
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 127;
+			inline constexpr int initial = 60;
+		}
+
+		namespace KsLc
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 3;
+			inline constexpr int initial = 0;
+		}
+
+		namespace KsRc
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 3;
+			inline constexpr int initial = 0;
+		}
+
+		namespace KsLd
+		{
+			inline constexpr float min = 0.0;
+			inline constexpr float max = 1.0;
+			inline constexpr float initial = 0.0;
+		}
+
+		namespace KsRd
+		{
+			inline constexpr float min = 0.0;
+			inline constexpr float max = 1.0;
+			inline constexpr float initial = 0.0;
+		}
+
+		namespace KsRs
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 7;
+			inline constexpr int initial = 0;
+		}
+	}
+
 	namespace OplDetune {
 		namespace Mul
 		{
@@ -1532,6 +1754,43 @@ namespace CPV
 	}
 
 	namespace Opzx7Detune {
+		namespace Mul
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 21;
+			inline constexpr int initial = 2;
+		}
+
+		namespace MulRatio
+		{
+			inline constexpr float min = 0.01f;
+			inline constexpr float max = 100.0f;
+			inline constexpr float initial = 1.0f;
+		}
+
+		namespace Dt1
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 15;
+			inline constexpr int initial = 0;
+		}
+
+		namespace Dt2
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 3;
+			inline constexpr int initial = 0;
+		}
+
+		namespace Dt3
+		{
+			inline constexpr int min = -4800;
+			inline constexpr int max = 4800;
+			inline constexpr int initial = 0;
+		}
+	}
+
+	namespace Op24Detune {
 		namespace Mul
 		{
 			inline constexpr int min = 0;
@@ -1744,6 +2003,89 @@ namespace CPV
 	}
 
 	namespace Opzx7Lfo
+	{
+		namespace AmFreq
+		{
+			inline constexpr float min = 0.1f;
+			inline constexpr float max = 50.0f;
+			inline constexpr float initial = 5.0f;
+		}
+
+		namespace PmFreq
+		{
+			inline constexpr float min = 0.1f;
+			inline constexpr float max = 50.0f;
+			inline constexpr float initial = 5.0f;
+		}
+
+		namespace AmSmRt
+		{
+			inline constexpr float min = 0.005f;
+			inline constexpr float max = 0.5f;
+			inline constexpr float initial = 0.005f;
+		}
+
+		namespace Am
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace Ams
+		{
+			inline constexpr float min = 0.0f;
+			inline constexpr float max = 1.0f;
+			inline constexpr float initial = 0.0f;
+		}
+
+		namespace Amd
+		{
+			inline constexpr float min = 0.0f;
+			inline constexpr float max = 1.0f;
+			inline constexpr float initial = 0.0f;
+		}
+
+		namespace Pm
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace Pms
+		{
+			inline constexpr float min = 0.0f;
+			inline constexpr float max = 1.0f;
+			inline constexpr float initial = 0.0f;
+		}
+
+		namespace Pmd
+		{
+			inline constexpr float min = 0.0f;
+			inline constexpr float max = 1.0f;
+			inline constexpr float initial = 0.0f;
+		}
+
+		namespace SyncDelay
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 255;
+			inline constexpr int initial = 0;
+		}
+
+		namespace PmShape
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 12;
+			inline constexpr int initial = 0;
+		}
+
+		namespace AmShape
+		{
+			inline constexpr int min = 0;
+			inline constexpr int max = 12;
+			inline constexpr int initial = 0;
+		}
+	}
+
+	namespace Op24Lfo
 	{
 		namespace AmFreq
 		{
@@ -2386,6 +2728,13 @@ namespace CPV
 	}
 
 	namespace Opzx7Ws
+	{
+		inline constexpr int min = 0;
+		inline constexpr int max = 72;
+		inline constexpr int initial = 0;
+	}
+
+	namespace Op24Ws
 	{
 		inline constexpr int min = 0;
 		inline constexpr int max = 72;

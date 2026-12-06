@@ -19,6 +19,7 @@
 #include "../../Synth/Opl3/SynthOpl3Params.h"
 #include "../../Synth/Opm/SynthOpmParams.h"
 #include "../../Synth/Opzx7/SynthOpzx7Params.h"
+#include "../../Synth/Op24/SynthOp24Params.h"
 #include "../../Synth/Ssg/SynthSsgParams.h"
 #include "../../Synth/Wavetable/SynthWtParams.h"
 #include "../../Synth/Wt2/SynthWt2Params.h"
@@ -54,6 +55,7 @@ struct SynthCoreParams
     Opl3Params opl3;
     OpmParams opm;
     Opzx7Params opzx7;
+    Op24Params op24;
     SsgParams ssg;
     WtParams wt;
     Wt2Params wt2;

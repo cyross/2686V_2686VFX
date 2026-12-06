@@ -1,0 +1,618 @@
+﻿#include "./LfoOp24.h"
+#include "Shared/Core/Editor/EditorParamBrowserText.h"
+
+#include "Shared/Core/Gui/GuiRefresh.h"
+
+#include "../../../Core/Io/ParamFile.h"
+
+namespace
+{
+	// ファイルの中身を見分ける印
+	const Io::ParamFormat opzx7LfoFormat{ "opzx7Lfo", 1 };
+}
+
+#include "../WavePreview/WavePreviewSource.h"
+
+#include "Shared/Core/Processor/ProcessorKeys.h"
+#include "Shared/Core/Gui/GuiHelpers.h"
+#include "Shared/Core/Gui/GuiStructs.h"
+#include "Shared/Core/Const/ConstGlobal.h"
+#include "../../../Core/Const/ConstFileValues.h"
+
+static std::vector<SelectItem> lfoShapeItems = {
+    {.name = " 0: Sine",                .value = 1 },
+    {.name = " 1: Saw Up",              .value = 2 },
+    {.name = " 2: Saw Down",            .value = 3 },
+    {.name = " 3: Square",              .value = 4 },
+    {.name = " 4: Triangle",            .value = 5 },
+    {.name = " 5: Sample & Hold",       .value = 6 },
+    {.name = " 6: Saw Down & One Shot", .value = 7 },
+    {.name = " 7: Triangle & One Shot", .value = 8 },
+    {.name = " 8: Sample & Hold  4",    .value = 9 },
+    {.name = " 9: Sample & Hold  8",    .value = 10 },
+    {.name = "10: Sample & Hold 16",    .value = 11 },
+    {.name = "11: Sample & Hold 32",    .value = 12 },
+    {.name = "12: Sample & Hold 64",    .value = 13 },
+};
+
+namespace
+{
+    // 6 と 7 は 1 周したら 0 を出し続けるワンショット波形。
+    // Op24LfoCoreUnit::setParameters と同じ決まり。
+    bool isOp24LfoOneshot(int shapeIndex) { return shapeIndex == 6 || shapeIndex == 7; }
+}
+
+void GuiComponentLfoOp24::setupComponent(
+    juce::Component& parent,
+    const juce::String& code,
+    int& tabOrder
+)
+{
+    cat.setupSwLfoCategory({
+        .parent = parent,
+        .title = juce::String("") + "LFO",
+        .enableChangeDetailVisible = true
+        });
+
+    pmLabel.setup({ .parent = parent, .title = "[PM]" });
+
+    pmEnable.setup({ .parent = parent, .id = code + CPK::Op24Lfo::pm, .title = "Enable", .isReset = true });
+    pmEnable.setWantsKeyboardFocus(true);
+    pmEnable.setExplicitFocusOrder(++tabOrder);
+
+    pmFreq.setup({ .parent = parent, .id = code + CPK::Op24Lfo::pmFreq, .title = "FREQ", .isReset = true });
+    pmFreq.setWantsKeyboardFocus(true);
+    pmFreq.setExplicitFocusOrder(++tabOrder);
+
+    pmSyncDelay.setup({ .parent = parent, .id = code + CPK::Op24Lfo::pmSyncDelay, .title = "SY.DELAY", .isReset = true });
+    pmSyncDelay.setWantsKeyboardFocus(true);
+    pmSyncDelay.setExplicitFocusOrder(++tabOrder);
+
+    pmSDToZero.setup(GuiTextButton::Config{ .parent = parent, .title = "Async", .isReset = false, .isResized = false });
+    pmSDToZero.setWantsKeyboardFocus(true);
+    pmSDToZero.setExplicitFocusOrder(++tabOrder);
+    pmSDToZero.onClick = [this] {
+        pmSyncDelay.setValue(0.0f);
+        };
+
+    pmSDToOne.setup(GuiTextButton::Config{ .parent = parent, .title = "Sync", .isReset = false, .isResized = false });
+    pmSDToOne.setWantsKeyboardFocus(true);
+    pmSDToOne.setExplicitFocusOrder(++tabOrder);
+    pmSDToOne.onClick = [this] {
+        pmSyncDelay.setValue(1.0f);
+        };
+
+    pgShape.setup({ .parent = parent, .id = code + CPK::Op24Lfo::pgShape, .title = "SHAPE", .items = lfoShapeItems, .isReset = true });
+    pgShape.setWantsKeyboardFocus(true);
+    pgShape.setExplicitFocusOrder(++tabOrder);
+
+    pms.setup({ .parent = parent, .id = code + CPK::Op24Lfo::pms, .title = "PMS", .isReset = true });
+    pms.setWantsKeyboardFocus(true);
+    pms.setExplicitFocusOrder(++tabOrder);
+
+    pmd.setup({ .parent = parent, .id = code + CPK::Op24Lfo::pmd, .title = "PMD", .isReset = true });
+    pmd.setWantsKeyboardFocus(true);
+    pmd.setExplicitFocusOrder(++tabOrder);
+
+	pmAmSeparator.setupComponent(parent);
+
+    amLabel.setup({ .parent = parent, .title = "[AM]" });
+
+    amEnable.setup({ .parent = parent, .id = code + CPK::Op24Lfo::am, .title = "Enable", .isReset = true });
+    amEnable.setWantsKeyboardFocus(true);
+    amEnable.setExplicitFocusOrder(++tabOrder);
+
+    amFreq.setup({ .parent = parent, .id = code + CPK::Op24Lfo::amFreq, .title = "FREQ", .isReset = true });
+    amFreq.setWantsKeyboardFocus(true);
+    amFreq.setExplicitFocusOrder(++tabOrder);
+
+    amSyncDelay.setup({ .parent = parent, .id = code + CPK::Op24Lfo::amSyncDelay, .title = "SY.DELAY", .isReset = true });
+    amSyncDelay.setWantsKeyboardFocus(true);
+    amSyncDelay.setExplicitFocusOrder(++tabOrder);
+
+    amSDToZero.setup(GuiTextButton::Config{ .parent = parent, .title = "Async", .isReset = false, .isResized = false });
+    amSDToZero.setWantsKeyboardFocus(true);
+    amSDToZero.setExplicitFocusOrder(++tabOrder);
+    amSDToZero.onClick = [this] {
+        amSyncDelay.setValue(0.0f);
+        };
+
+    amSDToOne.setup(GuiTextButton::Config{ .parent = parent, .title = "Sync", .isReset = false, .isResized = false });
+    amSDToOne.setWantsKeyboardFocus(true);
+    amSDToOne.setExplicitFocusOrder(++tabOrder);
+    amSDToOne.onClick = [this] {
+        amSyncDelay.setValue(1.0f);
+        };
+
+    egShape.setup({ .parent = parent, .id = code + CPK::Op24Lfo::egShape, .title = "SHAPE", .items = lfoShapeItems, .isReset = true });
+    egShape.setWantsKeyboardFocus(true);
+    egShape.setExplicitFocusOrder(++tabOrder);
+
+    amSmRt.setup({ .parent = parent, .id = code + CPK::Op24Lfo::amSmoothRatio, .title = "SM.RATIO", .isReset = true });
+    amSmRt.setWantsKeyboardFocus(true);
+    amSmRt.setExplicitFocusOrder(++tabOrder);
+
+    ams.setup({ .parent = parent, .id = code + CPK::Op24Lfo::ams, .title = "AMS", .isReset = true });
+    ams.setWantsKeyboardFocus(true);
+    ams.setExplicitFocusOrder(++tabOrder);
+
+    amd.setup({ .parent = parent, .id = code + CPK::Op24Lfo::amd, .title = "AMD", .isReset = true });
+    amd.setWantsKeyboardFocus(true);
+    amd.setExplicitFocusOrder(++tabOrder);
+
+    // ホールドと部分再生。保つのは深さを掛ける前の形なので、単位は両振り。
+    pmWaveHold.setupComponent(parent, code + CPK::Op24Lfo::pmHoldPrefix, tabOrder,
+        WaveHoldUnit::Bipolar, [this] { this->updatePreviews(); });
+
+    amWaveHold.setupComponent(parent, code + CPK::Op24Lfo::amHoldPrefix, tabOrder,
+        WaveHoldUnit::Bipolar, [this] { this->updatePreviews(); });
+
+    // PM・AM と、その中の HOLD・KEEP を出し入れする (4.5.0)
+    pmWaveHold.useShowHide(parent, tabOrder, "PM ");
+    pmToggle.setupComponent(parent, "PM", tabOrder);
+    amWaveHold.useShowHide(parent, tabOrder, "AM ");
+    amToggle.setupComponent(parent, "AM", tabOrder);
+
+    pmPreview.setup(parent, GuiColor::WavePreview::Lfo);
+    amPreview.setup(parent, GuiColor::WavePreview::Lfo);
+
+    auto refreshPreviews = [this]() { this->updatePreviews(); };
+
+    pgShape.onChange = refreshPreviews;
+    egShape.onChange = refreshPreviews;
+    amSmRt.onValueChange = refreshPreviews;
+
+    updatePreviews();
+
+    // 札の入り切りは、押したときだけでなく TARGET の切り替えや
+    // プリセットの読み込みでも変わる。どこから変わっても追えるよう、
+    // 押したときではなく状態の変化を受ける。
+    pmEnable.watchToggle([this] { applyActive(); });
+    amEnable.watchToggle([this] { applyActive(); });
+
+    applyActive();
+}
+
+// 束縛先を丸ごと差し替える。
+//
+// 同じ部品を並べる代わりに 1 つだけ置き、TARGET で指し先を切り替える
+// ための口。setup で組んだ見た目はそのままに、APVTS への繋ぎだけを
+// 張り替える。
+void GuiComponentLfoOp24::rebind(const juce::String& code)
+{
+    pmEnable.rebind(code + CPK::Op24Lfo::pm);
+    pmFreq.rebind(code + CPK::Op24Lfo::pmFreq);
+    pmSyncDelay.rebind(code + CPK::Op24Lfo::pmSyncDelay);
+    pgShape.rebind(code + CPK::Op24Lfo::pgShape);
+    pms.rebind(code + CPK::Op24Lfo::pms);
+    pmd.rebind(code + CPK::Op24Lfo::pmd);
+
+    amEnable.rebind(code + CPK::Op24Lfo::am);
+    amFreq.rebind(code + CPK::Op24Lfo::amFreq);
+    amSyncDelay.rebind(code + CPK::Op24Lfo::amSyncDelay);
+    egShape.rebind(code + CPK::Op24Lfo::egShape);
+    amSmRt.rebind(code + CPK::Op24Lfo::amSmoothRatio);
+    ams.rebind(code + CPK::Op24Lfo::ams);
+    amd.rebind(code + CPK::Op24Lfo::amd);
+
+    pmWaveHold.rebind(code + CPK::Op24Lfo::pmHoldPrefix);
+    amWaveHold.rebind(code + CPK::Op24Lfo::amHoldPrefix);
+
+    updatePreviews();
+}
+
+// 選んだ Shape を実際の LFO で走らせ、折れ線にして渡す。
+// 値が変わったときだけ通るので、常時の負荷は無い。
+// 波形を選び直したら、ホールドの開け閉てもそろえる。
+// ワンショット波形 (6 / 7) はもともと 1 周で止まるので閉じる。
+void GuiComponentLfoOp24::updatePreviews()
+{
+    // 読み込み中は溜めておき、読み終えてから 1 度だけ作り直す
+    if (GuiRefresh::defer(this, [this] { updatePreviews(); })) return;
+
+    pmWaveHold.setHoldAvailable(!isOp24LfoOneshot(pgShape.getSelectedItemIndex()));
+    amWaveHold.setHoldAvailable(!isOp24LfoOneshot(egShape.getSelectedItemIndex()));
+
+    // PM は -1.0〜1.0 の両振り
+    pmPreview.setPoints(WavePreviewSource::opzx7LfoPm(pgShape.getSelectedItemIndex(),
+        pmWaveHold.getParams()), true);
+
+    // AM は 0.0〜1.0 の片側。スムースの効きも見えるよう実際の値を渡す。
+    amPreview.setPoints(WavePreviewSource::opzx7LfoAm(egShape.getSelectedItemIndex(), (float)amSmRt.getValue(),
+        amWaveHold.getParams()), false);
+}
+
+void GuiComponentLfoOp24::layoutComponent(juce::Rectangle<int>& rect)
+{
+    layoutMainCategory({ .mainRect = rect, .component = &cat });
+
+    layoutParts(rect, false);
+}
+
+void GuiComponentLfoOp24::layoutComponentRow(juce::Rectangle<int>& rect)
+{
+    layoutMainCategory({ .mainRect = rect, .component = &cat });
+
+    layoutParts(rect, true);
+}
+
+void GuiComponentLfoOp24::layoutParts(juce::Rectangle<int>& rect, bool row)
+{
+    const bool visible = cat.isDetailVisible();
+
+    // PM・AM を隠しているときは、中の HOLD・KEEP ごと隠す。AM の上の区切り線は残す
+    const bool pm = visible && pmToggle.isShown();
+    const bool am = visible && amToggle.isShown();
+
+    pmLabel.setVisible(pm);
+    pmEnable.setVisible(pm);
+    pmFreq.setVisibleWithLabel(pm);
+    pmSyncDelay.setVisibleWithLabel(pm);
+    pmSDToZero.setVisible(pm);
+    pmSDToOne.setVisible(pm);
+    pgShape.setVisibleWithLabel(pm);
+    pmPreview.setVisible(pm);
+    pms.setVisibleWithLabel(pm);
+    pmd.setVisibleWithLabel(pm);
+    pmWaveHold.setVisibles(pm);
+    pmToggle.setVisible(visible);
+
+    pmAmSeparator.setVisible(visible);
+    amLabel.setVisible(am);
+    amEnable.setVisible(am);
+    amFreq.setVisibleWithLabel(am);
+    amSyncDelay.setVisibleWithLabel(am);
+    amSDToZero.setVisible(am);
+    amSDToOne.setVisible(am);
+    egShape.setVisibleWithLabel(am);
+    amSmRt.setVisibleWithLabel(am);
+    amPreview.setVisible(am);
+    ams.setVisibleWithLabel(am);
+    amd.setVisibleWithLabel(am);
+    amWaveHold.setVisibles(am);
+    amToggle.setVisible(visible);
+
+    if (!visible) return;
+
+    auto one = [&](GuiLabel* label, juce::Component* component) {
+        if (row) layoutRow({ .rowRect = rect, .label = label, .component = component, .rowHeight = 12 });
+        else     layoutMain({ .mainRect = rect, .label = label, .component = component, .rowHeight = 12 });
+    };
+
+    auto two = [&](juce::Component* comp1, juce::Component* comp2) {
+        if (row) layoutRowTwoComps({ .rect = rect, .comp1 = comp1, .comp2 = comp2, .rowHeight = 12 });
+        else     layoutMainTwoComps({ .rect = rect, .comp1 = comp1, .comp2 = comp2, .rowHeight = 12 });
+    };
+
+    auto hold = [&](GuiComponentWaveHold& waveHold) {
+        if (row) waveHold.layoutComponentRow(rect);
+        else     waveHold.layoutComponent(rect);
+    };
+
+    auto toggle = [&](GuiShowHideButton& button) {
+        if (row) button.layoutComponentRow(rect);
+        else     button.layoutComponent(rect);
+    };
+
+    // 出し入れのボタンは区切り線の下・中身の上
+    toggle(pmToggle);
+
+    if (pm)
+    {
+        one(nullptr, &pmLabel);
+        one(nullptr, &pmEnable);
+        one(&pmFreq.label, &pmFreq);
+        one(&pmSyncDelay.label, &pmSyncDelay);
+        two(&pmSDToZero, &pmSDToOne);
+        one(&pgShape.label, &pgShape);
+
+        pmPreview.setBounds(rect.removeFromTop(GuiWavePreview::defaultHeight));
+        rect.removeFromTop(2);
+
+        one(&pms.label, &pms);
+        one(&pmd.label, &pmd);
+
+        // ホールドと部分再生 (PM)
+        hold(pmWaveHold);
+    }
+
+    pmAmSeparator.layoutComponent(rect);
+
+    toggle(amToggle);
+
+    if (am)
+    {
+        one(nullptr, &amLabel);
+        one(nullptr, &amEnable);
+        one(&amFreq.label, &amFreq);
+        one(&amSyncDelay.label, &amSyncDelay);
+        two(&amSDToZero, &amSDToOne);
+        one(&egShape.label, &egShape);
+        one(&amSmRt.label, &amSmRt);
+
+        amPreview.setBounds(rect.removeFromTop(GuiWavePreview::defaultHeight));
+        rect.removeFromTop(2);
+
+        one(&ams.label, &ams);
+        one(&amd.label, &amd);
+
+        // ホールドと部分再生 (AM)
+        hold(amWaveHold);
+    }
+
+    rect.removeFromTop(CoreGuiValue::Category::gapBelow);
+}
+
+void GuiComponentLfoOp24::setEnabled(bool enabled) {
+    outerEnabled = enabled;
+
+    cat.setEnabled(enabled);
+    pmLabel.setEnabled(enabled);
+    amLabel.setEnabled(enabled);
+    pmAmSeparator.setEnabled(enabled);
+    // PM・AM の Enable はまとまりの中にあるので、出し入れのボタンは外側の有効だけで止める (4.5.0)
+    pmToggle.setEnabled(enabled);
+    amToggle.setEnabled(enabled);
+
+    applyActive();
+}
+
+// 効いていないつまみは押せなくする。触れてしまうと、動かしたのに
+// 音が変わらない、という形で迷う。
+void GuiComponentLfoOp24::applyActive() {
+    const bool pm = outerEnabled && pmEnable.getToggleState();
+    const bool am = outerEnabled && amEnable.getToggleState();
+
+    pmEnable.setEnabled(outerEnabled);
+    pmFreq.setEnabledWithLabel(pm);
+    pmSyncDelay.setEnabledWithLabel(pm);
+    pmSDToZero.setEnabled(pm);
+    pmSDToOne.setEnabled(pm);
+    pgShape.setEnabledWithLabel(pm);
+    pmPreview.setEnabled(pm);
+    pms.setEnabledWithLabel(pm);
+    pmd.setEnabledWithLabel(pm);
+    pmWaveHold.setEnables(pm);
+
+    amEnable.setEnabled(outerEnabled);
+    amFreq.setEnabledWithLabel(am);
+    amSyncDelay.setEnabledWithLabel(am);
+    amSDToZero.setEnabled(am);
+    amSDToOne.setEnabled(am);
+    egShape.setEnabledWithLabel(am);
+    amSmRt.setEnabledWithLabel(am);
+    amPreview.setEnabled(am);
+    ams.setEnabledWithLabel(am);
+    amd.setEnabledWithLabel(am);
+    amWaveHold.setEnables(am);
+}
+
+void GuiComponentLfoOp24::copyParams(CopyLfoOp24& copyObj) {
+    copyObj.pmEnable = pmEnable.getToggleState();
+    copyObj.pmFreq = pmFreq.getValue();
+    copyObj.pmSyncDelay = pmSyncDelay.getValue();
+    copyObj.pmIndex = pgShape.getSelectedId();
+    copyObj.pms = pms.getValue();
+    copyObj.pmd = pmd.getValue();
+    copyObj.amEnable = amEnable.getToggleState();
+    copyObj.amFreq = amFreq.getValue();
+    copyObj.amSyncDelay = amSyncDelay.getValue();
+    copyObj.amIndex = egShape.getSelectedId();
+    copyObj.amSmoothRate = amSmRt.getValue();
+    copyObj.ams = ams.getValue();
+    copyObj.amd = amd.getValue();
+}
+
+void GuiComponentLfoOp24::pasteParams(CopyLfoOp24& copyObj) {
+    pmEnable.setToggleState(copyObj.pmEnable, juce::sendNotification);
+    pmFreq.setValue(copyObj.pmFreq, juce::sendNotification);
+    pmSyncDelay.setValue(copyObj.pmSyncDelay, juce::sendNotification);
+    pgShape.setSelectedId(copyObj.pmIndex, juce::sendNotification);
+    pms.setValue(copyObj.pms, juce::sendNotification);
+    pmd.setValue(copyObj.pmd, juce::sendNotification);
+    amEnable.setToggleState(copyObj.amEnable, juce::sendNotification);
+    amFreq.setValue(copyObj.amFreq, juce::sendNotification);
+    amSyncDelay.setValue(copyObj.amSyncDelay, juce::sendNotification);
+    egShape.setSelectedId(copyObj.amIndex, juce::sendNotification);
+    amSmRt.setValue(copyObj.amSmoothRate, juce::sendNotification);
+    ams.setValue(copyObj.ams, juce::sendNotification);
+    amd.setValue(copyObj.amd, juce::sendNotification);
+}
+
+void GuiComponentLfoOp24::importParams()
+{
+    // ファイルを選ぶダイアログではなく、一覧から選ぶ画面を出す。
+    // 読めるのはこの区分だけなので、ほかは選べない。
+    ctx.editor.openParamBrowser(ctx.audioProcessor.defaultLfoParamDir,
+        { EditorGuiText::ParamBrowser::kindLfoOp24 },
+        [this](const juce::File& file) { applyParamsFile(file); });
+}
+
+// ブラウザから直に渡せるよう、ダイアログを出すところと
+// 読んで反映するところを分けてある。
+void GuiComponentLfoOp24::applyParamsFile(const juce::File& file)
+{
+    if (!file.existsAsFile()) return;
+
+    // 次回のダイアログ用にディレクトリを保存
+    ctx.audioProcessor.defaultLfoParamDir = file.getParentDirectory().getFullPathName();
+
+    // 3.0.0 より前のファイルは、当時の処理で読み込んでから
+    // 新しい形式へ書き出す。並び順を写し直すと取り違えるので、
+    // 読み込みは当時のものをそのまま使う。
+    if (Io::isLegacyFile(file)) {
+        juce::StringArray lines;
+
+        file.readLines(lines);
+
+        int index = 0;
+
+        {
+            // 読み終えてからまとめて描き直す
+            GuiRefresh::Batch batch;
+
+            setImportingParams(lines, index);
+        }
+
+        // 単体のファイルは入れ子にせず、そのまま中身として書く
+        Io::ParamWriter writer(opzx7LfoFormat);
+
+        writeParams(writer, Io::ParamKey::values);
+        writer.hoist(Io::ParamKey::values);
+
+        Io::writeConverted(file, writer);
+
+        return;
+    }
+
+    auto reader = Io::ParamReader::open(file, opzx7LfoFormat);
+
+    if (!reader.has_value()) return;
+
+    // 読み終えてからまとめて描き直す。値を 1 つ入れるたびに
+    // 波形を作り直すと、項目の多いファイルでは目に見えて遅くなる。
+    GuiRefresh::Batch batch;
+
+    pmEnable.setToggleState(reader->getBool("pmEnable", pmEnable.getToggleState()), juce::sendNotification);
+    pmFreq.setValue(reader->getFloat("pmFreq", (float)pmFreq.getValue()), juce::sendNotification);
+    pmSyncDelay.setValue(reader->getInt("pmSyncDelay", (int)pmSyncDelay.getValue()), juce::sendNotification);
+    pgShape.setSelectedItemIndex(reader->getInt("pgShape", pgShape.getSelectedItemIndex()), juce::sendNotification);
+    pms.setValue(reader->getFloat("pms", (float)pms.getValue()), juce::sendNotification);
+    pmd.setValue(reader->getFloat("pmd", (float)pmd.getValue()), juce::sendNotification);
+    amEnable.setToggleState(reader->getBool("amEnable", amEnable.getToggleState()), juce::sendNotification);
+    amFreq.setValue(reader->getFloat("amFreq", (float)amFreq.getValue()), juce::sendNotification);
+    egShape.setSelectedItemIndex(reader->getInt("egShape", egShape.getSelectedItemIndex()), juce::sendNotification);
+    amSyncDelay.setValue(reader->getInt("amSyncDelay", (int)amSyncDelay.getValue()), juce::sendNotification);
+    amSmRt.setValue(reader->getInt("amSmRt", (int)amSmRt.getValue()), juce::sendNotification);
+    ams.setValue(reader->getFloat("ams", (float)ams.getValue()), juce::sendNotification);
+    amd.setValue(reader->getFloat("amd", (float)amd.getValue()), juce::sendNotification);
+
+    // ホールドと部分再生。区分をまとめて書くときと同じ入れ子で持つ。
+    pmWaveHold.readParams(reader->child("pmHold"));
+    amWaveHold.readParams(reader->child("amHold"));
+}
+
+void GuiComponentLfoOp24::exportParams()
+{
+    // 書き出す先も一覧から決める。名前は下の欄で直せる。
+    ctx.editor.openParamBrowserToSave(ctx.audioProcessor.defaultLfoParamDir,
+        { EditorGuiText::ParamBrowser::kindLfoOp24 }, Io::Extension::Op24LfoParam,
+        [this](const juce::File& file) { writeParamsFile(file); });
+}
+
+// ブラウザから直に渡せるよう、書き出す先を決めるところと
+// 実際に書くところを分けてある。
+void GuiComponentLfoOp24::writeParamsFile(const juce::File& file)
+{
+    if (file == juce::File{}) return;
+
+    // 次回のダイアログ用にディレクトリを保存
+    ctx.audioProcessor.defaultLfoParamDir = file.getParentDirectory().getFullPathName();
+
+    Io::ParamWriter writer(opzx7LfoFormat);
+
+    writer.set("pmEnable", pmEnable.getToggleState());
+    writer.set("pmFreq", (float)pmFreq.getValue());
+    writer.set("pmSyncDelay", (float)pmSyncDelay.getValue());
+    writer.set("pgShape", pgShape.getSelectedItemIndex());
+    writer.set("pms", (float)pms.getValue());
+    writer.set("pmd", (float)pmd.getValue());
+    writer.set("amEnable", amEnable.getToggleState());
+    writer.set("amFreq", (float)amFreq.getValue());
+    writer.set("egShape", egShape.getSelectedItemIndex());
+    writer.set("amSyncDelay", (float)amSyncDelay.getValue());
+    writer.set("amSmRt", (float)amSmRt.getValue());
+    writer.set("ams", (float)ams.getValue());
+    writer.set("amd", (float)amd.getValue());
+
+    auto pmHoldW = writer.child("pmHold");
+    auto amHoldW = writer.child("amHold");
+
+    pmWaveHold.writeParams(pmHoldW);
+    amWaveHold.writeParams(amHoldW);
+
+    writer.writeTo(file);
+}
+
+void GuiComponentLfoOp24::setImportingParams(juce::StringArray& lines, int& index) {
+    pmEnable.setToggleState(lines[index++].getIntValue() == 1, juce::sendNotification);
+    pmFreq.setValue(lines[index++].getFloatValue(), juce::sendNotification);
+    pmSyncDelay.setValue(lines[index++].getIntValue(), juce::sendNotification);
+    pgShape.setSelectedItemIndex(lines[index++].getIntValue(), juce::sendNotification);
+    pms.setValue(lines[index++].getFloatValue(), juce::sendNotification);
+    pmd.setValue(lines[index++].getFloatValue(), juce::sendNotification);
+    amEnable.setToggleState(lines[index++].getIntValue() == 1, juce::sendNotification);
+    amFreq.setValue(lines[index++].getFloatValue(), juce::sendNotification);
+    egShape.setSelectedItemIndex(lines[index++].getIntValue(), juce::sendNotification);
+    amSyncDelay.setValue(lines[index++].getIntValue(), juce::sendNotification);
+    amSmRt.setValue(lines[index++].getIntValue(), juce::sendNotification);
+    ams.setValue(lines[index++].getFloatValue(), juce::sendNotification);
+    amd.setValue(lines[index++].getFloatValue(), juce::sendNotification);
+}
+
+void GuiComponentLfoOp24::readParams(const Io::ParamReader& reader, const juce::String& key)
+{
+    auto r = reader.child(key);
+
+    pmEnable.setToggleState(r.getBool("pmEnable", pmEnable.getToggleState()), juce::sendNotification);
+    pmFreq.setValue(r.getFloat("pmFreq", (float)pmFreq.getValue()), juce::sendNotification);
+    pmSyncDelay.setValue(r.getInt("pmSyncDelay", (int)pmSyncDelay.getValue()), juce::sendNotification);
+    pgShape.setSelectedItemIndex(r.getInt("pgShape", pgShape.getSelectedItemIndex()), juce::sendNotification);
+    pms.setValue(r.getFloat("pms", (float)pms.getValue()), juce::sendNotification);
+    pmd.setValue(r.getFloat("pmd", (float)pmd.getValue()), juce::sendNotification);
+    amEnable.setToggleState(r.getBool("amEnable", amEnable.getToggleState()), juce::sendNotification);
+    amFreq.setValue(r.getFloat("amFreq", (float)amFreq.getValue()), juce::sendNotification);
+    egShape.setSelectedItemIndex(r.getInt("egShape", egShape.getSelectedItemIndex()), juce::sendNotification);
+    amSyncDelay.setValue(r.getInt("amSyncDelay", (int)amSyncDelay.getValue()), juce::sendNotification);
+    amSmRt.setValue(r.getInt("amSmRt", (int)amSmRt.getValue()), juce::sendNotification);
+    ams.setValue(r.getFloat("ams", (float)ams.getValue()), juce::sendNotification);
+    amd.setValue(r.getFloat("amd", (float)amd.getValue()), juce::sendNotification);
+
+    pmWaveHold.readParams(r.child("pmHold"));
+    amWaveHold.readParams(r.child("amHold"));
+}
+
+juce::String GuiComponentLfoOp24::getExportedParams() {
+    juce::String content = "";
+
+    content += juce::String(pmEnable.getToggleState() ? 1 : 0) + "\n";
+    content += juce::String(pmFreq.getValue(), Global::floatDecimalPlaces) + "\n";
+    content += juce::String(pmSyncDelay.getValue()) + "\n";
+    content += juce::String(pgShape.getSelectedItemIndex()) + "\n";
+    content += juce::String(pms.getValue(), Global::floatDecimalPlaces) + "\n";
+    content += juce::String(pmd.getValue(), Global::floatDecimalPlaces) + "\n";
+    content += juce::String(amEnable.getToggleState() ? 1 : 0) + "\n";
+    content += juce::String(amFreq.getValue(), Global::floatDecimalPlaces) + "\n";
+    content += juce::String(egShape.getSelectedItemIndex()) + "\n";
+    content += juce::String(amSyncDelay.getValue()) + "\n";
+    content += juce::String(amSmRt.getValue(), Global::floatDecimalPlaces) + "\n";
+    content += juce::String(ams.getValue(), Global::floatDecimalPlaces) + "\n";
+    content += juce::String(amd.getValue(), Global::floatDecimalPlaces) + "\n";
+
+    return content;
+}
+
+void GuiComponentLfoOp24::writeParams(Io::ParamWriter& writer, const juce::String& key)
+{
+    auto w = writer.child(key);
+
+    w.set("pmEnable", pmEnable.getToggleState());
+    w.set("pmFreq", (float)pmFreq.getValue());
+    w.set("pmSyncDelay", (float)pmSyncDelay.getValue());
+    w.set("pgShape", pgShape.getSelectedItemIndex());
+    w.set("pms", (float)pms.getValue());
+    w.set("pmd", (float)pmd.getValue());
+    w.set("amEnable", amEnable.getToggleState());
+    w.set("amFreq", (float)amFreq.getValue());
+    w.set("egShape", egShape.getSelectedItemIndex());
+    w.set("amSyncDelay", (float)amSyncDelay.getValue());
+    w.set("amSmRt", (float)amSmRt.getValue());
+    w.set("ams", (float)ams.getValue());
+    w.set("amd", (float)amd.getValue());
+
+    auto pmHoldW = w.child("pmHold");
+    auto amHoldW = w.child("amHold");
+
+    pmWaveHold.writeParams(pmHoldW);
+    amWaveHold.writeParams(amHoldW);
+}

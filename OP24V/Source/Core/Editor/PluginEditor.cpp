@@ -944,7 +944,7 @@ void AudioPlugin2686VEditor::setupTabs(juce::TabbedComponent& tabs)
 {
     // 中身を後から作るタブは、空の器だけ先に登録する。
     addAndMakeVisible(tabs);
-    tabs.addTab(EditorGuiText::Tab::opzx7, juce::Colours::transparentBlack, &tabHosts[tabOp24], false);
+    tabs.addTab(EditorGuiText::Tab::op24, juce::Colours::transparentBlack, &tabHosts[tabOp24], false);
     tabs.addTab(EditorGuiText::Tab::advanced, juce::Colours::transparentBlack, &tabHosts[tabCurve], false);
     // 画面は unique_ptr が持っているので、タブ側へは所有権を渡さない。
     // true にすると閉じるときに二重で消してしまう。

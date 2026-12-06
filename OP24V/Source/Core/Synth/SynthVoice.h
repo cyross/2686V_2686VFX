@@ -7,7 +7,7 @@
 #include "Shared/Core/Synth/SynthCore.h"
 
 #include "Shared/Synth/Op24/SynthOp24.h"
-#include "Shared/Synth/Opzx7/Gpu/Opzx7GpuEngine.h"
+#include "Shared/Synth/Op24/Gpu/Op24GpuEngine.h"
 #include "Shared/Advanced/Curve/AdvancedCurve.h"
 
 class SynthSound : public juce::SynthesiserSound
@@ -109,7 +109,7 @@ public:
     void restartArp() { m_arpPhase = 0.0; }
 
     // GPU で鳴らすとき (4.5.0)。鳴らす音のシンセの声だけに渡す (生成過程プレビューなどの声は CPU のまま)
-    void setGpu(Opzx7Gpu::Engine* engine, int slot)
+    void setGpu(Op24Gpu::Engine* engine, int slot)
     {
         m_gpu = engine;
         m_gpuSlot = slot;
@@ -162,7 +162,7 @@ private:
     Op24Core m_opzx7Core;
 
     // GPU (4.5.0)。m_onGpu のあいだは、この声の音を GPU が作る (renderNextBlock は区切りを渡すだけ)
-    Opzx7Gpu::Engine* m_gpu = nullptr;
+    Op24Gpu::Engine* m_gpu = nullptr;
     int m_gpuSlot = -1;
     bool m_onGpu = false;
 
