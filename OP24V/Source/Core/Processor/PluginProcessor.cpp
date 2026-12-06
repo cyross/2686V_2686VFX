@@ -115,6 +115,7 @@ AudioPlugin2686V::AudioPlugin2686V()
         auto voice = new SynthVoice();
 
         voice->prepare(44100.0);
+        voice->setGpu(&m_opzx7Gpu, i);
         voice->setCurveCore(&m_curveCore);
         m_synth.addVoice(voice);
     }
@@ -195,6 +196,26 @@ void AudioPlugin2686V::prepareToPlay(double sampleRate, int samplesPerBlock)
     }
 
     prFx.prepare(sampleRate);
+
+    // GPU (4.5.0)。入れているときだけ用意し、出力の遅れをホストへ知らせる。
+    // 切っているときは GPU のメモリーを取らない (プラグインをいくつ立てても GPU を食わない)
+    if (opzx7Load.useGpu())
+        m_opzx7Gpu.prepare(sampleRate, samplesPerBlock, m_synth.getNumVoices());
+    else
+        m_opzx7Gpu.release();
+
+    setLatencySamples(opzx7Load.useGpu() && m_opzx7Gpu.ready() ? m_opzx7Gpu.latencySamples() : 0);
+}
+
+void AudioPlugin2686V::syncOpzx7Gpu()
+{
+    // 鳴らしながら入れたときは、オーディオを止めているあいだに用意する。
+    // 切ったときは、次のブロックで GPU の声を止めて遅れを 0 に戻す (用意したものは次の prepareToPlay で放す)
+    if (!opzx7Load.useGpu() || m_opzx7Gpu.ready() || getSampleRate() <= 0.0 || getBlockSize() <= 0) return;
+
+    suspendProcessing(true);
+    m_opzx7Gpu.prepare(getSampleRate(), getBlockSize(), m_synth.getNumVoices());
+    suspendProcessing(false);
 }
 
 // ============================================================================
@@ -321,8 +342,23 @@ void AudioPlugin2686V::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     // 画面から新しい枠が出ていたら持ち替える。中身のコピーはしない。
     m_curveCore.acquireForAudio();
 
+    // GPU で鳴らすか (4.5.0)。入り切りしたら鳴っている音を止め、出力の遅れをホストへ知らせ直す
+    const bool useGpu = opzx7Load.useGpu() && m_currentParams.mode == OscMode::OP24;
+
+    if (m_opzx7Gpu.beginBlock(useGpu, buffer.getNumSamples()))
+    {
+        for (int i = 0; i < m_synth.getNumVoices(); ++i) {
+            if (auto* voice = m_synth.getVoice(i)) voice->stopNote(0.0f, false);
+        }
+
+        setLatencySamples(m_opzx7Gpu.active() ? m_opzx7Gpu.latencySamples() : 0);
+    }
+
     // シンセの発音
     m_synth.renderNextBlock(buffer, midiMessages, 0, buffer.getNumSamples());
+
+    // GPU で鳴らした声を足す。入れているあいだは、CPU の声も同じだけ遅らせて揃える
+    m_opzx7Gpu.endBlock(buffer);
 
     // 再生ランプ用に、音が出ているかを見る。FX を通す前の、音源そのものの音。
     {

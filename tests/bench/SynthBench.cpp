@@ -14,16 +14,31 @@
 //   SynthBench --quick         時間を 1 回だけ測る (--save・--compare と合わせて速く回す)
 //   SynthBench --profile       測っているあいだの重い関数・行を並べる。記号が要るので、
 //                              /Zi・/DEBUG を付けて組んだもの (out/p) で使う
+//   SynthBench --paced         実時間どおりに 1 ブロックずつ間を置いて回し、そのスレッドが
+//                              CPU を使った時間を出す (GPU と比べるときの物差し)
+//   SynthBench --gpu           SETTINGS の GPU を入れて測る。--paced も付く。GPU が使えない
+//                              マシンでは CPU のまま測る
+//   SynthBench --gpu-check     CPU と GPU で鳴らした出力を、GPU の遅れをずらして比べる
 #include <JuceHeader.h>
 
 #include <algorithm>
 #include <chrono>
+#include <ctime>
+#include <thread>
 #include <cmath>
 #include <cstdio>
 #include <vector>
 
 #include "./BenchProfiler.h"
 #include "./BenchScenarios.h"
+#include "Shared/Core/Gpu/GpuOpenCl.h"
+
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#define NOGDI
+#include <windows.h>
+#endif
 
 namespace
 {
@@ -39,7 +54,40 @@ namespace
 		juce::File compareDir;
 		int repeats = 3;
 		bool profile = false;
+		bool paced = false;
+		bool gpu = false;
+		bool gpuCheck = false;
+		bool releaseNotes = false;
 	};
+
+	// このスレッドが使った CPU の時間 (ms)。実時間で間を置いて回すときに使う
+	double threadCpuMs()
+	{
+#if defined(_WIN32)
+		static const double cyclesPerMs = [] {
+			ULONG64 c0 = 0, c1 = 0;
+			LARGE_INTEGER f, q0, q1;
+
+			QueryPerformanceFrequency(&f);
+			QueryThreadCycleTime(GetCurrentThread(), &c0);
+			QueryPerformanceCounter(&q0);
+
+			do QueryPerformanceCounter(&q1);
+			while ((double)(q1.QuadPart - q0.QuadPart) / (double)f.QuadPart < 0.2);
+
+			QueryThreadCycleTime(GetCurrentThread(), &c1);
+
+			return (double)(c1 - c0) / (1000.0 * (double)(q1.QuadPart - q0.QuadPart) / (double)f.QuadPart);
+		}();
+
+		ULONG64 c = 0;
+		QueryThreadCycleTime(GetCurrentThread(), &c);
+
+		return (double)c / cyclesPerMs;
+#else
+		return 1000.0 * (double)std::clock() / CLOCKS_PER_SEC;
+#endif
+	}
 
 	bool setValue(AudioPlugin2686V& p, const juce::String& id, float value)
 	{
@@ -62,16 +110,23 @@ namespace
 		float peak = 0.0f;
 		bool ok = true;
 
+		// ホストへ知らせた遅れ (GPU で鳴らすとき)
+		int latency = 0;
+
 		// 鍵を押してから warmBlocks ブロックぶんの出力 (L・R を交互)
 		std::vector<float> rendered;
 	};
 
-	Result measure(const Bench::Scenario& s, int repeats, bool profile)
+	Result measure(const Bench::Scenario& s, const Options& opt)
 	{
+		const int repeats = opt.repeats;
+		const bool profile = opt.profile;
+
 		Result r;
 
 		auto plugin = std::make_unique<AudioPlugin2686V>();
 
+		plugin->opzx7Load.gpu = opt.gpu;
 		plugin->prepareToPlay(sampleRate, blockSize);
 
 		// 既定はモノなので、和音を測れるようポリにする。場面の設定がこれを上書きできる
@@ -96,7 +151,12 @@ namespace
 
 		for (int i = 0; i < warmBlocks; ++i)
 		{
+			// --gpu-check のときは途中で鍵を離し、リリースも比べる
+			if (opt.releaseNotes && i == warmBlocks / 2)
+				for (int n = 0; n < s.notes; ++n) midi.addEvent(juce::MidiMessage::noteOff(1, 48 + n * 3), 0);
+
 			plugin->processBlock(buffer, midi);
+			midi.clear();
 
 			for (int n = 0; n < blockSize; ++n)
 			{
@@ -113,6 +173,30 @@ namespace
 
 		for (int k = 0; k < repeats; ++k)
 		{
+			if (opt.paced)
+			{
+				// 実時間どおりに間を置き、処理に使った CPU の時間だけを足す。
+				// GPU は前のブロックの仕事を待たずに済むので、間を置かないと待ちまで数えてしまう
+				const auto period = std::chrono::duration<double, std::milli>(1000.0 * blockSize / sampleRate);
+				auto next = std::chrono::steady_clock::now();
+				double cpu = 0.0;
+
+				for (int i = 0; i < measureBlocks; ++i)
+				{
+					const double c0 = threadCpuMs();
+
+					plugin->processBlock(buffer, midi);
+
+					cpu += threadCpuMs() - c0;
+
+					next += std::chrono::duration_cast<std::chrono::steady_clock::duration>(period);
+					std::this_thread::sleep_until(next);
+				}
+
+				runs.push_back(cpu / measureBlocks);
+				continue;
+			}
+
 			const auto t0 = std::chrono::steady_clock::now();
 
 			for (int i = 0; i < measureBlocks; ++i) plugin->processBlock(buffer, midi);
@@ -132,10 +216,42 @@ namespace
 
 		r.msPerBlock = runs[runs.size() / 2];
 		r.peak = buffer.getMagnitude(0, blockSize);
+		r.latency = plugin->getLatencySamples();
 
 		plugin->releaseResources();
 
 		return r;
+	}
+
+	// CPU で鳴らした出力と GPU で鳴らした出力を、GPU の遅れぶんずらして比べる。
+	// GPU の sin などは丸めが違うので 0 にはならない。いちばん大きな差と、CPU の出力の大きさに対する比を返す
+	juce::String compareGpu(const Result& cpu, const Result& gpu)
+	{
+		const size_t shift = (size_t)gpu.latency * 2;
+
+		if (gpu.rendered.size() <= shift) return juce::String::fromUTF8("比べられない");
+
+		float maxDiff = 0.0f, maxAbs = 0.0f;
+		double diff2 = 0.0, sig2 = 0.0;
+
+		for (size_t n = 0; n + shift < gpu.rendered.size(); ++n)
+		{
+			const float a = cpu.rendered[n];
+			const float d = gpu.rendered[n + shift] - a;
+
+			maxDiff = std::max(maxDiff, std::abs(d));
+			maxAbs = std::max(maxAbs, std::abs(a));
+			diff2 += (double)d * d;
+			sig2 += (double)a * a;
+		}
+
+		const double snr = diff2 > 0.0 ? 10.0 * std::log10(sig2 / diff2) : 999.0;
+
+		char text[256] = {};
+
+		std::snprintf(text, sizeof(text), "遅れ %d、差の最大 %.6f (出力の最大 %.3f)、SN 比 %.1f dB", gpu.latency, maxDiff, maxAbs, snr);
+
+		return juce::String::fromUTF8(text);
 	}
 
 	// --save で書いた出力と比べる。空なら比べるものが無い
@@ -199,6 +315,16 @@ int main(int argc, char** argv)
 		if (a == "--compare" && i + 1 < argc) opt.compareDir = cwd.getChildFile(argv[++i]);
 		if (a == "--quick") opt.repeats = 1;
 		if (a == "--profile") opt.profile = true;
+		if (a == "--paced") opt.paced = true;
+		if (a == "--gpu") opt.gpu = opt.paced = true;
+		if (a == "--gpu-check") opt.gpuCheck = true;
+	}
+
+	if (opt.gpu)
+	{
+		const auto& gpu = GpuCl::status();
+
+		std::printf("GPU: %s\n", gpu.available ? gpu.deviceName.toRawUTF8() : ("使えない (" + gpu.reason + ")").toRawUTF8());
 	}
 
 	if (opt.saveDir != juce::File()) opt.saveDir.createDirectory();
@@ -218,7 +344,25 @@ int main(int argc, char** argv)
 
 		if (opt.only.isNotEmpty() && !s.name.containsIgnoreCase(opt.only)) continue;
 
-		const auto r = measure(s, opt.repeats, opt.profile);
+		if (opt.gpuCheck)
+		{
+			Options o = opt;
+			o.repeats = 1;
+			o.releaseNotes = true;
+			o.paced = false;
+
+			o.gpu = false;
+			const auto cpu = measure(s, o);
+
+			o.gpu = true;
+			const auto gpu = measure(s, o);
+
+			std::printf("%-44s %s\n", s.name.toRawUTF8(), compareGpu(cpu, gpu).toRawUTF8());
+			std::fflush(stdout);
+			continue;
+		}
+
+		const auto r = measure(s, opt);
 		const auto fileName = juce::String((int)index).paddedLeft('0', 2) + ".raw";
 
 		if (opt.saveDir != juce::File()) opt.saveDir.getChildFile(fileName).replaceWithData(r.rendered.data(), r.rendered.size() * sizeof(float));

@@ -19,6 +19,8 @@
 
 // グローバル LFO の倍率 (4.5.0)。8 つのオペレーターが同じ pow をそれぞれ解いていたのを、
 // コアがサンプルごとに 1 回だけ解いて渡す。式は以前オペレーターが解いていたものと同じ
+namespace Opzx7Gpu { class Engine; }
+
 struct Opzx7GlobalLfoMod {
 	// グローバル AM の倍率
 	float amGain = 1.0f;
@@ -78,6 +80,9 @@ public:
 	void setUnisonPhaseOffset(float offset) { m_unisonPhaseOffset = offset; }
 	void setMonoMode(bool isMono) { m_isMonoMode = isMono; }
 private:
+	// GPU で鳴らすとき (4.5.0)。位相・エンベロープの値を写す
+	friend class Opzx7Gpu::Engine;
+
 	Opzx7Detune m_detune;
 	LfsrNoiseGen m_noiseGen;
 	FixMode m_fixMode;

@@ -216,7 +216,10 @@ void AudioPlugin2686V::prepareToPlay(double sampleRate, int samplesPerBlock)
     }
 
     prFx.prepare(sampleRate);
+
+
 }
+
 
 // ============================================================================
 // Release Resources
@@ -335,8 +338,11 @@ void AudioPlugin2686V::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     // 画面から新しい枠が出ていたら持ち替える。中身のコピーはしない。
     m_curveCore.acquireForAudio();
 
+
+
     // シンセの発音
     m_synth.renderNextBlock(buffer, midiMessages, 0, buffer.getNumSamples());
+
 
     // CHIP DAC。実機は全チャンネルを足してから DAC へ送るので、ボイスを
     // 混ぜ終えたあとの音へ通す。

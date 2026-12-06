@@ -18,7 +18,9 @@ GuiOp24Load::GuiOp24Load(const GuiContext& context) :
 	sequencersToggle(context),
 	modulatorsToggle(context),
 	lfoToggle(context),
-	unisonToggle(context)
+	unisonToggle(context),
+	gpuToggle(context),
+	gpuStatusLabel(context)
 {
 }
 
@@ -101,6 +103,26 @@ void GuiOp24Load::setup(juce::Component& parent, const juce::Font& toggleFont, i
 		toggle->onClick = [this, toggle, field] { pluginOf(ctx).opzx7Load.*field = toggle->getToggleState(); };
 	}
 
+	// GPU (4.5.0)。使えるかはマシンで決まるので、起動したときに 1 回だけ調べたものを出す
+	const auto& gpu = GpuCl::status();
+
+	gpuToggle.setup({ .parent = parent, .title = Op24LoadGuiText::gpu, .font = toggleFont, .isReset = false });
+	gpuToggle.setTooltip(Op24LoadGuiText::gpuTooltip);
+	gpuToggle.setWantsKeyboardFocus(true);
+	gpuToggle.setExplicitFocusOrder(++tabOrder);
+	gpuToggle.onClick = [this] {
+		auto& plugin = pluginOf(ctx);
+
+		plugin.opzx7Load.gpu = gpuToggle.getToggleState();
+		plugin.syncOpzx7Gpu();
+	};
+
+	gpuStatusLabel.setup({ .parent = parent, .title = gpu.available
+		? juce::String(Op24LoadGuiText::gpuReady) + gpu.deviceName
+		: juce::String(Op24LoadGuiText::gpuUnavailable) + gpu.reason });
+	gpuStatusLabel.setJustificationType(juce::Justification::centredLeft);
+	gpuStatusLabel.setWantsKeyboardFocus(false);
+
 	refresh();
 }
 
@@ -117,6 +139,11 @@ void GuiOp24Load::layout(juce::Rectangle<int>& area)
 		selector->label.setBounds(row.removeFromLeft(Op24LoadGuiValue::labelWidth));
 		selector->setBounds(row.removeFromLeft(Op24LoadGuiValue::selectorWidth));
 	}
+
+	row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth * 4);
+	gpuToggle.setBounds(row.removeFromLeft(Op24LoadGuiValue::gpuWidth));
+	row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
+	gpuStatusLabel.setBounds(row.removeFromLeft(Op24LoadGuiValue::gpuStatusWidth));
 
 	area.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
 
@@ -147,6 +174,12 @@ void GuiOp24Load::refresh()
 	modulatorsToggle.setToggleState(load.modulators, juce::dontSendNotification);
 	lfoToggle.setToggleState(load.lfo, juce::dontSendNotification);
 	unisonToggle.setToggleState(load.unison, juce::dontSendNotification);
+
+	// GPU が無ければ、入れてあっても切って見せ、押せなくする
+	const bool gpuAvailable = GpuCl::status().available;
+
+	gpuToggle.setToggleState(load.gpu && gpuAvailable, juce::dontSendNotification);
+	gpuToggle.setEnabled(gpuAvailable);
 
 	enableRows();
 }

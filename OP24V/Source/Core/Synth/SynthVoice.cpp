@@ -65,6 +65,31 @@ void SynthVoice::startNote(int midiNote, float velocity, juce::SynthesiserSound*
     beginParamMod(false);
 
     core->noteOn(cyclesPerSecond, velocity, midiNote);
+
+    startOnGpu();
+}
+
+// GPU で鳴らせる声なら GPU へ渡す (4.5.0)。CPU の音源が押したときの計算を済ませたあとに呼ぶ
+void SynthVoice::startOnGpu()
+{
+    stopOnGpu();
+
+    if (m_gpu == nullptr || !m_gpu->active() || m_latestParams == nullptr) return;
+    if (activeCore() != &m_opzx7Core) return;
+
+    const bool usesArp = m_arpEnable && m_opzx7Core.m_unison.getTotal() > 1;
+
+    if (!Opzx7Gpu::Engine::eligible(m_latestParams->opzx7, m_opzx7Core, usesArp)) return;
+
+    m_onGpu = m_gpu->startVoice(m_gpuSlot, m_opzx7Core, m_tapGain);
+}
+
+void SynthVoice::stopOnGpu()
+{
+    if (!m_onGpu) return;
+
+    m_gpu->killVoice(m_gpuSlot);
+    m_onGpu = false;
 }
 
 void SynthVoice::beginParamMod(bool isLegato)
@@ -126,9 +151,12 @@ void SynthVoice::stopNote(float, bool allowTailOff)
         activeCore()->m_paramMod.noteOff();
 
         m_opzx7Core.noteOff();
+
+        if (m_onGpu) m_gpu->releaseVoice(m_gpuSlot);
     }
     else
     {
+        stopOnGpu();
         clearCurrentNote();
     }
 }
@@ -165,6 +193,21 @@ float SynthVoice::getArpGain() const
 void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples)
 {
     if (!isVoiceActive()) return;
+
+    // GPU で鳴らしている声 (4.5.0)。音は GPU が作るので、区切りを渡すだけ。
+    // 鳴り終わりは、ひとつ前のブロックで GPU が出した結果で知る
+    if (m_onGpu)
+    {
+        if (!m_gpu->active() || m_gpu->finished(m_gpuSlot))
+        {
+            m_onGpu = false;
+            clearCurrentNote();
+            return;
+        }
+
+        m_gpu->render(m_gpuSlot, m_opzx7Core, m_latestParams->opzx7, startSample, numSamples);
+        return;
+    }
 
     float* outL = outputBuffer.getWritePointer(0);
     float* outR = outputBuffer.getWritePointer(1);

@@ -11,6 +11,7 @@
 #include "Shared/Core/Gui/GuiContext.h"
 #include "Shared/Core/Gui/GuiI18n.h"
 #include "Shared/Gui/Components/Separator/NormalSeparator.h"
+#include "Shared/Core/Gpu/GpuOpenCl.h"
 
 namespace Op24LoadGuiText
 {
@@ -45,6 +46,22 @@ namespace Op24LoadGuiText
 	static inline const I18n::Text unisonTooltip{
 		u8"切ると、ユニゾンの数にかかわらず 1 声で鳴らす",
 		u8"When off, every note plays with a single voice whatever the unison count" };
+	static inline const I18n::Text gpu{ u8"GPU を使う", u8"Use GPU" };
+	static inline const I18n::Text gpuTooltip{
+		u8"NVIDIA の RTX があるときだけ使える。GPU で鳴らせる声を GPU で鳴らし、CPU の負荷を減らす。\n"
+		u8"・出力が 1 ブロック (短いときは 256 サンプル) 遅れる。遅れはホストへ知らせるので、再生では DAW が補正する\n"
+		u8"・GPU で鳴らすのは、AMP ENV・PITCH ENV・波形 (PCM・WT・WT2 を除く)・アルゴリズム・フィードバック・ユニゾン・ピッチベンドだけを使う声。"
+		u8"LFO・AMP ENV と PITCH ENV 以外のエンベロープ・モジュレーター・PARAM ENV・ARP・線形でないカーブ・モノ・再生遅延・PCM・WT を使う声は、これまでどおり CPU で鳴らす\n"
+		u8"・GPU の sin などは CPU と丸めが違うので、CPU で鳴らしたときと 1 サンプルずつは一致しない\n"
+		u8"・入り切りすると、鳴っている音を止める",
+		u8"Available only with an NVIDIA RTX GPU. Voices that the GPU can play are played on the GPU to lower the CPU load.\n"
+		u8"- Output is delayed by one block (256 samples when blocks are shorter). The delay is reported to the host, so the DAW compensates on playback\n"
+		u8"- The GPU plays voices that use only AMP ENV, PITCH ENV, waveforms (except PCM, WT and WT2), algorithms, feedback, unison and pitch bend. "
+		u8"Voices using LFOs, envelopes other than AMP ENV and PITCH ENV, modulators, PARAM ENV, ARP, non-linear curves, mono, play delay, PCM or WT play on the CPU as before\n"
+		u8"- GPU maths (sin and so on) rounds differently from the CPU, so the output does not match the CPU sample for sample\n"
+		u8"- Turning it on or off stops the notes that are sounding" };
+	static inline const I18n::Text gpuReady{ u8"使える GPU: ", u8"GPU: " };
+	static inline const I18n::Text gpuUnavailable{ u8"GPU は使えない: ", u8"GPU unavailable: " };
 }
 
 namespace Op24LoadGuiValue
@@ -54,6 +71,8 @@ namespace Op24LoadGuiValue
 	inline constexpr int envelopesWidth = 260;
 	inline constexpr int featureWidth = 150;
 	inline constexpr int lfoWidth = 80;
+	inline constexpr int gpuWidth = 130;
+	inline constexpr int gpuStatusWidth = 520;
 }
 
 class GuiOp24Load
@@ -85,6 +104,10 @@ private:
 	GuiToggleButton modulatorsToggle;
 	GuiToggleButton lfoToggle;
 	GuiToggleButton unisonToggle;
+
+	// GPU を使う (4.5.0)。NVIDIA の RTX が無ければ切ったまま押せない
+	GuiToggleButton gpuToggle;
+	GuiLabel gpuStatusLabel;
 
 	// 軽量モードを入れているあいだは上限を選べ、ユニゾン以外の機能のトグルは選べない
 	// (軽量モードが切るので)

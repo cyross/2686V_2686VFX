@@ -23,6 +23,8 @@
 #include "./Operator/SynthOpzx7Op.h"
 #include "../../Core/Synth/SynthInterp.h"
 
+namespace Opzx7Gpu { class Engine; }
+
 // ==========================================================
 // OPZX7 Core
 // Base: OPZ (YM2414)
@@ -144,6 +146,9 @@ public:
         return used;
     }
 private:
+    // GPU で鳴らすとき (4.5.0)。押したときの状態と、ブロックごとの値をここから写す
+    friend class Opzx7Gpu::Engine;
+
     std::array<Opzx7Operator, Opzx7PrValue::ops> m_operators;
     std::array<bool, Opzx7PrValue::ops> m_opMask{ false };
     std::array<float, Opzx7PrValue::ops> m_history1 = { 0.0f };

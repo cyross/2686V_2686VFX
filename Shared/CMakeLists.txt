@@ -71,7 +71,7 @@ endfunction()
 #
 # Core/Fm は FM のオペレーターで、エンベロープ (Effect) に頼るので音源の側へ置く。
 # Core/Io (パラメータファイルの読み書き) は yaml-cpp に頼る。
-cy_add_shared_library(cy_shared_core DIRS Core/Const Core/Io Core/Processor Core/Synth Processor
+cy_add_shared_library(cy_shared_core DIRS Core/Const Core/Gpu Core/Io Core/Processor Core/Synth Processor
     LINKS yaml-cpp::yaml-cpp)
 
 # ---- 音を作るもの (FM の FIX、ノイズ、PCM の符号化、波形メモリの変調など)
