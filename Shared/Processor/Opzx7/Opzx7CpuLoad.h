@@ -41,6 +41,10 @@ struct Opzx7CpuLoad
 	int lightPolyphony = 6;
 	int lightRate = 5;
 
+	// GPU を使う (NVIDIA の RTX があるときだけ効く)。入れると、GPU で鳴らせる声を GPU で鳴らし、
+	// 出力が 1 ブロックぶん遅れる。既定は切 (これまでと同じく CPU だけで鳴らし、遅れもない)
+	bool gpu = false;
+
 	// 軽量モードで選べる上限
 	static inline constexpr std::array<int, 4> unisonChoices{ 1, 2, 4, 8 };
 	static inline constexpr std::array<int, 5> polyphonyChoices{ 2, 4, 6, 8, 10 };
@@ -52,6 +56,9 @@ struct Opzx7CpuLoad
 	bool useSequencers() const { return sequencers && !light; }
 	bool useModulators() const { return modulators && !light; }
 	bool useLfo() const { return lfo && !light; }
+
+	// GPU を使うか。GPU が無いマシンでは入っていても使わない (呼ぶ側が GpuCl::status() と合わせて見る)
+	bool useGpu() const { return gpu; }
 
 	// ユニゾンの数の上限
 	int unisonMax() const
@@ -80,6 +87,7 @@ struct Opzx7CpuLoad
 		v("opzx7LoadLightUnison", lightUnison);
 		v("opzx7LoadLightPolyphony", lightPolyphony);
 		v("opzx7LoadLightRate", lightRate);
+		v("opzx7LoadGpu", gpu);
 	}
 
 	// 読み込んだ値が選べるものでなければ、既定へ戻す

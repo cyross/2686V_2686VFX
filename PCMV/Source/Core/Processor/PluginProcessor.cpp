@@ -221,6 +221,8 @@ void AudioPlugin2686V::prepareToPlay(double sampleRate, int samplesPerBlock)
     // 声を CPU スレッドで分けて鳴らす (4.5.0)。入れているときだけ、働き手のスレッドを用意する
     m_voiceThreads.reserveVoices(m_synth.getNumVoices());
     m_voiceThreads.setThreads(voiceThreadsSetting.threads(VoiceThreads::hardwareThreads()), samplesPerBlock);
+
+
 }
 
 void AudioPlugin2686V::syncVoiceThreads()
@@ -231,6 +233,7 @@ void AudioPlugin2686V::syncVoiceThreads()
     m_voiceThreads.reserveVoices(m_synth.getNumVoices());
     m_voiceThreads.setThreads(voiceThreadsSetting.threads(VoiceThreads::hardwareThreads()), getBlockSize());
 }
+
 
 // ============================================================================
 // Release Resources
@@ -414,8 +417,11 @@ void AudioPlugin2686V::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     // 画面から新しい枠が出ていたら持ち替える。中身のコピーはしない。
     m_curveCore.acquireForAudio();
 
+
+
     // シンセの発音
     m_synth.renderNextBlock(buffer, midiMessages, 0, buffer.getNumSamples());
+
 
     // CHIP DAC。実機は全チャンネルを足してから DAC へ送るので、ボイスを
     // 混ぜ終えたあとの音へ通す。

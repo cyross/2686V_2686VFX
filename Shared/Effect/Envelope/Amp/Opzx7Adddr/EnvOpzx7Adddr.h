@@ -30,8 +30,13 @@ struct Opzx7RgAdssr
 	int tl = 0;
 };
 
+namespace Opzx7Gpu { class Engine; }
+
 class Opzx7Adddr
 {
+	// GPU で鳴らすとき (4.5.0)。増分と状態を写す。State の並び (Idle = 0 ...) を GPU の側も使う
+	friend class Opzx7Gpu::Engine;
+
 	enum class State { Idle, Attack, Decay, Sustain, Release, Size };
 	State m_state = State::Idle;
 

@@ -527,6 +527,7 @@ public:
 
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
+
     juce::AudioProcessorValueTreeState apvts;
 
     // --- Metadata ---
@@ -787,6 +788,7 @@ public:
     // FM のレート (RR 0・1 と実効レート 60 以上) と DT / DT1 を実機の値にするか (4.5.0)。
     // 切っていれば 4.4.1 までと同じ値で鳴らす。
     bool fmHwValues = SettingsValue::Initial::fmHwValues;
+
     bool showVirtualKeyboard = true; // 仮想キーボードの表示フラグ（デフォルトON）
 
     bool saveEnvironment(const juce::File& file);

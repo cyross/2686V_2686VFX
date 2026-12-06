@@ -245,6 +245,21 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - The splitting part lives in Shared (`Shared/Processor/Threads/VoiceThreads.h`) and every plugin uses the same one
 - **The dither noise of RHYTHM, ADPCM and ADPCM+ quantization is now kept per thread**
   - All voices used to share one random generator, which would break across threads once voices are split. Each thread now has its own. Dither was random to begin with, so the sound does not change (2686VFX BIT CRUSH uses the same generator)
+- **SETTINGS has "Use GPU", which plays OPZX7 voices on an NVIDIA RTX GPU to lower the CPU load**
+  - Available only on Windows and Linux machines with an NVIDIA RTX GPU (compute capability 7.5 or later, from the RTX 20 series). The OpenCL that comes with the driver is loaded at run time, so no development kit (such as the CUDA Toolkit) is needed
+  - Without an NVIDIA GPU, with an old driver, or on macOS, the toggle is disabled automatically and the reason is shown next to it. When available, the GPU's name is shown
+  - Off by default. While off, the GPU is not used at all (no GPU memory is taken) and everything sounds as before
+  - When on, the output is delayed by one block (256 samples when blocks are shorter). The delay is reported to the host, so the DAW compensates on playback. Turning it on or off stops the notes that are sounding
+  - The GPU plays voices that use only AMP ENV, PITCH ENV, waveforms (except PCM, WT and WT2), algorithms / the matrix, feedback, unison and pitch bend. The default patch is one of these. Voices using LFOs, envelopes other than AMP ENV and PITCH ENV, sequencers, modulators, PARAM ENV, ALG ENV, ARP, mono, play delay, PCM, WT or a non-linear curve play on the CPU as before. This is decided per voice at each key press
+  - GPU maths (sin and so on) rounds differently from the CPU, so the output does not match the CPU sample for sample (compared through the key release, the largest measured difference was 0.000015, SNR above 100dB)
+  - Voices on the GPU take mod wheel and parameter changes only at the start of each block, and the envelope graph's live position does not move for them
+  - Measured (48kHz, 512 samples, CPU time on one core, RTX 3070 Ti): 10 notes of the default patch 18.1% -> 2.4%, 10 notes with PITCH ENV moving the pitch 22.9% -> 2.0%, the same with unison 8 178.0% -> 6.5%, and with PITCH ENV off, unison 8 at 96kHz 224.9% -> 6.0%
+  - 2686V, 2686VLight and OPZX7S (in 2686V and 2686VLight it applies only while OPZX7 is playing)
+- **(For developers) `SynthBench_OPZX7S` has `--paced`, `--gpu` and `--gpu-check`, and seven scenarios the GPU can play (some with PITCH ENV moving the pitch)**
+  - `--paced`: runs one block at a time at real-time pace and reports the CPU time the thread used
+  - `--gpu`: measures with the GPU setting on (implies `--paced`)
+  - `--gpu-check`: compares the CPU and GPU output, shifted by the GPU's delay, and reports the largest difference and the SNR. Keys are released halfway so the release is compared too
+- **(For developers) `tools/gen_plugin.py` removes the GPU playback code from plugins without OPZX7**
 - **The version is now 4.5.0**
 
 ### 3-0-2. What v4.4.1 adds and changes

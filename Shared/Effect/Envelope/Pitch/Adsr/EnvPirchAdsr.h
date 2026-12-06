@@ -6,7 +6,12 @@
 #include "Shared/Core/Synth/LivePosition.h"
 #include "../../../../Advanced/Curve/AdvancedCurve.h"
 
+namespace Opzx7Gpu { class Engine; }
+
 class PitchAdsrEnv {
+	// GPU で鳴らすとき、押したときの状態と値を写す (4.5.0)
+	friend class Opzx7Gpu::Engine;
+
 	enum class State { Idle, Attack, Decay, Sustain, Release };
 	State state = State::Idle;
 

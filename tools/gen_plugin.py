@@ -46,7 +46,11 @@ CHIPS = {
     "OPM":   dict(dirs=["Gui/Opm", "Synth/Opm", "Processor/Opm"],
                   camel="Opm", lower="opm", mode="OPM", color="Fm", label="YM2151 (X68K/Arcade)"),
     "OPZX7": dict(dirs=["Gui/Opzx7", "Synth/Opzx7", "Processor/Opzx7"],
-                  camel="Opzx7", lower="opzx7", mode="OPZX7", color="Fm", label="OPZ 系の拡張 8 オペレータ"),
+                  camel="Opzx7", lower="opzx7", mode="OPZX7", color="Fm",
+                  # GPU で鳴らす仕組み (4.5.0) は OPZX7 だけのもの。名前に音源の綴りが無いものもあるので並べる
+                  extra=["m_opzx7Gpu", "syncOpzx7Gpu", "useGpu", "setGpu", "startOnGpu", "stopOnGpu",
+                         "m_gpu", "m_gpuSlot", "m_onGpu"],
+                  label="OPZ 系の拡張 8 オペレータ"),
     "SSG":   dict(dirs=["Gui/Ssg", "Synth/Ssg", "Processor/Ssg"],
                   camel="Ssg", lower="ssg", mode="SSG", color="Ssg", label="AY-3-8910 系"),
     "WT":    dict(dirs=["Gui/Wavetable", "Synth/Wavetable", "Processor/Wavetable"],

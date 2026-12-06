@@ -58,6 +58,13 @@ namespace Bench
 	inline std::vector<Setting> opTapParam() { return allOps({ { "_TAPPARAM_ENABLE", 1 } }); }
 	inline std::vector<Setting> pitchEnvOff() { return allOps({ { "_PITCH_ENABLE", 0 } }); }
 
+	// PITCH ENV で音程を動かす。アタック・ディケイ・サステイン・リリースを、測る 80 ブロックのうちに一通り通る
+	inline std::vector<Setting> pitchEnvMoving()
+	{
+		return allOps({ { "_PITCH_STL", 1200 }, { "_PITCH_ATL", -600 }, { "_PITCH_SSL", 300 }, { "_PITCH_RLL", -1200 },
+			{ "_PITCH_AR", 0.05f }, { "_PITCH_DR", 0.1f }, { "_PITCH_RR", 0.2f } });
+	}
+
 	inline std::vector<Setting> channelMods()
 	{
 		return { { "OPZX7_PRMENV_ENABLE", 1 }, { "OPZX7_TAPPARAM_ENABLE", 1 }, { "OPZX7_TAPAMP_ENABLE", 1 }, { "OPZX7_TAPPITCH_ENABLE", 1 },
@@ -173,6 +180,17 @@ namespace Bench
 			{ "load: everything, light mode", 10, everything(), lightMode() },
 			{ "load: worst, features off", 10, join(join(uni8, { { "OPZX7_RATE", 1 } }), everything()), featuresOff() },
 			{ "load: worst, light mode", 10, join(join(uni8, { { "OPZX7_RATE", 1 } }), everything()), lightMode() },
+
+			// ---- GPU で鳴らせる音色 (4.5.0)。PITCH ENV を切ると GPU へ回せる。--gpu と --paced で比べる ----
+			{ "gpu: 10 notes, PITCH ENV off", 10, pitchEnvOff() },
+			{ "gpu: 10 x uni 8, PITCH ENV off", 10, join(uni8, pitchEnvOff()) },
+			{ "gpu: 10 x uni 8 x 96k, PITCH ENV off", 10, join(join(uni8, { { "OPZX7_RATE", 1 } }), pitchEnvOff()) },
+
+			// PITCH ENV も GPU で鳴らす (4.5.0)。既定の音色と、音程を動かすもの
+			{ "gpu: 10 notes (default, PITCH ENV on)", 10, {} },
+			{ "gpu: 10 notes, PITCH ENV moving", 10, pitchEnvMoving() },
+			{ "gpu: 10 notes, PITCH ENV keep + endl", 10, join(pitchEnvMoving(), allOps({ { "_PITCH_KEEP", 1 }, { "_PITCH_ENDL_EN", 1 }, { "_PITCH_ENDL", 700 } })) },
+			{ "gpu: 10 x uni 8, PITCH ENV moving", 10, join(uni8, pitchEnvMoving()) },
 		};
 	}
 }

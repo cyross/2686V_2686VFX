@@ -36,6 +36,7 @@
 
 #include "Shared/Gui/Components/AlgMatrix/FmAlgState.h"
 #include "Shared/Core/Gui/GuiHost.h"
+#include "Shared/Synth/Opzx7/Gpu/Opzx7GpuEngine.h"
 
 #include "Shared/Processor/Threads/VoiceThreads.h"
 
@@ -479,6 +480,9 @@ public:
 
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
+
+    // SETTINGS の GPU を入れたときに、GPU の用意をする (メッセージスレッドから。4.5.0)
+    void syncOpzx7Gpu();
     juce::AudioProcessorValueTreeState apvts;
 
     // --- Metadata ---
@@ -748,6 +752,9 @@ public:
     bool fmHwValues = SettingsValue::Initial::fmHwValues;
     // OPZX7 の処理の重さを抑える設定 (4.5.0)。既定は全部使う・軽量モードは切
     Opzx7CpuLoad opzx7Load;
+
+    // OPZX7 を GPU で鳴らす (4.5.0)。opzx7Load.gpu を入れ、NVIDIA の RTX があるときだけ働く
+    Opzx7Gpu::Engine m_opzx7Gpu;
     bool showVirtualKeyboard = true; // 仮想キーボードの表示フラグ（デフォルトON）
 
     bool saveEnvironment(const juce::File& file);
