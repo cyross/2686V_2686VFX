@@ -22,7 +22,8 @@ GuiOp24Load::GuiOp24Load(const GuiContext& context) :
 	lfoToggle(context),
 	unisonToggle(context),
 	gpuToggle(context),
-	gpuStatusLabel(context)
+	gpuStatusLabel(context),
+	threadsSelector(context)
 {
 }
 
@@ -131,6 +132,24 @@ void GuiOp24Load::setup(juce::Component& parent, const juce::Font& toggleFont, i
 	gpuStatusLabel.setJustificationType(juce::Justification::centredLeft);
 	gpuStatusLabel.setWantsKeyboardFocus(false);
 
+	// CPU スレッド数 (4.5.0)。1 からこの PC の論理プロセッサーの数まで
+	std::vector<SelectItem> threadItems;
+
+	for (int n = 1; n <= std::min(Op24VoiceThreads::hardwareThreads(), Op24CpuLoad::threadsMax); ++n)
+		threadItems.push_back({ .name = juce::String(n), .value = n });
+
+	threadsSelector.setup({ .parent = parent, .id = "", .title = Op24LoadGuiText::threads, .items = threadItems, .isReset = false });
+	threadsSelector.setTooltip(Op24LoadGuiText::threadsTooltip);
+	threadsSelector.label.setTooltip(Op24LoadGuiText::threadsTooltip);
+	threadsSelector.setWantsKeyboardFocus(true);
+	threadsSelector.setExplicitFocusOrder(++tabOrder);
+	threadsSelector.onChange = [this] {
+		auto& plugin = pluginOf(ctx);
+
+		plugin.opzx7Load.threads = threadsSelector.getSelectedId();
+		plugin.syncOp24Threads();
+	};
+
 	refresh();
 }
 
@@ -142,7 +161,7 @@ void GuiOp24Load::layout(juce::Rectangle<int>& area)
 	for (auto* c : std::initializer_list<juce::Component*>{
 		&lightToggle, &unisonSelector, &unisonSelector.label, &polyphonySelector, &polyphonySelector.label, &rateSelector, &rateSelector.label,
 		&featuresLabel, &envelopesToggle, &sequencersToggle, &modulatorsToggle, &lfoToggle, &unisonToggle,
-		&gpuToggle, &gpuStatusLabel })
+		&gpuToggle, &gpuStatusLabel, &threadsSelector, &threadsSelector.label })
 		c->setVisible(open);
 
 	if (open)
@@ -184,6 +203,14 @@ void GuiOp24Load::layout(juce::Rectangle<int>& area)
 
 		gpuToggle.setBounds(gpuRow.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
 		gpuStatusLabel.setBounds(gpuRow.removeFromLeft(Op24LoadGuiValue::gpuStatusWidth));
+
+		area.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+		// 4 行目: CPU スレッド数。見出しは壁紙ファイルの行のラベルと同じ幅、選ぶ欄はその入力欄の左端から
+		auto threadsRow = area.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+		threadsSelector.label.setBounds(threadsRow.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+		threadsSelector.setBounds(threadsRow.removeFromLeft(Op24LoadGuiValue::selectorWidth));
 	}
 
 	majorCat.endMajor(area);
@@ -208,6 +235,8 @@ void GuiOp24Load::refresh()
 
 	gpuToggle.setToggleState(load.gpu && gpuAvailable, juce::dontSendNotification);
 	gpuToggle.setEnabled(gpuAvailable);
+
+	threadsSelector.setSelectedId(load.threads, juce::dontSendNotification);
 
 	enableRows();
 }

@@ -8,7 +8,7 @@
 
 namespace Op24Gpu
 {
-	inline constexpr int ops = 8;
+	inline constexpr int ops = 24; // Op24PrValue::ops と同じ (4.5.0 で 8 から 24 へ)
 
 	// 1 ブロックのうちに、1 つの声が持てる区切りと値の組の数
 	inline constexpr int maxSegments = 16;

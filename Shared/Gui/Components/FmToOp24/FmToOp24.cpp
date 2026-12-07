@@ -18,8 +18,8 @@ namespace
     // ファイルの中身を見分ける印。OP24S のチャンネルのファイルと同じもの
     const Io::ParamFormat opzx7Format{ "opzx7", 1 };
 
-    // OP24S のオペレータの数
-    constexpr int opzx7Ops = 8;
+    // OP24 のオペレータの数 (4.5.0 で 8 から 24 へ)。元の音源に無いオペレーターは鳴らさずに埋める
+    constexpr int op24Ops = 24;
 
     // ------------------------------------------------------------------
     // 元のファイルから読む
@@ -530,17 +530,15 @@ namespace
     // フィードバックは、戻りを受けるオペレータへ入れる。
     void writeRouting(Io::ParamWriter& root, const FmToOp24::Tables::Routing& routing, int sourceOps, float feedback)
     {
-        root.set("algMode", 1);
-        root.set("alg", 1);
-
+        // OP24 は決まったアルゴリズムを持たず、マトリックスだけで組む (4.5.0)
         auto matrix = root.child("algMatrixComp");
 
-        for (int i = 0; i < opzx7Ops; ++i)
+        for (int i = 0; i < op24Ops; ++i)
         {
             auto op = matrix.arrayItem("ops", i);
 
-            std::vector<int> mod(opzx7Ops, 0);
-            std::vector<int> fbMod(opzx7Ops, 0);
+            std::vector<int> mod(op24Ops, 0);
+            std::vector<int> fbMod(op24Ops, 0);
 
             bool carrier = false;
             bool feedbackTarget = false;
@@ -590,7 +588,7 @@ namespace
     // 元の音源に無いオペレータを埋める
     void writeUnusedOps(Io::ParamWriter& out, int sourceOps)
     {
-        for (int i = sourceOps; i < opzx7Ops; ++i)
+        for (int i = sourceOps; i < op24Ops; ++i)
         {
             auto op = out.arrayItem(Io::ParamKey::ops, i);
 

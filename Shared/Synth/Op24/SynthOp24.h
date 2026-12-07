@@ -58,7 +58,7 @@ public:
     int stageOpCount() const override { return Op24PrValue::ops; }
     StageSwitch::Mask stageModules() const override { return StageSwitch::present<Op24Params>(); }
 
-    // アルゴリズム (マトリックスを含む) で、キャリアにもモジュレーターにもなっていない OP は外す (4.5.0)
+    // マトリックスで、キャリアにもモジュレーターにもなっていない OP は外す (4.5.0)
     bool stageOpUsed(int op) const override;
     void setPcmBuffer(int opIndex, std::vector<float>* pcmData);
     void setWtBuffer(int opIndex, std::vector<float>* wtData);
@@ -111,7 +111,6 @@ public:
         (processSingleOperator<Is>(currentOut, finalOut), ...);
     }
 
-    static const std::array<AlgRouting, Op24PrValue::algorithms> routings;
     std::array<OpRoutingConfig, Op24PrValue::ops> m_activeRoutings;
 
     // 出力へ届くオペレーター (4.5.0)。キャリアから、変調 (フィードバックを含む) をさかのぼって探す
@@ -193,27 +192,17 @@ private:
         m_globalPitchRatio = ratio;
     }
 
-    int m_cachedAlgorithm = -1;
-    int m_cachedAlgMode = -1;
     void updateRoutingCache();
     void applyRoutingToCache(const AlgRouting& r);
 
-    // 回すオペレーター (4.5.0)。出力へ届かないものは回さない。
-    // ALG ENV が固定のアルゴリズムを切り替えていくときは、途中で使うかもしれないので全部回す
+    // 回すオペレーター (4.5.0)。出力へ届かないものは回さない
     std::array<bool, Op24PrValue::ops> m_opRun = [] { std::array<bool, Op24PrValue::ops> all; all.fill(true); return all; }();
     void updateRunningOps();
 
     double m_hostSampleRate = 44100.0;
-    int m_algorithm = 0;
 
-    // ALG ENV。入っているあいだは ALG (m_algorithmParam) の代わりに段の ALG を使う
-    int m_algorithmParam = 0;
-    bool m_algEnvEnable = false;
-    StepEnv m_algEnv;
-    int algEnvAlgorithm() const;
-    int m_algorithmCodeBase = 0;
-    int m_algorithmCodeShift = 4; // x16
-    AlgMatrixParams m_algMatrix;
+    // OP24 は決まったアルゴリズムを持たず、いつもマトリックスで組む (4.5.0)
+    AlgMatrixParamsN<Op24PrValue::ops> m_algMatrix;
 
     float m_level = 1.0f;
 

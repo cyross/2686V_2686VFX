@@ -21,7 +21,7 @@ void Op24Processor::createLayout(juce::AudioProcessorValueTreeState::ParameterLa
     ParamEnv::addParameters(layout, prefix, prefixName, ParamModCatalog::channelTargetCount(ParamModCatalog::opzx7(), Op24PrValue::ops), 0);
 
     PrHelper::addLevelParameters(layout, prefix, prefixName);
-    PrHelper::addOp24AlgFbParameters(layout, prefix, prefixName, Op24PrValue::Alg::max, Op24PrValue::Alg::initial);
+    PrHelper::addOp24AlgFbParameters(layout, prefix, prefixName, Op24PrValue::ops);
     PrHelper::addQualityParameters(layout, prefix, prefixName);
     PrHelper::addOp24PanpotParameters(layout, prefix, prefixName);
     PrHelper::addUnisonParameters(layout, prefix, prefixName);
@@ -40,7 +40,6 @@ void Op24Processor::createLayout(juce::AudioProcessorValueTreeState::ParameterLa
     PrHelper::addSsgSwPEnv256Parameters(layout, prefix, prefixName);
     PrHelper::addSsgSwPEnv256BypassParameter(layout, prefix, prefixName, true);
     PrHelper::addSsgSwEnv256BypassParameters(layout, prefix, prefixName);
-    ValueEnv::addParameters(layout, prefix, prefixName, ValueEnv::alg(Op24PrValue::algorithms));
 
     for (int op = 0; op < Op24PrValue::ops; ++op)
     {
@@ -93,7 +92,6 @@ void Op24Processor::init(juce::AudioProcessorValueTreeState& apvts, WtModWaveSto
     PrHelper::setupWtMod(apvts, prefix, pWtMod, modWaves);
     PrHelper::setupWtAmpMod(apvts, prefix, pWtAmpMod, modWaves);
     PrHelper::setupSsgSwEnv256Ptrs(apvts, prefix, pSsgSwEnv256g, stepTables);
-    ValueEnv::setupPtrs(apvts, prefix, ValueEnv::alg(Op24PrValue::algorithms), pAlgEnv, stepTables);
     PrHelper::setupSsgSwPEnv256Ptrs(apvts, prefix, pSsgSwPEnv256g, stepTables);
     PrHelper::setupUnisonPtrs(apvts, prefix, pUnison);
 
@@ -169,7 +167,6 @@ void Op24Processor::applyChannel(Op24Params& p)
     PrHelper::applyWtMod(pWtMod, p.wtMod);
     PrHelper::applyWtAmpMod(pWtAmpMod, p.wtAmpMod);
     PrHelper::applySsgSwEnv256(pSsgSwEnv256g, p.ssgSwEnv256g);
-    ValueEnv::apply(pAlgEnv, p.algEnv, p.algEnvEnable);
     PrHelper::applySsgSwPEnv256(pSsgSwPEnv256g, p.ssgSwPEnv256g);
 
     // PARAM ENV[256] (チャンネル)
@@ -218,7 +215,6 @@ void Op24Processor::limitChannel(Op24Params& p) const
 
     if (!load.useEnvelopes())
     {
-        p.algEnvEnable = false;
         p.ssgHwEnv.enable = false;
         p.ssgHwPEnv.enable = false;
         p.ssgSwEnv256g.bypass = true;

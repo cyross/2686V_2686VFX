@@ -125,6 +125,9 @@ namespace CPK
 		static inline const juce::String fb7 = "_FB7";
 		static inline const juce::String fb8 = "_FB8";
 
+		// OP24 のフィードバック (4.5.0)。後ろにオペレーターの番号 (1 から) を付ける
+		static inline const juce::String fbPrefix = "_FB";
+
 		static inline const juce::String tl = "_TL";
 
 		static inline const juce::String ar = "_AR";

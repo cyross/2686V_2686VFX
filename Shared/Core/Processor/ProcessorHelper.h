@@ -199,15 +199,8 @@ namespace PrHelper {
 	}
 
 	static inline void setupOp24AlgFbPtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsOp24AlgFb& ptPtrs) {
-		ptPtrs.alg = apvts.getRawParameterValue(prefix + CPK::Fm::alg);
-		ptPtrs.fb1 = apvts.getRawParameterValue(prefix + CPK::Fm::fb1);
-		ptPtrs.fb2 = apvts.getRawParameterValue(prefix + CPK::Fm::fb2);
-		ptPtrs.fb3 = apvts.getRawParameterValue(prefix + CPK::Fm::fb3);
-		ptPtrs.fb4 = apvts.getRawParameterValue(prefix + CPK::Fm::fb4);
-		ptPtrs.fb5 = apvts.getRawParameterValue(prefix + CPK::Fm::fb5);
-		ptPtrs.fb6 = apvts.getRawParameterValue(prefix + CPK::Fm::fb6);
-		ptPtrs.fb7 = apvts.getRawParameterValue(prefix + CPK::Fm::fb7);
-		ptPtrs.fb8 = apvts.getRawParameterValue(prefix + CPK::Fm::fb8);
+		for (size_t i = 0; i < ptPtrs.fb.size(); ++i)
+			ptPtrs.fb[i] = apvts.getRawParameterValue(prefix + CPK::Fm::fbPrefix + juce::String((int)i + 1));
 	}
 
 	static inline void setupAdsrAmpEnvPtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsAdsrAmpEnv& ptPtrs){
@@ -920,15 +913,7 @@ namespace PrHelper {
 	}
 
 	static inline void applyOp24AlgFb(PrPtrsOp24AlgFb& ptPtrs, Op24AlgFbParams& params) {
-		params.algorithm = getInt(ptPtrs.alg);
-		params.feedback1 = getInt(ptPtrs.fb1);
-		params.feedback2 = getInt(ptPtrs.fb2);
-		params.feedback3 = getInt(ptPtrs.fb3);
-		params.feedback4 = getInt(ptPtrs.fb4);
-		params.feedback5 = getInt(ptPtrs.fb5);
-		params.feedback6 = getInt(ptPtrs.fb6);
-		params.feedback7 = getInt(ptPtrs.fb7);
-		params.feedback8 = getInt(ptPtrs.fb8);
+		for (size_t i = 0; i < ptPtrs.fb.size(); ++i) params.feedback[i] = (float)getInt(ptPtrs.fb[i]);
 	}
 
 	static inline void applyAdsrAmpEnv(PrPtrsAdsrAmpEnv& ptPtrs, AmpAdsrParams& params){
@@ -3812,61 +3797,16 @@ namespace PrHelper {
 		);
 	}
 
-	static inline void addOp24AlgFbParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName, int maxAlg, int initAlg) {
-		PrHelper::addInt(
-			layout,
-			prefix + CPK::Fm::alg,
-			prefixName + CPN::Fm::alg,
-			CPV::Alg::min, maxAlg, initAlg
-		);
-		PrHelper::addFloat(
-			layout,
-			prefix + CPK::Fm::fb1,
-			prefixName + CPN::Fm::fb1,
-			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
-		);
-		PrHelper::addFloat(
-			layout,
-			prefix + CPK::Fm::fb2,
-			prefixName + CPN::Fm::fb2,
-			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
-		);
-		PrHelper::addFloat(
-			layout,
-			prefix + CPK::Fm::fb3,
-			prefixName + CPN::Fm::fb3,
-			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
-		);
-		PrHelper::addFloat(
-			layout,
-			prefix + CPK::Fm::fb4,
-			prefixName + CPN::Fm::fb4,
-			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
-		);
-		PrHelper::addFloat(
-			layout,
-			prefix + CPK::Fm::fb5,
-			prefixName + CPN::Fm::fb5,
-			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
-		);
-		PrHelper::addFloat(
-			layout,
-			prefix + CPK::Fm::fb6,
-			prefixName + CPN::Fm::fb6,
-			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
-		);
-		PrHelper::addFloat(
-			layout,
-			prefix + CPK::Fm::fb7,
-			prefixName + CPN::Fm::fb7,
-			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
-		);
-		PrHelper::addFloat(
-			layout,
-			prefix + CPK::Fm::fb8,
-			prefixName + CPN::Fm::fb8,
-			CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
-		);
+	// OP24 は ALG を持たず、マトリックスだけで組む (4.5.0)。フィードバックはオペレーターの数だけ
+	static inline void addOp24AlgFbParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName, int ops) {
+		for (int i = 0; i < ops; ++i) {
+			PrHelper::addFloat(
+				layout,
+				prefix + CPK::Fm::fbPrefix + juce::String(i + 1),
+				prefixName + CPN::Fm::fb + juce::String(i + 1),
+				CPV::Op24Fb::min, CPV::Op24Fb::max, CPV::Op24Fb::initial
+			);
+		}
 	}
 
 	// interpInitial は INTERP の初期値。3.6.0 より前の音をそのまま保つため、

@@ -31,17 +31,10 @@ struct CopyOpzx7Base {
 	float feedback8;
 };
 
+// OP24 は ALG を持たず、フィードバックはオペレーターの数 (24) だけ (4.5.0)
 struct CopyOp24Base {
 	float level;
-	int algorithm;
-	float feedback1;
-	float feedback2;
-	float feedback3;
-	float feedback4;
-	float feedback5;
-	float feedback6;
-	float feedback7;
-	float feedback8;
+	std::array<float, 24> feedback{};
 };
 
 struct CopyKSOpn {

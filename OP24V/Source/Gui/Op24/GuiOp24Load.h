@@ -29,8 +29,8 @@ namespace Op24LoadGuiText
 	static inline const I18n::Text features{ u8"各種機能の有効/無効", u8"Features on/off" };
 	static inline const I18n::Text envelopes{ u8"AMP ENV 以外のエンベロープ", u8"Envelopes other than AMP ENV" };
 	static inline const I18n::Text envelopesTooltip{
-		u8"切ると、チャンネル・オペレーターを問わず、PITCH ENV・SSG SW ENV・SSG SW PITCH ENV・SSG HW ENV・SSG HW PITCH ENV・PARAM ENV[256]・ALG ENV・TL ENV を鳴らさない",
-		u8"When off, PITCH ENV, SSG SW ENV, SSG SW PITCH ENV, SSG HW ENV, SSG HW PITCH ENV, PARAM ENV[256], ALG ENV and TL ENV are not played, on channels and operators alike" };
+		u8"切ると、チャンネル・オペレーターを問わず、PITCH ENV・SSG SW ENV・SSG SW PITCH ENV・SSG HW ENV・SSG HW PITCH ENV・PARAM ENV[256]・TL ENV を鳴らさない",
+		u8"When off, PITCH ENV, SSG SW ENV, SSG SW PITCH ENV, SSG HW ENV, SSG HW PITCH ENV, PARAM ENV[256] and TL ENV are not played, on channels and operators alike" };
 	static inline const I18n::Text sequencers{ u8"シーケンサー", u8"Sequencers" };
 	static inline const I18n::Text sequencersTooltip{
 		u8"切ると、TAP AMP / PITCH / PARAM SEQUENCER を鳴らさない",
@@ -61,6 +61,18 @@ namespace Op24LoadGuiText
 		u8"Voices using LFOs, envelopes other than AMP ENV and PITCH ENV, modulators, PARAM ENV, ARP, non-linear curves, mono, play delay, PCM or WT play on the CPU as before\n"
 		u8"- GPU maths (sin and so on) rounds differently from the CPU, so the output does not match the CPU sample for sample\n"
 		u8"- Turning it on or off stops the notes that are sounding" };
+	static inline const I18n::Text threads{ u8"CPUスレッド数", u8"CPU threads" };
+	static inline const I18n::Text threadsTooltip{
+		u8"声を、いくつの CPU スレッドで分けて鳴らすか。1 はこれまでと同じ (オーディオスレッドだけで鳴らす)。\n"
+		u8"・パッチには入れず、このプラグインの設定として持つ。選べるのは、この PC の論理プロセッサーの数まで\n"
+		u8"・同時に鳴っている声が多いほど効く。1 声だけのときは変わらない\n"
+		u8"・GPU で鳴らす声は分けない\n"
+		u8"・声を足す順が変わるので、1 のときと 1 サンプルずつは一致しない",
+		u8"How many CPU threads share the work of playing voices. 1 is the same as before (only the audio thread plays them).\n"
+		u8"- This is a setting of this plugin, not part of the patch. You can choose up to the number of logical processors on this PC\n"
+		u8"- The more voices sound at once, the more it helps. A single voice plays the same\n"
+		u8"- Voices played on the GPU are not shared out\n"
+		u8"- Voices are summed in a different order, so the output does not match 1 thread sample for sample" };
 	static inline const I18n::Text gpuReady{ u8"検出GPU: ", u8"Detected GPU: " };
 	static inline const I18n::Text gpuUnavailable{ u8"GPU は使えない: ", u8"GPU unavailable: " };
 }
@@ -84,7 +96,7 @@ public:
 	void setup(juce::Component& parent, const juce::Font& toggleFont, int& tabOrder);
 
 	// 大区分「負荷軽減設定」(閉じた状態で始める) の中に、1 行目に負荷軽減モードとその上限、
-	// 2 行目に使う機能、3 行目に GPU を並べる。area の上から使う
+	// 2 行目に使う機能、3 行目に GPU、4 行目に CPU スレッド数を並べる。area の上から使う
 	void layout(juce::Rectangle<int>& area);
 
 	// プロセッサの値を映す
@@ -111,6 +123,9 @@ private:
 	// GPU を利用 (4.5.0)。NVIDIA の RTX が無ければ切ったまま押せない
 	GuiToggleButton gpuToggle;
 	GuiLabel gpuStatusLabel;
+
+	// CPU スレッド数 (4.5.0)。この PC の論理プロセッサーの数まで選べる
+	GuiComboBox threadsSelector;
 
 	// 負荷軽減モードを入れているあいだは上限を選べ、ユニゾン以外の機能のトグルは選べない
 	// (負荷軽減モードが切るので)

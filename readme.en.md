@@ -296,12 +296,36 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - Shorter labels: "File format" → "Output file format"; the wallpaper rows (main, build process preview, 3D view) → "Wallpaper file:", "Choose a file", "Fit:"; "Folders (open/close)" → "Folders"; level meters → "Show level meters"; build process preview auto-generation → "Auto-generate"; always on top → "Keep the build process preview on top"; play when built → "Play as soon as it is built"; hardware rates and DT → "Match FM rates and DT to the hardware"; N88-BASIC(86) → "Show some FM parameters as in N88-BASIC(86)"; MUL/DET and FIX → "Apply MUL/DET and FIX in real time"; file browser auto-generation → "Auto-generate all previews"; "Run OPZX7 (OP24) in light mode" → "Load reduction mode"; "GPU:" → "Detected GPU:"
   - 2686VFX has three: Wallpaper (main), Display and Frame rates (TAP SEQUENCER only)
   - All plugins
+- **OP24V: SETTINGS has "CPU threads" under Load reduction**
+  - Chooses how many CPU threads, the audio thread included, share the work of playing voices. You can choose from 1 up to the number of logical processors on this PC (at most 32)
+  - The default is 1. While it is 1, no other thread is created and everything sounds as before
+  - This is a setting of the plugin, not part of the patch (the same patch opened on another PC plays with that PC's settings)
+  - The more voices sound at once, the more it helps. Voices played on the GPU are not shared out; the audio thread plays them
+  - Voices are summed in a different order, so the output does not match 1 thread sample for sample (comparing a chord, the difference stays below 0.0001)
+  - Threads are created and stopped when you choose a value, when settings are loaded and when playback is prepared, never while sound is being made
+- **OP24V: OP24 has 24 operators, and its algorithm is built with the matrix only**
+  - The operator count went from 8 to 24. The operator sections are laid out 8 across and 3 down
+  - The fixed algorithms (130 of them) and the switch between them and the matrix are gone. The algorithm matrix is always used. "Edit" next to the diagram opens the 24 × 24 matrix
+  - ALG ENV is gone (it switched between fixed algorithms)
+  - There are 24 feedbacks as well
+  - OP copy FROM and TO can be any of OP1–24 (until now only OP1–6 could be chosen)
+  - A new patch starts with OP1–4 as carriers (the same as the old default algorithm 15)
+  - FM TO fills the operators the source chip does not have (OP5–24 for a 4-operator chip) so that they stay silent
+  - CURVE still holds operator curves for OP1–8 only. OP9–24 use the curve of the OP in the same column of the 8 × 3 layout (OP9 and OP17 use OP1's, OP16 and OP24 use OP8's)
+  - Number keys still select OP1–8 only
+  - The build process preview window shows operators up to OP8
+- **OPZX7: OP copy FROM and TO could only be OP1–6; they can now be any of OP1–8**
+  - 2686V, 2686VLight and OPZX7S
+- **(For developers) Shared limits raised for the 24-operator OP24**
+  - The per-operator set limit used by PARAM ENV and others (`ParamMod::maxOps`) went from 8 to 24
+  - The algorithm matrix state (`FmAlgState`) and its diagram hold up to 24 operators. Only `numOps` entries are used, so the saved form for chips with 8 operators or fewer is unchanged
+  - All plugins
 - **(For developers) OP24V is now part of the build**
   - `OP24V` is registered in the top-level `CMakeLists.txt`, so its VST3 and Standalone build
   - So that OP24 can grow into a chip of its own, apart from OPZX7, the OPZX7 code in Shared (the synth core, GPU playback, processor, DETUNE, LFO, AMP ENV, and the LFO and FM TO components) was copied wholesale under Op24 names. For now it sounds the same as OPZX7
   - The shared parameter definitions, saving code and copy structures also have Op24 copies of their OPZX7 entries, and the parameters passed to the synth gained `op24`
   - Exported LFO files use the `.lfoOp24` extension
-  - OP24V is part of the GUI tests too (`GuiTests_OP24V`). Tests that go through the FM chips, and the test that finds unused OPs in the 8-operator matrix, check OP24 as well
+  - OP24V is part of the GUI tests too (`GuiTests_OP24V`). Tests that go through the FM chips, and the test that finds unused OPs in the matrix, check OP24 as well
 - **The version is now 4.5.0**
 
 ### 3-0-2. What v4.4.1 adds and changes

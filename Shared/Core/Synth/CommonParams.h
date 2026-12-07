@@ -42,20 +42,24 @@ struct QualityPcmParams {
     int nrLpf = 1;  // 1:切 2:弱 3:中 4:強
 };
 
-struct AlgMatrixParams {
-    // 0: 従来のアルゴリズム, 1: マトリックスモード
+// N はオペレーターの数。OPZX7 は 8、OP24 は 24 (4.5.0)
+template <int N>
+struct AlgMatrixParamsN {
+    // 0: 従来のアルゴリズム, 1: マトリックスモード (OP24 はマトリックスだけなので見ない)
     int mode = 0;
 
-    // キャリア指定 (OP1~OP8)
-    std::array<bool, 8> isCarrier = { false };
+    // キャリア指定
+    std::array<bool, N> isCarrier{};
 
     // モジュレータ指定 (src から dest への順方向接続 src < dest)
     // [src][dest] の形で管理
-    std::array<std::array<bool, 8>, 8> mod = { false };
+    std::array<std::array<bool, N>, N> mod{};
 
     // フィードバック指定 (src から dest への逆方向/自己接続 src >= dest)
-    std::array<std::array<bool, 8>, 8> fbMod = { false };
+    std::array<std::array<bool, N>, N> fbMod{};
 };
+
+using AlgMatrixParams = AlgMatrixParamsN<8>;
 
 struct AlgFbParams {
     // --- Algorithm ---
@@ -82,20 +86,15 @@ struct Opzx7AlgFbParams {
     AlgMatrixParams matrix; // マトリックスモードのパラメータ
 };
 
+// OP24 は決まったアルゴリズムを持たず、マトリックスだけで組む (4.5.0)
 struct Op24AlgFbParams {
-    // --- Algorithm ---
-    int algorithm = 0;
-    // --- Feedback ---
-    float feedback1 = 0.0f;
-    float feedback2 = 0.0f;
-    float feedback3 = 0.0f;
-    float feedback4 = 0.0f;
-    float feedback5 = 0.0f;
-    float feedback6 = 0.0f;
-    float feedback7 = 0.0f;
-    float feedback8 = 0.0f;
+    // オペレーターの数 (Op24PrValue::ops と同じ)
+    static constexpr int ops = 24;
 
-    AlgMatrixParams matrix; // マトリックスモードのパラメータ
+    // フィードバック。オペレーターごと
+    std::array<float, ops> feedback{};
+
+    AlgMatrixParamsN<ops> matrix;
 };
 
 struct WtModParams {

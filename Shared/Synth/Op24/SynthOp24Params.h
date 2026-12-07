@@ -17,6 +17,8 @@
 #include "Shared/Effect/Envelope/Amp/SsgSw256/EnvSsgSw256Params.h"
 #include "Shared/Effect/Envelope/Pitch/SsgSw256/EnvSsgSw256Params.h"
 
+static_assert(Op24AlgFbParams::ops == Op24PrValue::ops, "OP24 のフィードバックとマトリックスの大きさは、オペレーターの数と同じ");
+
 struct Op24Params
 {
     float level = 1.0f;
@@ -26,9 +28,6 @@ struct Op24Params
 
     Op24AlgFbParams algFb;
 
-    // ALG ENV。段の ALG を ALG の代わりに使う
-    bool algEnvEnable = false;
-    StepEnvParams algEnv;
     LfoOp24Params glLfo;
     QualityParams quality;
     UnisonParams unison;

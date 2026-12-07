@@ -106,11 +106,15 @@ AudioPlugin2686V::AudioPlugin2686V()
 
     prOp24.init(apvts, modWaveSlots, stepTables);
     prOp24.setCpuLoad(&opzx7Load);
+
+    // OP24 のマトリックスの既定 (OP1〜4 を並べて鳴らす)。状態を読み込んだら、そこで読み直す (4.5.0)
+    updateAlgMatrixCacheFromState();
     prFx.init(apvts);
     prCurve.init(apvts);
     m_curveCore.setParameters(prCurve.m_curveParams);
 
     m_synth.addSound(new SynthSound());
+    m_synth.voiceThreads = &m_op24Threads;
     for (int i = 0; i < Global::totalVoices; i++) {
         auto voice = new SynthVoice();
 
@@ -197,6 +201,10 @@ void AudioPlugin2686V::prepareToPlay(double sampleRate, int samplesPerBlock)
 
     prFx.prepare(sampleRate);
 
+    // CPU スレッド数 (4.5.0)。2 以上のときだけ、働き手のスレッドを用意する
+    m_op24Threads.reserveVoices(m_synth.getNumVoices());
+    m_op24Threads.setThreads(opzx7Load.threads, samplesPerBlock);
+
     // GPU (4.5.0)。入れているときだけ用意し、出力の遅れをホストへ知らせる。
     // 切っているときは GPU のメモリーを取らない (プラグインをいくつ立てても GPU を食わない)
     if (opzx7Load.useGpu())
@@ -216,6 +224,14 @@ void AudioPlugin2686V::syncOp24Gpu()
     suspendProcessing(true);
     m_opzx7Gpu.prepare(getSampleRate(), getBlockSize(), m_synth.getNumVoices());
     suspendProcessing(false);
+}
+
+void AudioPlugin2686V::syncOp24Threads()
+{
+    // まだ prepareToPlay が来ていなければ、そこでそろえる
+    if (getBlockSize() <= 0) return;
+
+    m_op24Threads.setThreads(opzx7Load.threads, getBlockSize());
 }
 
 // ============================================================================
@@ -291,14 +307,11 @@ void AudioPlugin2686V::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
 
 	if (m_currentParams.mode == OscMode::OP24)
 	{
-        // プラグインプロセッサから直接最新のマトリックス情報を引っ張ってくる
-        m_currentParams.op24.algFb.matrix.mode = getOp24AlgMode();
-
-        // DSP用に定義した AlgMatrixParams へ移し替える
+        // DSP用に定義した AlgMatrixParams へ移し替える。OP24 はいつもマトリックスで組む (4.5.0)
         const AlgMatrixState& guiState = getOp24AlgMatrixForAudio();
-        for (int i = 0; i < 8; ++i) {
+        for (int i = 0; i < Op24PrValue::ops; ++i) {
             m_currentParams.op24.algFb.matrix.isCarrier[i] = guiState.isCarrier[i];
-            for (int j = 0; j < 8; ++j) {
+            for (int j = 0; j < Op24PrValue::ops; ++j) {
                 // UIで設定した値をそのままDSPの配列にマッピングする
                 m_currentParams.op24.algFb.matrix.mod[i][j] = guiState.mod[i][j];
                 m_currentParams.op24.algFb.matrix.fbMod[i][j] = guiState.fbMod[i][j];
@@ -917,7 +930,8 @@ bool AudioPlugin2686V::loadEnvironment(const juce::File& file, bool tellIfLegacy
     EnvironmentReader visit{ *reader };
 
     visitEnvironment(visit);
-    opzx7Load.clamp(); // OP24 の処理の重さの設定。選べない値は既定へ戻す
+    opzx7Load.clamp(Op24VoiceThreads::hardwareThreads()); // OP24 の処理の重さの設定。選べない値は既定へ戻す
+    syncOp24Threads();
 
     // ファイルから来た値は画面の制限を通っていない。音に直に掛かるものと
     // 表を引くものだけ、ここで妥当な範囲へ丸める。
@@ -1600,18 +1614,6 @@ OscMode AudioPlugin2686V::getCurrentMode()
 // OP24 アルゴリズムマトリックス処理
 // ==============================================================================
 
-void AudioPlugin2686V::setOp24AlgMode(int mode)
-{
-    m_opzx7AlgMode.store(mode);
-    // DAWの保存データに含めるため、APVTSのプロパティとして保存
-    apvts.state.setProperty("OP24_ALG_MODE", mode, nullptr);
-}
-
-int AudioPlugin2686V::getOp24AlgMode() const
-{
-    return m_opzx7AlgMode.load();
-}
-
 void AudioPlugin2686V::setOp24AlgMatrix(const FmAlgState& state)
 {
     // 正本を書き換えて、オーディオスレッドへ渡す。ここはメッセージスレッド。
@@ -1619,22 +1621,22 @@ void AudioPlugin2686V::setOp24AlgMatrix(const FmAlgState& state)
     publishAlgMatrix();
 
     // 状態を 1 と 0 の文字列にシリアライズしてAPVTSに保存
-    // 例: キャリア "10000000" / モジュレータ "010000000010..."
+    // 例: キャリア "1111000…" (オペレーターの数) / モジュレータ "0100…" (オペレーターの数の 2 乗)
     juce::String cStr;
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < Op24PrValue::ops; ++i) {
         cStr += state.isCarrier[i] ? "1" : "0";
     }
 
     juce::String mStr;
-    for (int i = 0; i < 8; ++i) {
-        for (int j = 0; j < 8; ++j) {
+    for (int i = 0; i < Op24PrValue::ops; ++i) {
+        for (int j = 0; j < Op24PrValue::ops; ++j) {
             mStr += state.mod[i][j] ? "1" : "0";
         }
     }
 
     juce::String fStr;
-    for (int i = 0; i < 8; ++i) {
-        for (int j = 0; j < 8; ++j) {
+    for (int i = 0; i < Op24PrValue::ops; ++i) {
+        for (int j = 0; j < Op24PrValue::ops; ++j) {
             fStr += state.fbMod[i][j] ? "1" : "0";
         }
     }
@@ -1672,26 +1674,26 @@ const FmAlgState& AudioPlugin2686V::getOp24AlgMatrixForAudio()
 
 void AudioPlugin2686V::updateAlgMatrixCacheFromState()
 {
-    // プロジェクトのロード時やプリセット読み込み時に呼ばれる想定
-    if (apvts.state.hasProperty("OP24_ALG_MODE")) {
-        m_opzx7AlgMode.store((int)apvts.state.getProperty("OP24_ALG_MODE"));
-    }
+    // プロジェクトのロード時やプリセット読み込み時に呼ばれる想定。
+    // 書かれていなければ、OP1〜4 を並べて鳴らす (4.5.0 まで既定だった ALG 15 と同じ繋ぎ方)
+    const int ops = Op24PrValue::ops;
+    const juce::String zeros = juce::String::repeatedString("0", ops * ops);
 
-    juce::String cStr = apvts.state.getProperty("OP24_ALG_MATRIX_C", "00000000").toString();
-    juce::String mStr = apvts.state.getProperty("OP24_ALG_MATRIX_M", "0000000000000000000000000000000000000000000000000000000000000000").toString();
-    juce::String fStr = apvts.state.getProperty("OP24_ALG_MATRIX_F", "0000000000000000000000000000000000000000000000000000000000000000").toString();
+    juce::String cStr = apvts.state.getProperty("OP24_ALG_MATRIX_C", "1111" + juce::String::repeatedString("0", ops - 4)).toString();
+    juce::String mStr = apvts.state.getProperty("OP24_ALG_MATRIX_M", zeros).toString();
+    juce::String fStr = apvts.state.getProperty("OP24_ALG_MATRIX_F", zeros).toString();
 
     // メンバ変数の初期化サイズを設定
-    m_opzx7AlgMatrixState.numOps = Op24PrValue::ops; // OP24用なので一旦8固定
+    m_opzx7AlgMatrixState.numOps = ops;
 
     // 文字列から構造体へ復元
-    for (int i = 0; i < 8 && i < cStr.length(); ++i) {
+    for (int i = 0; i < ops && i < cStr.length(); ++i) {
         m_opzx7AlgMatrixState.isCarrier[i] = (cStr[i] == '1');
     }
 
-    for (int i = 0; i < 8; ++i) {
-        for (int j = 0; j < 8; ++j) {
-            int index = i * 8 + j;
+    for (int i = 0; i < ops; ++i) {
+        for (int j = 0; j < ops; ++j) {
+            int index = i * ops + j;
             if (index < mStr.length()) m_opzx7AlgMatrixState.mod[i][j] = (mStr[index] == '1');
             if (index < fStr.length()) m_opzx7AlgMatrixState.fbMod[i][j] = (fStr[index] == '1');
         }
@@ -1792,14 +1794,12 @@ SynthParams AudioPlugin2686V::buildRenderParams()
 
     if (params.mode == OscMode::OP24)
     {
-        params.op24.algFb.matrix.mode = getOp24AlgMode();
-
         const AlgMatrixState& guiState = getOp24AlgMatrixForAudio();
 
-        for (int i = 0; i < 8; ++i) {
+        for (int i = 0; i < Op24PrValue::ops; ++i) {
             params.op24.algFb.matrix.isCarrier[i] = guiState.isCarrier[i];
 
-            for (int j = 0; j < 8; ++j) {
+            for (int j = 0; j < Op24PrValue::ops; ++j) {
                 params.op24.algFb.matrix.mod[i][j] = guiState.mod[i][j];
                 params.op24.algFb.matrix.fbMod[i][j] = guiState.fbMod[i][j];
             }

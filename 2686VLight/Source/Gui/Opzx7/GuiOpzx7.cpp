@@ -854,7 +854,7 @@ void GuiOpzx7::setup()
         };
 
     copyOpFromSlider.setup({ .parent = mainGroup.contentCanvas, .title = "FROM", .isReset = false });
-    copyOpFromSlider.setRange(1.0, 6.0, 1.0);
+    copyOpFromSlider.setRange(1.0, (double)Opzx7PrValue::ops, 1.0);
     copyOpFromSlider.setNumDecimalPlacesToDisplay(0);
     copyOpFromSlider.setValue(1, juce::sendNotification);
     copyOpFromSlider.setWantsKeyboardFocus(true);
@@ -867,7 +867,7 @@ void GuiOpzx7::setup()
         };
 
     copyOpToSlider.setup({ .parent = mainGroup.contentCanvas, .title = "TO", .isReset = false });
-    copyOpToSlider.setRange(1.0, 6.0, 1.0);
+    copyOpToSlider.setRange(1.0, (double)Opzx7PrValue::ops, 1.0);
     copyOpToSlider.setNumDecimalPlacesToDisplay(0);
     copyOpToSlider.setValue(2, juce::sendNotification);
     copyOpToSlider.setWantsKeyboardFocus(true);

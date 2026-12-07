@@ -25,7 +25,7 @@ static const int switchW = 84;
 static const int switchH = 16;
 static const int switchGapH = 2;
 
-// オペレータのテーマカラー（最大8色）
+// オペレータのテーマカラー（8 色。OP9 からはまた OP1 の色に戻る）
 // OP8 は地の暗さに沈んで番号が読みにくかったので、白へ 0.3 寄せてある。
 static juce::Colour opColor(size_t index)
 {
@@ -84,8 +84,9 @@ void GuiFmAlgGraph::paint(juce::Graphics& g) {
 
     g.fillAll(GuiColor::AlgRouting::GraphBg);
 
-    std::array<juce::Point<float>, 8> pos;
-    std::array<int, 8> depths;
+    // OP24 の 24 オペレーターまで入る大きさにしておく (4.5.0)
+    std::array<juce::Point<float>, FmAlgState::maxOps> pos;
+    std::array<int, FmAlgState::maxOps> depths;
     depths.fill(-1);
 
     // 1. キャリア（出力ノード）を Depth 0 とする
@@ -95,7 +96,7 @@ void GuiFmAlgGraph::paint(juce::Graphics& g) {
 
     // 2. 出力から逆に辿って（dest -> src）深さを計算する
     bool changed = true;
-    int maxIter = 10;
+    int maxIter = state.numOps + 2; // 直列につないだときの段の数より多く回す
     while (changed && maxIter-- > 0) {
         changed = false;
         for (int dest = 0; dest < state.numOps; ++dest) {
@@ -131,7 +132,7 @@ void GuiFmAlgGraph::paint(juce::Graphics& g) {
     }
 
     // 4. 深さごとにノードを振り分け
-    std::vector<int> nodesAtDepth[8];
+    std::array<std::vector<int>, FmAlgState::maxOps> nodesAtDepth;
     int maxDepth = 0;
     for (int i = 0; i < state.numOps; ++i) {
         int d = depths[i];

@@ -15,7 +15,7 @@ R"CL(
 #pragma OPENCL EXTENSION cl_khr_fp64 : enable
 #pragma OPENCL FP_CONTRACT OFF
 
-#define OPS 8
+#define OPS 24
 #define MAX_SEGMENTS 16
 
 #define FLAG_START 1

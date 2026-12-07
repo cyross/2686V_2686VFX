@@ -73,8 +73,7 @@ class GuiOp24 : public GuiBase
 
     GuiCategoryLabel algFbCat;
 
-    // AlgMatrix
-    GuiComboBox algModeSelector;
+    // AlgMatrix。OP24 は決まったアルゴリズムを持たず、いつもマトリックスで組む (4.5.0)
     GuiFmAlgMatrix algMatrixComp;
     GuiFmAlgGraph algGraphComp;
 
@@ -83,11 +82,7 @@ class GuiOp24 : public GuiBase
     GuiTextButton algMatrixEditBtn;
     GuiFmAlgMatrixDialog algMatrixDialog;
 
-    // 従来のアルゴリズム図用のグラフコンポーネント (画像から置き換え)
-    GuiFmAlgGraph algStaticGraphComp;
-
     // Global
-    GuiComboBox algSelector;
     NormalSeparator algFbSep;
     // オペレータごとにつまみを並べる代わりに、対象を選ぶつまみと値のつまみを
     // 1 組ずつ置く。選んでいない OP の値は帯へまとめて描く。
@@ -316,8 +311,6 @@ class GuiOp24 : public GuiBase
     // TAP PARAM SEQUENCER (オペレーター)。そのオペレーターのパラメータを打鍵ごとに置き換える
     GuiComponentTapParam opTapParam;
 
-    // ALG ENV。ALGORITHM/FEEDBACK の FEEDBACK の下
-    GuiComponentAlgEnv algEnv;
     GuiComponentSsgHwEnv ssgHwEnvOp;
     GuiComponentWtMod wtModOp;
 
@@ -369,6 +362,13 @@ class GuiOp24 : public GuiBase
 
     // 上に並ぶ絵。オペレータの数だけ置く。
     std::array<GuiTargetCell, Op24PrValue::ops> cells;
+
+    // GuiTargetCell は既定の作り方を持たないので、オペレーターの数だけ並べて作る
+    template <size_t... Is>
+    static std::array<GuiTargetCell, sizeof...(Is)> makeCells(const GuiContext& context, std::index_sequence<Is...>)
+    {
+        return { ((void)Is, GuiTargetCell(context))... };
+    }
 
     // 4.0.0: TARGET の大きな枠。指している小さな枠を写す
     GuiTargetCell bigCell;
@@ -501,7 +501,6 @@ public:
     void updateWsPreview();
     void updateCellWs(int opIndex);
     void fillWsPreview(GuiWavePreview& preview, int opIndex);
-    void updateAlgorithmDisplay();
     void updateAlgorithmMatrixDisplay();
     void updateRgDisplayAsOp(bool rgMode);
     void updatePresetName(const juce::String& name);

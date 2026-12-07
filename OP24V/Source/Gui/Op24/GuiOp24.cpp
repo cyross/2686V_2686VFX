@@ -44,138 +44,6 @@ namespace
 #include "../../Core/Processor/PluginProcessorStateKey.h"
 #include "../../Core/Gui/GuiPluginContext.h"
 
-static std::vector<SelectItem> opzx7AlgItems = {
-    {.name = "000: <OPX-00> / 4OP", .value = 1 },
-    {.name = "001: <OPX-01> / 4OP", .value = 2 },
-    {.name = "002: <OPX-02> / 4OP", .value = 3 },
-    {.name = "003: <OPX-03> / 4OP", .value = 4 },
-    {.name = "004: <OPX-04> / 4OP", .value = 5 },
-    {.name = "005: <OPX-05> / 4OP", .value = 6 },
-    {.name = "006: <OPX-06> / 2OPx2", .value = 7 },
-    {.name = "007: <OPX-07> / 2OPx2", .value = 8 },
-    {.name = "008: <OPX-08> / 4OP", .value = 9 },
-    {.name = "009: <OPX-09> / 4OP", .value = 10 },
-    {.name = "010: <OPX-10> / 4OP", .value = 11 },
-    {.name = "011: <OPX-11> / 4OP", .value = 12 },
-    {.name = "012: <OPX-12> / 4OP", .value = 13 },
-    {.name = "013: <OPX-13> / 4OP", .value = 14 },
-    {.name = "014: <OPX-14> / 4OP", .value = 15 },
-    {.name = "015: <OPX-15> / 4OP", .value = 16 },
-    {.name = "016: <OPX-16> / 3OP", .value = 17 },
-    {.name = "017: <OPX-17> / 3OP", .value = 18 },
-    {.name = "018: <OPX-18> / 3OP", .value = 19 },
-    {.name = "019: <OPX-19> / 3OP", .value = 20 },
-    {.name = "020: <OPX-20> / 3OP", .value = 21 },
-    {.name = "021: <OPX-21> / 3OP", .value = 22 },
-    {.name = "022: <OPX-22> / 3OP", .value = 23 },
-    {.name = "023: <OPX-23> / 3OP", .value = 24 },
-    {.name = "024: <OPX-24> / 2OP", .value = 25 },
-    {.name = "025: <OPX-25> / 2OP", .value = 26 },
-    {.name = "026: <OPX-26> / 2OP", .value = 27 },
-    {.name = "027: <OPX-27> / 2OP", .value = 28 },
-    {.name = "028: <MA7-00> / 2OP", .value = 29 },
-    {.name = "029: <MA7-01> / 2OP", .value = 30 },
-    {.name = "030: <MA7-02> / 2OPx2", .value = 31 },
-    {.name = "031: <MA7-03> / 4OP", .value = 32 },
-    {.name = "032: <MA7-04> / 4OP", .value = 33 },
-    {.name = "033: <MA7-05> / 2OPx2", .value = 34 },
-    {.name = "034: <MA7-06> / 4OP", .value = 35 },
-    {.name = "035: <MA7-07> / 4OP", .value = 36 },
-    {.name = "036: <OPS-00> / 6OP", .value = 37 },
-    {.name = "037: <OPS-01> / 6OP", .value = 38 },
-    {.name = "038: <OPS-02> / 3OPx2", .value = 39 },
-    {.name = "039: <OPS-03> / 3OPx2", .value = 40 },
-    {.name = "040: <OPS-04> / 2OPx3", .value = 41 },
-    {.name = "041: <OPS-05> / 2OPx3", .value = 42 },
-    {.name = "042: <OPS-06> / 6OP", .value = 43 },
-    {.name = "043: <OPS-07> / 6OP", .value = 44 },
-    {.name = "044: <OPS-08> / 6OP", .value = 45 },
-    {.name = "045: <OPS-09> / 6OP", .value = 46 },
-    {.name = "046: <OPS-10> / 6OP", .value = 47 },
-    {.name = "047: <OPS-11> / 6OP", .value = 48 },
-    {.name = "048: <OPS-12> / 6OP", .value = 49 },
-    {.name = "049: <OPS-13> / 6OP", .value = 50 },
-    {.name = "050: <OPS-14> / 6OP", .value = 51 },
-    {.name = "051: <OPS-15> / 6OP", .value = 52 },
-    {.name = "052: <OPS-16> / 6OP", .value = 53 },
-    {.name = "053: <OPS-17> / 6OP", .value = 54 },
-    {.name = "054: <OPS-18> / 6OP", .value = 55 },
-    {.name = "055: <OPS-19> / 6OP", .value = 56 },
-    {.name = "056: <OPS-20> / 6OP", .value = 57 },
-    {.name = "057: <OPS-21> / 6OP", .value = 58 },
-    {.name = "058: <OPS-22> / 6OP", .value = 59 },
-    {.name = "059: <OPS-23> / 6OP", .value = 60 },
-    {.name = "060: <OPS-24> / 6OP", .value = 61 },
-    {.name = "061: <OPS-25> / 6OP", .value = 62 },
-    {.name = "062: <OPS-26> / 6OP", .value = 63 },
-    {.name = "063: <OPS-27> / 6OP", .value = 64 },
-    {.name = "064: <OPS-28> / 6OP", .value = 65 },
-    {.name = "065: <OPS-29> / 6OP", .value = 66 },
-    {.name = "066: <OPS-30> / 6OP", .value = 67 },
-    {.name = "067: <OPS-31> / 6OP", .value = 68 },
-    {.name = "068: <OP24-000> / 1OP", .value = 69 },
-    {.name = "069: <OP24-001> / 1OPx2", .value = 70 },
-    {.name = "070: <OP24-002> / 2OPx2", .value = 71 },
-    {.name = "071: <OP24-003> / 4OP", .value = 72 },
-    {.name = "072: <OP24-004> / 6OP", .value = 73 },
-    {.name = "073: <OP24-005> / 6OP", .value = 74 },
-    {.name = "074: <OP24-006> / 6OP", .value = 75 },
-    {.name = "075: <OP24-007> / 6OP", .value = 76 },
-    {.name = "076: <OP24-008> / 6OP", .value = 77 },
-    {.name = "077: <OP24-009> / 6OP", .value = 78 },
-    {.name = "078: <OP24-010> / 5OP", .value = 79 },
-    {.name = "079: <OP24-011> / 5OP", .value = 80 },
-    {.name = "080: <OP24-012> / 5OP", .value = 81 },
-    {.name = "081: <OP24-013> / 5OP", .value = 82 },
-    {.name = "082: <OP24-014> / 5OP", .value = 83 },
-    {.name = "083: <OP24-015> / 5OP", .value = 84 },
-    {.name = "084: <OP24-016> / 5OP", .value = 85 },
-    {.name = "085: <OP24-017> / 5OP", .value = 86 },
-    {.name = "086: <OP24-018> / 5OP", .value = 87 },
-    {.name = "087: <OP24-019> / 5OP", .value = 88 },
-    {.name = "088: <OP24-020> / 5OP", .value = 89 },
-    {.name = "089: <OP24-021> / 5OP", .value = 90 },
-    {.name = "090: <OP24-022> / 5OP", .value = 91 },
-    {.name = "091: <OP24-023> / 5OP", .value = 92 },
-    {.name = "092: <OP24-024> / 5OP", .value = 93 },
-    {.name = "093: <OP24-025> / 5OP", .value = 94 },
-    {.name = "094: <OP24-026> / 5OP", .value = 95 },
-    {.name = "095: <OP24-027> / 5OP", .value = 96 },
-    {.name = "096: <OP24-028> / 5OP", .value = 97 },
-    {.name = "097: <OP24-029> / 5OP", .value = 98 },
-    {.name = "098: <OP24-030> / 5OP", .value = 99 },
-    {.name = "099: <OP24-031> / 5OP", .value = 100 },
-    { .name = "100: <OP24-032> / 5OP", .value = 101 },
-    { .name = "101: <OP24-033> / 5OP", .value = 102 },
-    { .name = "102: <OP24-034> / 5OP", .value = 103 },
-    { .name = "103: <OP24-035> / 5OP", .value = 104 },
-    { .name = "104: <OP24-036> / 5OP", .value = 105 },
-    { .name = "105: <OP24-037> / 5OP", .value = 106 },
-    { .name = "106: <OP24-038> / 5OP", .value = 107 },
-    { .name = "107: <OP24-039> / 5OP", .value = 108 },
-    { .name = "108: <OP24-040> / 5OP", .value = 109 },
-    { .name = "109: <OP24-041> / 5OP", .value = 110 },
-    { .name = "110: <OP24-042> / 5OP", .value = 111 },
-    { .name = "111: <OP24-043> / 5OP", .value = 112 },
-    { .name = "112: <OP24-044> / 5OP", .value = 113 },
-    { .name = "113: <OP24-045> / 3OP", .value = 114 },
-    { .name = "114: <OP24-046> / 4OP", .value = 115 },
-    { .name = "115: <OP24-047> / 7OP", .value = 116 },
-    { .name = "116: <OP24-048> / 7OP", .value = 117 },
-    { .name = "117: <OP24-049> / 7OP", .value = 118 },
-    { .name = "118: <OP24-050> / 7OP", .value = 119 },
-    { .name = "119: <OP24-051> / 7OP", .value = 120 },
-    { .name = "120: <OP24-052> / 7OP", .value = 121 },
-    { .name = "121: <OP24-053> / 7OP", .value = 122 },
-    { .name = "122: <OP24-054> / 8OP", .value = 123 },
-    { .name = "123: <OP24-055> / 8OP", .value = 124 },
-    { .name = "124: <OP24-056> / 8OP", .value = 125 },
-    { .name = "125: <OP24-057> / 8OP", .value = 126 },
-    { .name = "126: <OP24-058> / 8OP", .value = 127 },
-    { .name = "127: <OP24-059> / 8OP", .value = 128 },
-    { .name = "128: <OP24-060> / 8OP", .value = 129 },
-    { .name = "129: <OP24-061> / 8OP", .value = 130 },
-};
 
 static std::vector<SelectItem> multems = {
     { .name = " 0: x  0.5",    .value =  1 },
@@ -354,28 +222,16 @@ static std::vector<SelectItem> ksCurveItems = {
     {.name = "3: +LIN", .value = 4 }
 };
 
-// 言語で名前が変わるので、静的な置き場には持たない。プログラムが
-// 始まる前に作ると、言語が決まる前の文字列で固まってしまう。
-static std::vector<SelectItem> algModeItems()
-{
-    return {
-        {.name = I18n::pick(u8"0: 組み込みアルゴリズム", u8"0: Built-in algorithm"), .value = 1 },
-        {.name = I18n::pick(u8"1: アルゴリズムマトリックス", u8"1: Algorithm matrix"), .value = 2 }
-    };
-}
-
 GuiOp24::GuiOp24(const GuiContext& context) :
     GuiBase(context),
     mainGroup(context),
     presetName(context),
     algFbCat(context),
-    algModeSelector(context),
     algMatrixComp(context, Op24PrValue::ops), // 引数でオペレータ数を渡す
     algMatrixEditBtn(context),
     algMatrixDialog(algMatrixComp, Op24PrValue::ops),
     levelComponent(context),
     qualityComponent(context),
-    algSelector(context),
     algFbSep(context),
     feedbackTarget(context),
     feedbackSlider(context),
@@ -519,7 +375,6 @@ GuiOp24::GuiOp24(const GuiContext& context) :
         wtAmpModOp(context),
         opParamEnv(context, GuiComponentParamEnv::opSpec(ParamModCatalog::opzx7(), 63.0f)),
         opTapParam(context, ParamModCatalog::opzx7(), true),
-        algEnv(context, Op24PrValue::algorithms),
         ssgHwEnvOp(context),
         wtModOp(context),
     catMask(context),
@@ -559,45 +414,42 @@ GuiOp24::GuiOp24(const GuiContext& context) :
     graphBtnSsg256(context),
     graphBtnSsgP256(context),
     graphBtnParam(context),
-    cells{ GuiTargetCell(context), GuiTargetCell(context), GuiTargetCell(context), GuiTargetCell(context), GuiTargetCell(context), GuiTargetCell(context), GuiTargetCell(context), GuiTargetCell(context) },
+    cells(makeCells(context, std::make_index_sequence<Op24PrValue::ops>{})),
     bigCell(context)
 {
     setFocusContainerType(FocusContainerType::keyboardFocusContainer);
 
 }
 
+// フィードバックのパラメーター ID (OP1〜24。4.5.0)
+static juce::String feedbackKey(int opIndex)
+{
+    return Op24PrKey::prefix + CPK::Fm::fbPrefix + juce::String(opIndex + 1);
+}
+
 float GuiOp24::getFeedbackValue(int opIndex) const
 {
-    static const juce::String keys[] = { CPK::Fm::fb1, CPK::Fm::fb2, CPK::Fm::fb3, CPK::Fm::fb4,
-                                         CPK::Fm::fb5, CPK::Fm::fb6, CPK::Fm::fb7, CPK::Fm::fb8 };
-
     if (opIndex < 0 || opIndex >= Op24PrValue::ops) return 0.0f;
 
-    auto* v = ctx.apvts.getRawParameterValue(Op24PrKey::prefix + keys[opIndex]);
+    auto* v = ctx.apvts.getRawParameterValue(feedbackKey(opIndex));
 
     return (v != nullptr) ? v->load() : 0.0f;
 }
 
 void GuiOp24::setFeedbackValue(int opIndex, float value)
 {
-    static const juce::String keys[] = { CPK::Fm::fb1, CPK::Fm::fb2, CPK::Fm::fb3, CPK::Fm::fb4,
-                                         CPK::Fm::fb5, CPK::Fm::fb6, CPK::Fm::fb7, CPK::Fm::fb8 };
-
     if (opIndex < 0 || opIndex >= Op24PrValue::ops) return;
 
-    if (auto* p = ctx.apvts.getParameter(Op24PrKey::prefix + keys[opIndex])) {
+    if (auto* p = ctx.apvts.getParameter(feedbackKey(opIndex))) {
         p->setValueNotifyingHost(p->convertTo0to1(value));
     }
 }
 
 void GuiOp24::rebindFeedback()
 {
-    static const juce::String keys[] = { CPK::Fm::fb1, CPK::Fm::fb2, CPK::Fm::fb3, CPK::Fm::fb4,
-                                         CPK::Fm::fb5, CPK::Fm::fb6, CPK::Fm::fb7, CPK::Fm::fb8 };
-
     const int idx = juce::jlimit(0, Op24PrValue::ops - 1, (int)feedbackTarget.getValue() - 1);
 
-    feedbackSlider.getSlider().rebind(Op24PrKey::prefix + keys[idx]);
+    feedbackSlider.getSlider().rebind(feedbackKey(idx));
 
     refreshFeedbackValues();
 }
@@ -645,22 +497,8 @@ void GuiOp24::setup()
 
     algFbCat.setupHwCategory({ .parent = mainGroup.contentCanvas, .title = Op24GuiText::Category::algFb, .detailVisible = true, .enableChangeDetailVisible = true });
 
-    algModeSelector.setup({ .parent = mainGroup.contentCanvas, .id = "", .title = "Mode", .items = algModeItems(), .isReset = false });
-    algModeSelector.setWantsKeyboardFocus(true);
-    algModeSelector.setExplicitFocusOrder(++tabOrder);
-    algModeSelector.onChange = [this] {
-        int mode = algModeSelector.getSelectedItemIndex();
-
-        editorOf(ctx).resized();
-
-        pluginOf(ctx).setOp24AlgMode(mode);
-        };
-
-    int initialMode = pluginOf(ctx).getOp24AlgMode();
-    algModeSelector.setSelectedItemIndex(initialMode, juce::dontSendNotification);
-
+    // OP24 は決まったアルゴリズムを持たず、いつもマトリックスで組む (4.5.0)
     mainGroup.contentCanvas.addAndMakeVisible(&algGraphComp);
-    mainGroup.contentCanvas.addAndMakeVisible(&algStaticGraphComp);
 
     AlgMatrixState initialState = pluginOf(ctx).getOp24AlgMatrix();
     algMatrixComp.setState(initialState);
@@ -686,13 +524,6 @@ void GuiOp24::setup()
 
     algMatrixDialog.onClosed = [this] { algGraphComp.updateState(algMatrixComp.getState()); };
 
-    algSelector.setup({ .parent = mainGroup.contentCanvas, .id = code + CPK::Fm::alg, .title = Op24GuiText::Fm::alg, .items = opzx7AlgItems, .isReset = true });
-    algSelector.setWantsKeyboardFocus(true);
-    algSelector.setExplicitFocusOrder(++tabOrder);
-    algSelector.onChange = [this] {
-        updateAlgorithmDisplay();
-        };
-
     algFbSep.setupComponent(mainGroup.contentCanvas);
 
     // OP ごとにつまみを並べる代わりに、対象を選ぶつまみと値のつまみを 1 組ずつ置く。
@@ -716,11 +547,6 @@ void GuiOp24::setup()
     feedbackTarget.setValue(1, juce::dontSendNotification);
 
     rebindFeedback();
-
-    // ALG ENV。FEEDBACK の下
-    algEnv.setupComponent(mainGroup.contentCanvas, code, tabOrder, algEnv.spec(Op24PrValue::algorithms).tableKey + "_ENABLE", "Enable", true);
-    algEnv.category().onImport = [this] { algEnv.importParams(); };
-    algEnv.category().onExport = [this] { algEnv.exportParams(); };
 
     panCat.setupHwCategory({ .parent = mainGroup.contentCanvas, .title = Op24GuiText::Category::panpot, .enableChangeDetailVisible = true });
 
@@ -856,7 +682,7 @@ void GuiOp24::setup()
         };
 
     copyOpFromSlider.setup({ .parent = mainGroup.contentCanvas, .title = "FROM", .isReset = false });
-    copyOpFromSlider.setRange(1.0, 6.0, 1.0);
+    copyOpFromSlider.setRange(1.0, (double)Op24PrValue::ops, 1.0);
     copyOpFromSlider.setNumDecimalPlacesToDisplay(0);
     copyOpFromSlider.setValue(1, juce::sendNotification);
     copyOpFromSlider.setWantsKeyboardFocus(true);
@@ -869,7 +695,7 @@ void GuiOp24::setup()
         };
 
     copyOpToSlider.setup({ .parent = mainGroup.contentCanvas, .title = "TO", .isReset = false });
-    copyOpToSlider.setRange(1.0, 6.0, 1.0);
+    copyOpToSlider.setRange(1.0, (double)Op24PrValue::ops, 1.0);
     copyOpToSlider.setNumDecimalPlacesToDisplay(0);
     copyOpToSlider.setValue(2, juce::sendNotification);
     copyOpToSlider.setWantsKeyboardFocus(true);
@@ -1556,57 +1382,26 @@ void GuiOp24::layout(juce::Rectangle<int> content)
     layoutMainCategory({ .mainRect = mRect, .label = &algFbCat });
 
     // 開閉できる。閉じているあいだは中身を出さず、縦の場所も取らない。
-    // 開いているときのアルゴリズムの部品は、下でモードを見て出し分ける。
     const bool algFbOpen = algFbCat.isDetailVisible();
 
-    algModeSelector.setVisibleWithLabel(algFbOpen);
     algFbSep.setVisible(algFbOpen);
+    algGraphComp.setVisible(algFbOpen);
+    algMatrixEditBtn.setVisible(algFbOpen);
     feedbackTarget.setVisibleWithLabel(algFbOpen);
     feedbackSlider.setVisibles(algFbOpen);
     feedbackValues.setVisible(algFbOpen);
 
-    if (!algFbOpen)
-    {
-        algSelector.setVisibleWithLabel(false);
-        algStaticGraphComp.setVisible(false);
-        algGraphComp.setVisible(false);
-        algMatrixEditBtn.setVisible(false);
-        feedbackNudge.setVisibles(false);
-    }
+    if (!algFbOpen) feedbackNudge.setVisibles(false);
 
     if (algFbOpen)
     {
-        layoutMain({ .mainRect = mRect, .label = &algModeSelector.label, .component = &algModeSelector });
+        mRect.removeFromTop(Op24GuiValue::Category::paddingTop);
 
-        int currentAlgMode = algModeSelector.getSelectedItemIndex();
+        // メイングループには OP 図だけを出す。マトリックスは「編集」で開くダイアログにある
+        auto graphArea = mRect.removeFromTop(GuiFmAlgGraph::preferredHeight(Op24PrValue::ops)); // 描画領域確保
+        algGraphComp.setBounds(graphArea.reduced(10));
 
-        if (currentAlgMode == 0) {
-            // 従来のアルゴリズムモード
-            algGraphComp.setVisible(false);
-            algMatrixEditBtn.setVisible(false);
-            algSelector.setVisibleWithLabel(true);
-            algStaticGraphComp.setVisible(true);
-
-            layoutMain({ .mainRect = mRect, .label = &algSelector.label, .component = &algSelector });
-            mRect.removeFromTop(Op24GuiValue::Category::paddingTop);
-            auto graphArea = mRect.removeFromTop(GuiFmAlgGraph::preferredHeight(Op24PrValue::ops)); // 描画領域確保
-            algStaticGraphComp.setBounds(graphArea.reduced(10));
-        }
-        else {
-            // マトリックスモード
-            algSelector.setVisibleWithLabel(false);
-            algStaticGraphComp.setVisible(false);
-            algGraphComp.setVisible(true);
-            algMatrixEditBtn.setVisible(true);
-
-            mRect.removeFromTop(Op24GuiValue::Category::paddingTop);
-
-            // メイングループには OP 図だけを出す。マトリックスは「編集」で開くダイアログにある
-            auto graphArea = mRect.removeFromTop(GuiFmAlgGraph::preferredHeight(Op24PrValue::ops)); // 描画領域確保
-            algGraphComp.setBounds(graphArea.reduced(10));
-
-            layoutMain({ .mainRect = mRect, .component = &algMatrixEditBtn, .rowHeight = GuiFmAlgMatrixDialog::editButtonHeight });
-        }
+        layoutMain({ .mainRect = mRect, .component = &algMatrixEditBtn, .rowHeight = GuiFmAlgMatrixDialog::editButtonHeight });
 
         algFbSep.layoutComponent(mRect);
 
@@ -1618,10 +1413,6 @@ void GuiOp24::layout(juce::Rectangle<int> content)
 
         mRect.removeFromTop(CoreGuiValue::Category::gapBelow);
     }
-
-    // ALG ENV。FEEDBACK の下。ALGORITHM/FEEDBACK を閉じているあいだは出さない
-    algEnv.setCategoryVisible(algFbOpen);
-    algEnv.layoutComponent(mRect);
 
     // [[AMP ENV]] の大区分。閉じているあいだは、中の区分を見出しごと出さない。
     const bool ampOpen = layoutMajorCategory(ampMajorCat, mRect,
@@ -1701,7 +1492,8 @@ void GuiOp24::layout(juce::Rectangle<int> content)
     // 絵は横 4 枚ずつ並べる。オペレータが 4 の倍数でないときは、
     // 足りないところを空けたままにする (詰めると番号と場所がずれる)。
     // 4.0.0: 左に TARGET の大きな枠、右に全部の小さな枠 (横 4 枚ずつ) を並べる。
-    GuiTargetCell::layoutBigAndSmall(pageArea, bigCell, cells, Op24PrValue::ops, true, 4);
+    // 24 オペレーターは 8 列 × 3 段に並べる (4.5.0)
+    GuiTargetCell::layoutBigAndSmall(pageArea, bigCell, cells, Op24PrValue::ops, true, Op24GuiValue::cellColumns);
 
     for (int i = 0; i < Op24PrValue::ops; ++i) {
         updateOpGraph(i);
@@ -1712,14 +1504,7 @@ void GuiOp24::layout(juce::Rectangle<int> content)
 
     // 残りはすべて設定。
     layoutOpPanel(pageArea);
-    int mode = algModeSelector.getSelectedItemIndex();
-
-    if (mode == 0) {
-        updateAlgorithmDisplay();
-    }
-    else {
-        updateAlgorithmMatrixDisplay();
-    }
+    updateAlgorithmMatrixDisplay();
 }
 
 // ==============================================================================
@@ -2153,41 +1938,6 @@ void GuiOp24::updateOnWsChange()
     }
 }
 
-void GuiOp24::updateAlgorithmDisplay()
-{
-    int algIndex = algSelector.getSelectedItemIndex();
-
-    if (algIndex < 0 || algIndex > Op24PrValue::Alg::max)
-        return;
-
-    // Coreのルーティング情報から FmAlgState を生成
-    const auto& routing = Op24Core::routings[algIndex];
-    FmAlgState s;
-    s.numOps = Op24PrValue::ops;
-
-    for (int i = 0; i < s.numOps; ++i) { // i = src
-        s.isCarrier[i] = (routing.out[i] > 0.0f);
-        for (int j = 0; j < s.numOps; ++j) { // j = dest
-            s.mod[i][j] = (routing.mod[j][i] > 0.0f);
-            s.fbMod[i][j] = (routing.fbMod[j][i] > 0.0f);
-        }
-    }
-
-    // 生成したステートでグラフを描画
-    algStaticGraphComp.updateState(s);
-
-    // AlgRouting から出力に到達可能なオペレータを動的に判定
-    auto activeOps = s.getActiveOperators();
-
-    for (int i = 0; i < Op24PrValue::ops; ++i)
-    {
-        // 配列を使わず、到達可能性から判定したフラグをセット
-        opActive[(size_t)i] = activeOps[i];
-
-        updateOpEnable(i, activeOps[i]);
-    }
-}
-
 void GuiOp24::updateAlgorithmMatrixDisplay()
 {
     FmAlgState s = algMatrixComp.getState();
@@ -2336,8 +2086,7 @@ void GuiOp24::applyOpTarget()
 
     // 鳴っていないオペレータは触れないようにしてある。指し先が変わったので
     // 入り切りを引き直す。
-    if (algModeSelector.getSelectedItemIndex() == 0) updateAlgorithmDisplay();
-    else updateAlgorithmMatrixDisplay();
+    updateAlgorithmMatrixDisplay();
 }
 
 // 指し先を一時的に動かして何かをする。
@@ -2391,7 +2140,7 @@ bool GuiOp24::keyPressed(const juce::KeyPress& key)
     juce::ModifierKeys metaKeys = key.getModifiers();
 
     // 通常の 1〜8キー、または テンキーの 1〜8 を判定。
-    // OP24 は 8 オペレータなので、7 と 8 まで受ける。
+    // 数字キーで指せるのは OP1〜8 まで。OP9〜24 は TARGET で指す (4.5.0)
     if (code == '1' || code == juce::KeyPress::numberPad1) opIndex = 0;
     else if (code == '2' || code == juce::KeyPress::numberPad2) opIndex = 1;
     else if (code == '3' || code == juce::KeyPress::numberPad3) opIndex = 2;
@@ -3239,7 +2988,8 @@ void GuiOp24::updateOpGraph(int opIndex)
     // このプラグインはカーブ編集が標準なので、いつも効かせる。
     bool isCurveMode = true;
 
-    int posIdx = opIndex + 1; // Position::Op1 = 1, Op2 = 2 ... (Common=0) に合わせる
+    // CURVE の位置 (Common = 0、OP1 = 1)。OP9〜24 は同じ列の OP1〜8 のカーブを使う
+    int posIdx = Op24PrValue::curvePosition(opIndex);
 
     // -------------------------------------------------------------
     // Helper: 幅の計算 (Amp 用)
@@ -3514,15 +3264,7 @@ void GuiOp24::copyParams(CopyOp24& copyObj) {
     copyObj.quality.depth = qualityComponent.getBit();
     copyObj.quality.rate = qualityComponent.getRate();
     copyObj.fmBase.level = levelComponent.getLevel();
-    copyObj.fmBase.algorithm = algSelector.getSelectedId();
-    copyObj.fmBase.feedback1 = getFeedbackValue(0);
-    copyObj.fmBase.feedback2 = getFeedbackValue(1);
-    copyObj.fmBase.feedback3 = getFeedbackValue(2);
-    copyObj.fmBase.feedback4 = getFeedbackValue(3);
-    copyObj.fmBase.feedback5 = getFeedbackValue(4);
-    copyObj.fmBase.feedback6 = getFeedbackValue(5);
-    copyObj.fmBase.feedback7 = getFeedbackValue(6);
-    copyObj.fmBase.feedback8 = getFeedbackValue(7);
+    for (int i = 0; i < Op24PrValue::ops; ++i) copyObj.fmBase.feedback[(size_t)i] = getFeedbackValue(i);
     copyObj.panpot.enable = panpotEnableToggle.getToggleState();
     copyObj.panpot.panpot = panpotSlider.getValue();
 
@@ -3589,15 +3331,7 @@ void GuiOp24::pasteParams(CopyOp24& copyObj) {
     qualityComponent.setBit(copyObj.quality.depth);
     qualityComponent.setRate(copyObj.quality.rate);
     levelComponent.setLevel(copyObj.fmBase.level);
-    algSelector.setSelectedId(copyObj.fmBase.algorithm, juce::sendNotification);
-    setFeedbackValue(0, copyObj.fmBase.feedback1);
-    setFeedbackValue(1, copyObj.fmBase.feedback2);
-    setFeedbackValue(2, copyObj.fmBase.feedback3);
-    setFeedbackValue(3, copyObj.fmBase.feedback4);
-    setFeedbackValue(4, copyObj.fmBase.feedback5);
-    setFeedbackValue(5, copyObj.fmBase.feedback6);
-    setFeedbackValue(6, copyObj.fmBase.feedback7);
-    setFeedbackValue(7, copyObj.fmBase.feedback8);
+    for (int i = 0; i < Op24PrValue::ops; ++i) setFeedbackValue(i, copyObj.fmBase.feedback[(size_t)i]);
 
     refreshFeedbackValues();
     panpotEnableToggle.setToggleState(copyObj.panpot.enable, juce::sendNotification);
@@ -4090,10 +3824,7 @@ void GuiOp24::readChParams(const Io::ParamReader& reader) {
     tapParamSeq.readParams(reader, "tapParam");
     paramEnv.readParams(reader, "paramEnv");
 
-    // Algorithm & Feedback
-    algModeSelector.setSelectedItemIndex(reader.getInt("algMode", algModeSelector.getSelectedItemIndex()), juce::sendNotification);
-    algSelector.setSelectedId(reader.getInt("alg", algSelector.getSelectedId()), juce::sendNotification);
-
+    // Algorithm & Feedback (OP24 は ALG を持たず、マトリックスだけ)
     algMatrixComp.readParams(reader, "algMatrixComp");
     for (int i = 0; i < Op24PrValue::ops; ++i) {
         const juce::String key = "feedback" + juce::String(i + 1);
@@ -4102,14 +3833,7 @@ void GuiOp24::readChParams(const Io::ParamReader& reader) {
     }
 
     refreshFeedbackValues();
-
-    int mode = algModeSelector.getSelectedItemIndex();
-    if (mode == 0) {
-        updateAlgorithmDisplay();
-    }
-    else {
-        updateAlgorithmMatrixDisplay();
-    }
+    updateAlgorithmMatrixDisplay();
 
     // Panpot
     panpotEnableToggle.setToggleState(reader.getBool("panpotEnable", panpotEnableToggle.getToggleState()), juce::sendNotification);
@@ -4119,7 +3843,6 @@ void GuiOp24::readChParams(const Io::ParamReader& reader) {
     ssgHwEnv.readParams(reader, "ssgHwEnv");
     ssgHwPEnv.readParams(reader, "ssgHwPEnv");
     ssgSwEnv256g.readParams(reader, "ssgSwEnv256");
-    algEnv.readParams(reader, "algEnv");
     glLfo.readParams(reader, "glLfo");
     qualityComponent.readParams(reader, "quality");
     unisonComponent.readParams(reader, "unison");
@@ -4350,9 +4073,8 @@ void GuiOp24::setImportingChParams(juce::StringArray& lines, int& index) {
 	// Level
 	levelComponent.setImportingParams(lines, index);
 
-	// Algorithm & Feedback
-	algModeSelector.setSelectedItemIndex(lines[index++].getIntValue(), juce::sendNotification);
-	algSelector.setSelectedId(lines[index++].getIntValue(), juce::sendNotification);
+	// Algorithm & Feedback。OP24 は ALG を持たないので、モードと ALG の行は読み捨てる
+	index += 2;
 
 	algMatrixComp.setImportingParams(lines, index);
 	for (int i = 0; i < Op24PrValue::ops; ++i) {
@@ -4360,14 +4082,7 @@ void GuiOp24::setImportingChParams(juce::StringArray& lines, int& index) {
 	}
 
 	refreshFeedbackValues();
-
-	int mode = algModeSelector.getSelectedItemIndex();
-	if (mode == 0) {
-	    updateAlgorithmDisplay();
-	}
-	else {
-	    updateAlgorithmMatrixDisplay();
-	}
+	updateAlgorithmMatrixDisplay();
 
 	// Panpot
 	panpotEnableToggle.setToggleState(lines[index++].getIntValue() == 1, juce::sendNotification);
@@ -4411,8 +4126,6 @@ void GuiOp24::writeChParams(Io::ParamWriter& writer) {
 	paramEnv.writeParams(writer, "paramEnv");
 
 	// Algorithm & Feedback
-	writer.set("algMode", algModeSelector.getSelectedItemIndex());
-	writer.set("alg", algSelector.getSelectedId());
 	algMatrixComp.writeParams(writer, "algMatrixComp");
     for (int i = 0; i < Op24PrValue::ops; ++i) {
         writer.set("feedback" + juce::String(i + 1), getFeedbackValue(i));
@@ -4426,7 +4139,6 @@ void GuiOp24::writeChParams(Io::ParamWriter& writer) {
 	ssgHwEnv.writeParams(writer, "ssgHwEnv");
 	ssgHwPEnv.writeParams(writer, "ssgHwPEnv");
 	ssgSwEnv256g.writeParams(writer, "ssgSwEnv256");
-	algEnv.writeParams(writer, "algEnv");
 	glLfo.writeParams(writer, "glLfo");
 	qualityComponent.writeParams(writer, "quality");
 	unisonComponent.writeParams(writer, "unison");
@@ -4729,7 +4441,7 @@ void GuiOp24::duplicateOpsParams(const GuiComponentEdit::OpGroup& from, const Gu
 {
     if (!GuiComponentEdit::canDuplicate(from, to)) return;
 
-    const bool matrix = algModeSelector.getSelectedItemIndex() != 0;
+    const bool matrix = true; // OP24 はいつもマトリックス (4.5.0)
 
     AlgMatrixState state = algMatrixComp.getState();
 

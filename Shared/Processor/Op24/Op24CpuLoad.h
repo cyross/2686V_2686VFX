@@ -45,12 +45,19 @@ struct Op24CpuLoad
 	// 出力が 1 ブロックぶん遅れる。既定は切 (これまでと同じく CPU だけで鳴らし、遅れもない)
 	bool gpu = false;
 
+	// CPU スレッド数 (4.5.0)。声を、オーディオスレッドを含めてこの数のスレッドで分けて鳴らす。
+	// 既定の 1 はこれまでと同じ (オーディオスレッドだけで鳴らす)。このマシンの論理プロセッサーの数までに抑える
+	int threads = 1;
+
 	// 軽量モードで選べる上限
 	static inline constexpr std::array<int, 4> unisonChoices{ 1, 2, 4, 8 };
 	static inline constexpr std::array<int, 5> polyphonyChoices{ 2, 4, 6, 8, 10 };
 
 	// 内部レート (RATE の番号。小さいほど高い)。1: 96k、2: 55.5k、4: 48k、5: 44.1k、7: 32k、8: 22.05k
 	static inline constexpr std::array<int, 5> rateChoices{ 2, 4, 5, 7, 8 };
+
+	// CPU スレッド数の上限 (このマシンの論理プロセッサーの数が少なければ、そこまで)
+	static inline constexpr int threadsMax = 32;
 
 	bool useEnvelopes() const { return envelopes && !light; }
 	bool useSequencers() const { return sequencers && !light; }
@@ -88,10 +95,12 @@ struct Op24CpuLoad
 		v("opzx7LoadLightPolyphony", lightPolyphony);
 		v("opzx7LoadLightRate", lightRate);
 		v("opzx7LoadGpu", gpu);
+		v("op24LoadThreads", threads);
 	}
 
 	// 読み込んだ値が選べるものでなければ、既定へ戻す
-	void clamp()
+	// hardwareThreads はこのマシンの論理プロセッサーの数
+	void clamp(int hardwareThreads)
 	{
 		const Op24CpuLoad initial;
 
@@ -103,5 +112,6 @@ struct Op24CpuLoad
 		lightUnison = pick(lightUnison, unisonChoices, initial.lightUnison);
 		lightPolyphony = pick(lightPolyphony, polyphonyChoices, initial.lightPolyphony);
 		lightRate = pick(lightRate, rateChoices, initial.lightRate);
+		threads = std::clamp(threads, 1, std::clamp(hardwareThreads, 1, threadsMax));
 	}
 };

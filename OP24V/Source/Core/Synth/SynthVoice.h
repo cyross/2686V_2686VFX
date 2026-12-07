@@ -115,6 +115,9 @@ public:
         m_gpuSlot = slot;
     }
 
+    // いま GPU で鳴らしている声か。CPU スレッドで分けて鳴らすとき、この声は分けない (4.5.0)
+    bool isOnGpu() const { return m_onGpu; }
+
     void setArpParams(bool enable, int freq, bool smooth)
     {
         m_arpEnable = enable;

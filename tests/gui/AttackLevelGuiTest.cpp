@@ -157,7 +157,7 @@ TEST_CASE("AL: USE AL・AL を動かしたら、ほかを動かさなくても�
 
 namespace
 {
-	// 8 オペレーターの音源 (OPZX7・OP24) の 1 つで確かめる。setMatrix / setMode はその音源のマトリックスを決める
+	// OPZX7 で確かめる。setMatrix / setMode はその音源のマトリックスを決める
 	template <typename Host, typename SetMatrix, typename SetMode>
 	void checkStageUnusedOpsOf(Host& host, const juce::String& chip, SetMatrix setMatrix, SetMode setMode)
 	{
@@ -202,6 +202,29 @@ namespace
 		}
 	}
 
+	// OP24 はマトリックスだけで組む (4.5.0)。窓に並ぶのは OP1〜8 まで
+	template <typename Host>
+	void checkStageUnusedOpsOfOp24(Host& host)
+	{
+		setParam(host.apvts, CPK::mode, (float)getModeFromString("OP24"));
+
+		FmAlgState s;
+
+		s.numOps = 24;
+		s.isCarrier[1] = true;
+		s.mod[0][1] = true;
+
+		host.setOp24AlgMatrix(s);
+
+		const auto info = StageWaveRender::inspect(host);
+
+		REQUIRE(info.opCount == StageProbe::maxOps);
+		CHECK_FALSE(info.opUnused[0]);
+		CHECK_FALSE(info.opUnused[1]);
+
+		for (int i = 2; i < info.opCount; ++i) CHECK(info.opUnused[(size_t)i]);
+	}
+
 	// OPZX7 も OP24 も持たない本では何もしない
 	template <typename Host>
 	void checkStageUnusedOps(Host& host)
@@ -210,9 +233,8 @@ namespace
 			checkStageUnusedOpsOf(host, "OPZX7",
 				[&](const FmAlgState& s) { host.setOpzx7AlgMatrix(s); }, [&](int m) { host.setOpzx7AlgMode(m); });
 
-		if constexpr (requires { host.setOp24AlgMatrix(FmAlgState{}); host.setOp24AlgMode(1); })
-			checkStageUnusedOpsOf(host, "OP24",
-				[&](const FmAlgState& s) { host.setOp24AlgMatrix(s); }, [&](int m) { host.setOp24AlgMode(m); });
+		if constexpr (requires { host.setOp24AlgMatrix(FmAlgState{}); })
+			checkStageUnusedOpsOfOp24(host);
 	}
 }
 

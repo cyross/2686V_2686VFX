@@ -269,7 +269,6 @@ namespace Op24Gpu
 
 		// チャンネル
 		if (p.delay > 0.0f) return false;
-		if (p.algEnvEnable) return false;
 		if (p.glLfo.pmEnable || p.glLfo.amEnable) return false;
 		if (!p.ampEnvG.bypass || !p.ssgSwEnv256g.bypass || !p.ssgSwPEnv256g.bypass) return false;
 		if (p.ssgHwEnv.enable || p.ssgHwEnv.smooth) return false;
@@ -291,7 +290,6 @@ namespace Op24Gpu
 		// 音源の中の状態
 		if (c.m_modWheel != 0.0f) return false;
 		if (c.m_isMonoMode) return false;
-		if (c.m_algEnvEnable) return false;
 		if (c.m_probe != nullptr) return false;
 		if (c.m_delayLeft > 0) return false;
 		if (c.m_paramMod.hasEnvs()) return false;

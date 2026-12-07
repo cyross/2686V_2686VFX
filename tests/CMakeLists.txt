@@ -281,6 +281,12 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
         target_compile_definitions(${CY_GUI_TEST} PRIVATE GUI_TEST_REQUIRE_ALL)
     endif()
 
+    # OP24V にしかない機能 (声を CPU スレッドで分けて鳴らす)
+    if(CY_PLUGIN STREQUAL "OP24V")
+        target_sources(${CY_GUI_TEST} PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/Op24ThreadsTest.cpp")
+    endif()
+
     # 2686VFX にしかない機能 (変調を動かす鍵盤の割り当て、出力の LEVEL と全体のバイパス)
     if(CY_PLUGIN STREQUAL "2686VFX")
         target_sources(${CY_GUI_TEST} PRIVATE

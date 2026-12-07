@@ -37,10 +37,10 @@ namespace ParamMod
 	// TAP PARAM SEQUENCER の 1 段に持てる組の数
 	inline constexpr int maxPairs = StepTable::maxPairs;
 
-	// オペレーター (パッド) の数の上限 (OPZX7 の 8)
-	inline constexpr int maxOps = 8;
+	// オペレーター (パッド) の数の上限 (OP24 の 24。4.5.0 までは OPZX7 の 8)
+	inline constexpr int maxOps = 24;
 
-	// PARAM ENV の本数。チャンネル 1 + オペレーター 8 (OPZX7)
+	// PARAM ENV の本数。チャンネル 1 + オペレーター 24 (OP24)
 	inline constexpr int maxEnvs = 1 + maxOps;
 
 	// TAP PARAM SEQUENCER はチャンネルと、オペレーター (パッド) ごとに 1 つずつ持つ

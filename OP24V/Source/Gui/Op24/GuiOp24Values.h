@@ -4,6 +4,9 @@
 
 namespace Op24GuiValue
 {
+	// 上に並ぶオペレーターの小さな枠の列の数。24 オペレーターを 8 列 × 3 段に並べる (4.5.0)
+	static inline constexpr int cellColumns = 8;
+
 	namespace Category
 	{
 		static inline constexpr int paddingTop = 4;

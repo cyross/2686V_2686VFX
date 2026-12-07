@@ -40,8 +40,6 @@ class Op24Processor : public PrBase, public ParamMod::Applier
     // PARAM ENV[256] (オペレーター)。4.0.0 の TL ENV の代わり
     std::array<ParamEnv::Ptrs, Op24PrValue::ops> pOpParamEnv;
 
-    // ALG ENV (チャンネル)
-    ValueEnv::Ptrs pAlgEnv;
     std::array<PrPtrsSsgSwPEnv256Op, Op24PrValue::ops> pOpSsgSwPEnv256;
     std::array<PrPtrsSsgHwPEnv, Op24PrValue::ops> pOpSsgHwPEnv;
     std::array<PrPtrsWtAmpMod, Op24PrValue::ops> pOpWtAmpMod;

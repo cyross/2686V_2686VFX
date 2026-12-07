@@ -10,6 +10,7 @@
 #include "Shared/Core/Const/ConstGlobal.h"
 #include "Shared/Core/Synth/WtModWave.h"
 #include "Shared/Core/Synth/StepTable.h"
+#include "Shared/Core/Synth/CommonParams.h"
 
 // ホールドと部分再生。付ける先ごとに頭の印が違うだけなので、
 // APVTS を指す口もまとめて 1 つの入れ物にしてある。
@@ -43,16 +44,9 @@ struct PrPtrsOpzx7AlgFb {
     std::atomic<float>* fb8 = nullptr;
 };
 
+// OP24 は ALG を持たず、マトリックスだけで組む (4.5.0)。フィードバックはオペレーターの数だけ
 struct PrPtrsOp24AlgFb {
-    std::atomic<float>* alg = nullptr;
-    std::atomic<float>* fb1 = nullptr;
-    std::atomic<float>* fb2 = nullptr;
-    std::atomic<float>* fb3 = nullptr;
-    std::atomic<float>* fb4 = nullptr;
-    std::atomic<float>* fb5 = nullptr;
-    std::atomic<float>* fb6 = nullptr;
-    std::atomic<float>* fb7 = nullptr;
-    std::atomic<float>* fb8 = nullptr;
+    std::array<std::atomic<float>*, Op24AlgFbParams::ops> fb{};
 };
 
 struct PrPtrsQuality {
