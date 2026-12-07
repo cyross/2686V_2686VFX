@@ -157,52 +157,62 @@ TEST_CASE("AL: USE AL・AL を動かしたら、ほかを動かさなくても�
 
 namespace
 {
-	// OPZX7 を持たない本では何もしない
+	// 8 オペレーターの音源 (OPZX7・OP24) の 1 つで確かめる。setMatrix / setMode はその音源のマトリックスを決める
+	template <typename Host, typename SetMatrix, typename SetMode>
+	void checkStageUnusedOpsOf(Host& host, const juce::String& chip, SetMatrix setMatrix, SetMode setMode)
+	{
+		setParam(host.apvts, CPK::mode, (float)getModeFromString(chip));
+
+		SUBCASE("マトリックス: OP1 → OP2 (キャリア) だけ。OP3〜8 は作らない")
+		{
+			FmAlgState s;
+
+			s.isCarrier[1] = true;
+			s.mod[0][1] = true;
+
+			setMatrix(s);
+			setMode(1);
+
+			const auto info = StageWaveRender::inspect(host);
+
+			REQUIRE(info.opCount == 8);
+			CHECK_FALSE(info.opUnused[0]);
+			CHECK_FALSE(info.opUnused[1]);
+
+			for (int i = 2; i < 8; ++i) CHECK(info.opUnused[(size_t)i]);
+		}
+
+		SUBCASE("マトリックスを切れば、固定のアルゴリズム 00 (OP1〜4) で見分ける")
+		{
+			FmAlgState s;
+
+			s.isCarrier[1] = true;
+			s.mod[0][1] = true;
+
+			setMatrix(s);
+			setMode(0);
+			setParam(host.apvts, chip + CPK::Fm::alg, 0.0f);
+
+			const auto info = StageWaveRender::inspect(host);
+
+			REQUIRE(info.opCount == 8);
+
+			for (int i = 0; i < 4; ++i) CHECK_FALSE(info.opUnused[(size_t)i]);
+			for (int i = 4; i < 8; ++i) CHECK(info.opUnused[(size_t)i]);
+		}
+	}
+
+	// OPZX7 も OP24 も持たない本では何もしない
 	template <typename Host>
 	void checkStageUnusedOps(Host& host)
 	{
 		if constexpr (requires { host.setOpzx7AlgMatrix(FmAlgState{}); host.setOpzx7AlgMode(1); })
-		{
-			setParam(host.apvts, CPK::mode, (float)OscMode::OPZX7);
+			checkStageUnusedOpsOf(host, "OPZX7",
+				[&](const FmAlgState& s) { host.setOpzx7AlgMatrix(s); }, [&](int m) { host.setOpzx7AlgMode(m); });
 
-			SUBCASE("マトリックス: OP1 → OP2 (キャリア) だけ。OP3〜8 は作らない")
-			{
-				FmAlgState s;
-
-				s.isCarrier[1] = true;
-				s.mod[0][1] = true;
-
-				host.setOpzx7AlgMatrix(s);
-				host.setOpzx7AlgMode(1);
-
-				const auto info = StageWaveRender::inspect(host);
-
-				REQUIRE(info.opCount == 8);
-				CHECK_FALSE(info.opUnused[0]);
-				CHECK_FALSE(info.opUnused[1]);
-
-				for (int i = 2; i < 8; ++i) CHECK(info.opUnused[(size_t)i]);
-			}
-
-			SUBCASE("マトリックスを切れば、固定のアルゴリズム 00 (OP1〜4) で見分ける")
-			{
-				FmAlgState s;
-
-				s.isCarrier[1] = true;
-				s.mod[0][1] = true;
-
-				host.setOpzx7AlgMatrix(s);
-				host.setOpzx7AlgMode(0);
-				setParam(host.apvts, "OPZX7" + CPK::Fm::alg, 0.0f);
-
-				const auto info = StageWaveRender::inspect(host);
-
-				REQUIRE(info.opCount == 8);
-
-				for (int i = 0; i < 4; ++i) CHECK_FALSE(info.opUnused[(size_t)i]);
-				for (int i = 4; i < 8; ++i) CHECK(info.opUnused[(size_t)i]);
-			}
-		}
+		if constexpr (requires { host.setOp24AlgMatrix(FmAlgState{}); host.setOp24AlgMode(1); })
+			checkStageUnusedOpsOf(host, "OP24",
+				[&](const FmAlgState& s) { host.setOp24AlgMatrix(s); }, [&](int m) { host.setOp24AlgMode(m); });
 	}
 }
 

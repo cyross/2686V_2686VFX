@@ -784,6 +784,11 @@ namespace GuiColor {
 		inline Entry DialogBg{ "Edit.DialogBg", []() -> juce::Colour { return Editor::defaultBg; } };
 		inline Entry DialogBorder{ "Edit.DialogBorder", []() -> juce::Colour { return Palette::OffWhite; } };
 	};
+	// アルゴリズムマトリックスのダイアログを開く「編集」ボタン (4.5.0)。白みの赤の地にオフブラックの文字
+	namespace AlgMatrix {
+		inline Entry EditButtonBg{ "AlgMatrix.EditButtonBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xF4, 0xB8, 0xB8); } };
+		inline Entry EditButtonText{ "AlgMatrix.EditButtonText", []() -> juce::Colour { return Palette::OffBlack; } };
+	};
 	namespace HyperLink {
 		inline Entry Fg{ "HyperLink.Fg", []() -> juce::Colour { return juce::Colours::lightblue; } };
 	};

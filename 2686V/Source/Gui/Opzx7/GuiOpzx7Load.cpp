@@ -6,14 +6,16 @@
 #include "../../Core/Processor/PluginProcessor.h"
 #include "../Settings/GuiSettingsValues.h"
 #include "Shared/Core/Gui/GuiStructs.h"
+#include "Shared/Core/Gui/GuiHelpers.h"
 
 GuiOpzx7Load::GuiOpzx7Load(const GuiContext& context) :
 	ctx(context),
-	separator(context),
+	majorCat(context),
 	lightToggle(context),
 	unisonSelector(context),
 	polyphonySelector(context),
 	rateSelector(context),
+	featuresLabel(context),
 	envelopesToggle(context),
 	sequencersToggle(context),
 	modulatorsToggle(context),
@@ -26,7 +28,9 @@ GuiOpzx7Load::GuiOpzx7Load(const GuiContext& context) :
 
 void GuiOpzx7Load::setup(juce::Component& parent, const juce::Font& toggleFont, int& tabOrder)
 {
-	separator.setupComponent(parent);
+	majorCat.setupMajorCategory({ .parent = parent, .title = Opzx7LoadGuiText::major, .enableChangeDetailVisible = true });
+	// 開閉は、SETTINGS を作り直しても (言語の切り替え) 引き継ぐ
+	majorCat.rememberDetailVisible(pluginOf(ctx).settingsOpenCategories, "load");
 
 	lightToggle.setup({ .parent = parent, .title = Opzx7LoadGuiText::light, .font = toggleFont, .isReset = false });
 	lightToggle.setTooltip(Opzx7LoadGuiText::lightTooltip);
@@ -75,6 +79,10 @@ void GuiOpzx7Load::setup(juce::Component& parent, const juce::Font& toggleFont, 
 	rateSelector.setWantsKeyboardFocus(true);
 	rateSelector.setExplicitFocusOrder(++tabOrder);
 	rateSelector.onChange = [this] { pluginOf(ctx).opzx7Load.lightRate = rateSelector.getSelectedId(); };
+
+	featuresLabel.setup({ .parent = parent, .title = Opzx7LoadGuiText::features });
+	featuresLabel.setJustificationType(juce::Justification::centredLeft);
+	featuresLabel.setWantsKeyboardFocus(false);
 
 	struct Feature
 	{
@@ -128,37 +136,57 @@ void GuiOpzx7Load::setup(juce::Component& parent, const juce::Font& toggleFont, 
 
 void GuiOpzx7Load::layout(juce::Rectangle<int>& area)
 {
-	separator.layoutComponent(area);
+	// [[負荷軽減設定]]。閉じているあいだは中の部品を出さず、場所も取らない
+	const bool open = layoutMajorCategory(majorCat, area, true);
 
-	auto row = area.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+	for (auto* c : std::initializer_list<juce::Component*>{
+		&lightToggle, &unisonSelector, &unisonSelector.label, &polyphonySelector, &polyphonySelector.label, &rateSelector, &rateSelector.label,
+		&featuresLabel, &envelopesToggle, &sequencersToggle, &modulatorsToggle, &lfoToggle, &unisonToggle,
+		&gpuToggle, &gpuStatusLabel })
+		c->setVisible(open);
 
-	lightToggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
+	if (open)
+	{
+		// 1 行目: 負荷軽減モードと、そのときの上限
+		auto row = area.removeFromTop(SettingsGuiValue::Settings::RowHeight);
 
-	for (auto* selector : { &unisonSelector, &polyphonySelector, &rateSelector }) {
-		row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
-		selector->label.setBounds(row.removeFromLeft(Opzx7LoadGuiValue::labelWidth));
-		selector->setBounds(row.removeFromLeft(Opzx7LoadGuiValue::selectorWidth));
+		// 見出しにあたる左端の部品は、壁紙ファイルの行のラベルと同じ幅
+		lightToggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+
+		// 2 つ目からの部品の左端は、壁紙ファイルの入力欄にそろえる (最初の上限はすぐ右に置く)
+		for (auto* selector : { &unisonSelector, &polyphonySelector, &rateSelector }) {
+			if (selector != &unisonSelector) row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
+			selector->label.setBounds(row.removeFromLeft(Opzx7LoadGuiValue::labelWidth));
+			selector->setBounds(row.removeFromLeft(Opzx7LoadGuiValue::selectorWidth));
+		}
+
+		area.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+		// 2 行目: 使う機能。左に見出しを置く
+		auto features = area.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+		featuresLabel.setBounds(features.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+		envelopesToggle.setBounds(features.removeFromLeft(Opzx7LoadGuiValue::envelopesWidth));
+
+		for (auto [toggle, width] : std::initializer_list<std::pair<GuiToggleButton*, int>>{
+			{ &sequencersToggle, Opzx7LoadGuiValue::featureWidth },
+			{ &modulatorsToggle, Opzx7LoadGuiValue::featureWidth },
+			{ &lfoToggle, Opzx7LoadGuiValue::lfoWidth },
+			{ &unisonToggle, Opzx7LoadGuiValue::featureWidth } }) {
+			features.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
+			toggle->setBounds(features.removeFromLeft(width));
+		}
+
+		area.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+		// 3 行目: GPU を利用と、見つけた GPU
+		auto gpuRow = area.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+		gpuToggle.setBounds(gpuRow.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+		gpuStatusLabel.setBounds(gpuRow.removeFromLeft(Opzx7LoadGuiValue::gpuStatusWidth));
 	}
 
-	row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth * 4);
-	gpuToggle.setBounds(row.removeFromLeft(Opzx7LoadGuiValue::gpuWidth));
-	row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
-	gpuStatusLabel.setBounds(row.removeFromLeft(Opzx7LoadGuiValue::gpuStatusWidth));
-
-	area.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
-
-	auto features = area.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-
-	envelopesToggle.setBounds(features.removeFromLeft(Opzx7LoadGuiValue::envelopesWidth));
-
-	for (auto [toggle, width] : std::initializer_list<std::pair<GuiToggleButton*, int>>{
-		{ &sequencersToggle, Opzx7LoadGuiValue::featureWidth },
-		{ &modulatorsToggle, Opzx7LoadGuiValue::featureWidth },
-		{ &lfoToggle, Opzx7LoadGuiValue::lfoWidth },
-		{ &unisonToggle, Opzx7LoadGuiValue::featureWidth } }) {
-		features.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
-		toggle->setBounds(features.removeFromLeft(width));
-	}
+	majorCat.endMajor(area);
 }
 
 void GuiOpzx7Load::refresh()

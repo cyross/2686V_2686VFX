@@ -200,7 +200,7 @@ namespace
     bool isFm(const juce::String& modeName)
     {
         return modeName == "OPNA" || modeName == "OPN" || modeName == "OPL"
-            || modeName == "OPL3" || modeName == "OPM" || modeName == "OPZX7";
+            || modeName == "OPL3" || modeName == "OPM" || modeName == "OPZX7" || modeName == "OP24";
     }
 
     // チャンネルを選び、音が出るように整える。鳴らす鍵盤を返す。
@@ -289,7 +289,7 @@ TEST_CASE("非 FM チャンネル: MUL/DET と FIX が音の高さに効く")
     const auto wav = sineWav();
     const auto wt = sineWt();
 
-    // FM しか持たない本 (OPNV・OPLV・OPMV・OPZX7S) では、見るものが無いまま終わる
+    // FM しか持たない本 (OPNV・OPLV・OPMV・OPZX7S・OP24V) では、見るものが無いまま終わる
 
     for (int m = 0; m < (int)OscMode::Count; ++m)
     {

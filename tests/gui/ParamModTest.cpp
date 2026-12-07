@@ -158,7 +158,7 @@ namespace
         return found;
     }
 
-    const auto allFm = { "OPNA", "OPN", "OPL", "OPL3", "OPM", "OPZX7" };
+    const auto allFm = { "OPNA", "OPN", "OPL", "OPL3", "OPM", "OPZX7", "OP24" };
 
     // オペレーターの指し先の一覧での番号
     int opTargetIndex(const ParamModCatalog::Catalog& c, const juce::String& label)

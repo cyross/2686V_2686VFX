@@ -85,13 +85,11 @@ namespace SettingsGuiValue
 		static inline constexpr int PaddingWidth = 8;
 		static inline constexpr int RowHeight = 20;
 		static inline constexpr int LabelWidth = 180;
-		static inline constexpr int LongLabelWidth = 220;
 		static inline constexpr int LanguageLabelWidth = 150;
 		static inline constexpr int LanguageSelectorWidth = 140;
 		static inline constexpr int UiScaleSelectorWidth = 320;
 		static inline constexpr int FileFormatLabelWidth = 150;
 		static inline constexpr int FileFormatSelectorWidth = 120;
-		static inline constexpr int ToggleAlignLabelWidth = 150;
 		static inline constexpr int ToggleAlignSelectorWidth = 120;
 		// グラフの、鳴っている位置を動かす速さ (FPS)。入り切りのトグルと同じ行に置く
 		static inline constexpr int LiveFpsLabelWidth = 50;
@@ -104,13 +102,13 @@ namespace SettingsGuiValue
 		// 生成過程プレビューの自動生成の行 (4.4.1)
 		static inline constexpr int StageAutoLabelWidth = 60;
 		static inline constexpr int StageAutoSliderWidth = 200;
-		// ファイルブラウザーの自動生成のトグル (4.4.1)。文言が長いので広く取る
-		static inline constexpr int BrowserAutoToggleWidth = 700;
 		// 相対パスの基準。選択肢の名前が長いので、トグルボタン配置より広く取る
 		static inline constexpr int PathRootSelectorWidth = 200;
 		static inline constexpr int ModeSelectorWidth = 320;
 		static inline constexpr int BrowseButtonWidth = 80;
 		static inline constexpr int ClearButtonWidth = 60;
+		// 大区分をすべて開く「<>」・閉じる「><」のボタン (4.5.0)。枠のボタンの幅 (26) では文字が収まらない
+		static inline constexpr int AllMajorsButtonWidth = 40;
 		static inline constexpr int HeadroomGainSliderWidth = 200;
 		static inline constexpr int ToggleWidth = 400;
 		static inline constexpr int ButtonWidth = 200;

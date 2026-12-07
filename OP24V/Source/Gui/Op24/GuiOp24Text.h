@@ -143,6 +143,8 @@ namespace Op24GuiText
 
 	namespace Utility
 	{
+		// アルゴリズムマトリックスのダイアログを開く (4.5.0)
+		static inline const I18n::Text algMatrixEdit{ u8"編集", u8"Edit" };
 		static inline const juce::String bcLevel = u8"Level -> All Ch";
 		static inline const juce::String opLfoFileImport = u8"[IM]OP LFO";
 		static inline const juce::String opLfoFileExport = u8"[EX]OP LFO";

@@ -185,7 +185,7 @@ namespace
         r.push_back({ "SSG SW PITCH ENV[256] (Bypass)", CPK::SsgSwPEnv256::bypass, false, { CPK::SsgSwPEnv256::steps }, swp11Deps, swp11Nested });
         r.push_back({ "SSG SW PITCH ENV[256] (Enable)", CPK::SsgSwPEnv256::enable, true, { CPK::SsgSwPEnv256::steps }, swp11Deps, swp11Nested });
 
-        // OPZX7 の LFO。PM と AM は別々の札
+        // OPZX7 の LFO。PM と AM は別々の札。OP24 の LFO も同じ ID なので、これで見る
         r.push_back({ "LFO (OPZX7S) PM", CPK::Opzx7Lfo::pm, true, { CPK::Opzx7Lfo::pmFreq },
             { CPK::Opzx7Lfo::pmFreq, CPK::Opzx7Lfo::pmSyncDelay, CPK::Opzx7Lfo::pgShape,
               CPK::Opzx7Lfo::pms, CPK::Opzx7Lfo::pmd }, {} });

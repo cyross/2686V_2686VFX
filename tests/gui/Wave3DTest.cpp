@@ -1071,24 +1071,29 @@ TEST_CASE("3D 波形表示: SETTINGS で選んだ壁紙を窓に敷く (4.5.0)")
 	CHECK(host.wave3dWallpaperMode == 0);
 
 	// SETTINGS: 生成過程プレビューの壁紙の 2 行の下に、3D 表示の壁紙の行、並べ方の行の順に並ぶ
-	std::vector<GuiLabel*> labels;
-	std::vector<GuiComboBox*> stageModes;
+	// 「壁紙ファイル:」「表示スケール:」は大区分ごとに同じ文字なので、見出しの下で探す (4.5.0)
+	std::vector<GuiCategoryLabel*> cats;
 
-	findAllInto<GuiLabel>(*editor, [](GuiLabel& l) { return l.getText() == SettingsGuiText::wave3dWallpaper.get(); }, labels);
+	findAllInto<GuiCategoryLabel>(*editor, [](GuiCategoryLabel& c) { return c.getCaption() == SettingsGuiText::Major::wave3d.get(); }, cats);
 
-	REQUIRE(labels.size() == 1);
+	REQUIRE(cats.size() == 1);
 
-	auto* page = labels[0]->getParentComponent();
-	auto* settings = dynamic_cast<GuiBase*>(page);
+	auto* page = &EditorTestAccess::openSettings(*cats[0]);
+	auto* stageCat = EditorTestAccess::majorCategory(*page, SettingsGuiText::Major::stage);
 
-	REQUIRE(settings != nullptr);
+	REQUIRE(stageCat != nullptr);
 
-	settings->layout(page->getLocalBounds());
+	auto* label = EditorTestAccess::firstBelow<GuiLabel>(*page, *cats[0], [](GuiLabel& l) { return l.getText() == SettingsGuiText::wave3dWallpaper.get(); });
+	auto* mode = EditorTestAccess::firstBelow<GuiComboBox>(*page, *cats[0], [](GuiComboBox& b) { return b.label.getText() == SettingsGuiText::wave3dWallpaperMode.get(); });
+	auto* stageMode = EditorTestAccess::firstBelow<GuiComboBox>(*page, *stageCat, [](GuiComboBox& b) { return b.label.getText() == SettingsGuiText::stageWallpaperMode.get(); });
 
-	std::vector<GuiComboBox*> modes;
+	REQUIRE(label != nullptr);
+	REQUIRE(mode != nullptr);
+	REQUIRE(stageMode != nullptr);
 
-	findAllInto<GuiComboBox>(*page, [](GuiComboBox& b) { return b.label.getText() == SettingsGuiText::wave3dWallpaperMode.get(); }, modes);
-	findAllInto<GuiComboBox>(*page, [](GuiComboBox& b) { return b.label.getText() == SettingsGuiText::stageWallpaperMode.get(); }, stageModes);
+	std::vector<GuiLabel*> labels{ label };
+	std::vector<GuiComboBox*> modes{ mode };
+	std::vector<GuiComboBox*> stageModes{ stageMode };
 
 	REQUIRE(modes.size() == 1);
 	REQUIRE(stageModes.size() == 1);

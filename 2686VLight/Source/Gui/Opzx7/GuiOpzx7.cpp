@@ -371,6 +371,8 @@ GuiOpzx7::GuiOpzx7(const GuiContext& context) :
     algFbCat(context),
     algModeSelector(context),
     algMatrixComp(context, Opzx7PrValue::ops), // 引数でオペレータ数を渡す
+    algMatrixEditBtn(context),
+    algMatrixDialog(algMatrixComp, Opzx7PrValue::ops),
     levelComponent(context),
     qualityComponent(context),
     algSelector(context),
@@ -655,7 +657,6 @@ void GuiOpzx7::setup()
     int initialMode = pluginOf(ctx).getOpzx7AlgMode();
     algModeSelector.setSelectedItemIndex(initialMode, juce::dontSendNotification);
 
-    mainGroup.contentCanvas.addAndMakeVisible(&algMatrixComp);
     mainGroup.contentCanvas.addAndMakeVisible(&algGraphComp);
     mainGroup.contentCanvas.addAndMakeVisible(&algStaticGraphComp);
 
@@ -665,11 +666,23 @@ void GuiOpzx7::setup()
 
     algMatrixComp.onMatrixChanged = [this](const AlgMatrixState& state) {
         algGraphComp.updateState(state);
+        algMatrixDialog.updateGraph(state);
 
         pluginOf(ctx).setOpzx7AlgMatrix(state);
 
         updateAlgorithmMatrixDisplay();
         };
+
+    // マトリックスを開くボタン。押すとダイアログで編集し、閉じるとメイングループの OP 図へ反映する
+    algMatrixEditBtn.setup({ .parent = mainGroup.contentCanvas, .title = Opzx7GuiText::Utility::algMatrixEdit,
+        .font = juce::Font(juce::FontOptions(GuiFmAlgMatrixDialog::editButtonFontSize, juce::Font::bold)),
+        .textColor = GuiColor::AlgMatrix::EditButtonText, .textOnColor = GuiColor::AlgMatrix::EditButtonText,
+        .bgColor = GuiColor::AlgMatrix::EditButtonBg, .isReset = false });
+    algMatrixEditBtn.setWantsKeyboardFocus(true);
+    algMatrixEditBtn.setExplicitFocusOrder(++tabOrder);
+    algMatrixEditBtn.onClick = [this] { algMatrixDialog.open(editorOf(ctx)); };
+
+    algMatrixDialog.onClosed = [this] { algGraphComp.updateState(algMatrixComp.getState()); };
 
     algSelector.setup({ .parent = mainGroup.contentCanvas, .id = code + CPK::Fm::alg, .title = Opzx7GuiText::Fm::alg, .items = opzx7AlgItems, .isReset = true });
     algSelector.setWantsKeyboardFocus(true);
@@ -1554,8 +1567,8 @@ void GuiOpzx7::layout(juce::Rectangle<int> content)
     {
         algSelector.setVisibleWithLabel(false);
         algStaticGraphComp.setVisible(false);
-        algMatrixComp.setVisible(false);
         algGraphComp.setVisible(false);
+        algMatrixEditBtn.setVisible(false);
         feedbackNudge.setVisibles(false);
     }
 
@@ -1567,8 +1580,8 @@ void GuiOpzx7::layout(juce::Rectangle<int> content)
 
         if (currentAlgMode == 0) {
             // 従来のアルゴリズムモード
-            algMatrixComp.setVisible(false);
             algGraphComp.setVisible(false);
+            algMatrixEditBtn.setVisible(false);
             algSelector.setVisibleWithLabel(true);
             algStaticGraphComp.setVisible(true);
 
@@ -1581,22 +1594,16 @@ void GuiOpzx7::layout(juce::Rectangle<int> content)
             // マトリックスモード
             algSelector.setVisibleWithLabel(false);
             algStaticGraphComp.setVisible(false);
-            algMatrixComp.setVisible(true);
             algGraphComp.setVisible(true);
+            algMatrixEditBtn.setVisible(true);
 
             mRect.removeFromTop(Opzx7GuiValue::Category::paddingTop);
 
-            // マトリックスが必要とする高さぶんだけ取る。
-            // 固定値で取ると下に余白が残り、グラフとの間が空きすぎる。
-            auto matrixArea = mRect.removeFromTop(algMatrixComp.getNaturalHeight());
-
-            // マトリックスは固定寸法なので、部品ごとグループの中央へ置く。
-            // 中で座標をずらすと本体と枠がばらばらに動いてしまう。
-            algMatrixComp.setBounds(matrixArea.withSizeKeepingCentre(
-                algMatrixComp.getNaturalWidth(), matrixArea.getHeight()));
-
+            // メイングループには OP 図だけを出す。マトリックスは「編集」で開くダイアログにある
             auto graphArea = mRect.removeFromTop(GuiFmAlgGraph::preferredHeight(Opzx7PrValue::ops)); // 描画領域確保
             algGraphComp.setBounds(graphArea.reduced(10));
+
+            layoutMain({ .mainRect = mRect, .component = &algMatrixEditBtn, .rowHeight = GuiFmAlgMatrixDialog::editButtonHeight });
         }
 
         algFbSep.layoutComponent(mRect);
