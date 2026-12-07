@@ -42,6 +42,7 @@
 #include "Shared/Gui/Components/SsgSwPEnv256/SsgSwPEnv256.h"
 #include "Shared/Gui/Components/SsgSwPEnv256/SsgSwPEnv256.h"
 #include "Shared/Gui/Components/AlgMatrix/GuiFmAlgRouting.h"
+#include "Shared/Gui/Components/AlgMatrix/GuiFmAlgMatrixDialog.h"
 #include "Shared/Gui/Components/AmpEnv/AmpEnv.h"
 #include "Shared/Gui/Components/WtMod/WtMod.h"
 #include "Shared/Gui/Components/WtAmpMod/WtAmpMod.h"
@@ -74,6 +75,11 @@ class GuiOpzx7 : public GuiBase
     GuiComboBox algModeSelector;
     GuiFmAlgMatrix algMatrixComp;
     GuiFmAlgGraph algGraphComp;
+
+    // マトリックスはダイアログで編集する (4.5.0)。メイングループには OP 図と、
+    // その下にダイアログを開く「編集」ボタンだけを出す
+    GuiTextButton algMatrixEditBtn;
+    GuiFmAlgMatrixDialog algMatrixDialog;
 
     // 従来のアルゴリズム図用のグラフコンポーネント (画像から置き換え)
     GuiFmAlgGraph algStaticGraphComp;

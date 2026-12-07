@@ -102,7 +102,7 @@ namespace
 
 	bool isFmName(const juce::String& name)
 	{
-		return name == "OPNA" || name == "OPN" || name == "OPL" || name == "OPL3" || name == "OPM" || name == "OPZX7";
+		return name == "OPNA" || name == "OPN" || name == "OPL" || name == "OPL3" || name == "OPM" || name == "OPZX7" || name == "OP24";
 	}
 
 	// 既定では素材 (PCM・波形メモリ) が空で、鳴らないチャンネル
@@ -853,12 +853,8 @@ TEST_CASE("SETTINGS: 生成過程プレビューの自動生成は入り切り�
 	REQUIRE(toggles.size() == 1);
 
 	auto* toggle = toggles[0];
-	auto* page = toggle->getParentComponent();
-	auto* settings = dynamic_cast<GuiBase*>(page);
-
-	REQUIRE(settings != nullptr);
-
-	settings->layout(page->getLocalBounds());
+	// 大区分を開いて並べ直す。部品はスクロールする欄に載っている (4.5.0)
+	auto* page = &EditorTestAccess::openSettings(*toggle);
 
 	// 同じ行の右に待ち時間
 	auto sliders = findAll<GuiSlider>(*page, [toggle](GuiSlider& s) { return s.isVisible() && s.getY() == toggle->getY() && s.getX() >= toggle->getRight(); });
@@ -1569,20 +1565,22 @@ TEST_CASE("生成過程プレビュー: 窓の壁紙を SETTINGS で選べ、画
 	CHECK(processor->stageWallpaperPath.isEmpty());
 	CHECK(processor->stageWallpaperMode == 0);
 
-	auto labels = findAll<GuiLabel>(*editor, [](GuiLabel& l) { return l.getText() == SettingsGuiText::stageWallpaper.get(); });
+	// 「壁紙ファイル:」「表示スケール:」は大区分ごとに同じ文字なので、[[生成過程プレビュー設定]] の下で探す (4.5.0)
+	auto cats = findAll<GuiCategoryLabel>(*editor, [](GuiCategoryLabel& c) { return c.getCaption() == SettingsGuiText::Major::stage.get(); });
 
-	REQUIRE(labels.size() == 1);
+	REQUIRE(cats.size() == 1);
 
-	auto* page = labels[0]->getParentComponent();
-	auto* settings = dynamic_cast<GuiBase*>(page);
+	auto* page = &EditorTestAccess::openSettings(*cats[0]);
 
-	REQUIRE(settings != nullptr);
+	auto* label = EditorTestAccess::firstBelow<GuiLabel>(*page, *cats[0], [](GuiLabel& l) { return l.getText() == SettingsGuiText::stageWallpaper.get(); });
+	auto* mode = EditorTestAccess::firstBelow<GuiComboBox>(*page, *cats[0], [](GuiComboBox& b) { return b.label.getText() == SettingsGuiText::stageWallpaperMode.get(); });
 
-	settings->layout(page->getLocalBounds());
+	REQUIRE(label != nullptr);
+	REQUIRE(mode != nullptr);
 
-	auto modes = findAll<GuiComboBox>(*page, [](GuiComboBox& b) { return b.label.getText() == SettingsGuiText::stageWallpaperMode.get(); });
+	std::vector<GuiLabel*> labels{ label };
+	std::vector<GuiComboBox*> modes{ mode };
 
-	REQUIRE(modes.size() == 1);
 	CHECK(modes[0]->getNumItems() == 4);
 
 	// 「すぐに再生する」の行の下に、壁紙の行、並べ方の行の順に並ぶ

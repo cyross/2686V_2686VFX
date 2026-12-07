@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 
 #include "./GuiToggleAlign.h"
 #include "./GuiLiveGraph.h"
@@ -144,9 +145,13 @@ public:
     // 段の表の書き換えを Undo に載せるための、最後に載せた中身 (GuiStepTableUndo)
     StepTableUndo::History stepTableHistory;
 
-    // トグルボタンの並べ方。ToggleAlign::Centred で従来どおり行の真ん中、
-    // ToggleAlign::Left で左端へ寄せる。見た目だけの話で、音には影響しない。
-    int toggleAlign = ToggleAlign::Centred;
+    // トグルボタンの並べ方。ToggleAlign::Centred で行の真ん中、
+    // ToggleAlign::Left で左端へ寄せる (4.5.0 から既定)。見た目だけの話で、音には影響しない。
+    int toggleAlign = ToggleAlign::Left;
+
+    // SETTINGS の大区分のうち、開いているものの名前 (4.5.0)。言語を切り替えると SETTINGS は
+    // 作り直されるので、開閉はここに持って引き継ぐ。設定ファイルには書かない
+    std::set<juce::String> settingsOpenCategories;
 
     // FM のレジスタの AR / DR / SR / RR / SL / TL を、98 の N88-BASIC(86) と
     // 同じ向き (大小を逆にした値) で見せるか。見た目だけの話で、パラメータの

@@ -260,12 +260,43 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - `--gpu`: measures with the GPU setting on (implies `--paced`)
   - `--gpu-check`: compares the CPU and GPU output, shifted by the GPU's delay, and reports the largest difference and the SNR. Keys are released halfway so the release is compared too
 - **(For developers) `tools/gen_plugin.py` removes the GPU playback code from plugins without OPZX7**
+- **The algorithm matrix is edited in a dialog**
+  - In matrix mode the main group shows only the OP graph, with an "Edit" button below it
+  - The "Edit" button has off-black text on a whitish red, in bold 2 points larger than the other buttons, and is taller to match
+  - "Edit" opens a dialog with the matrix on the left and the OP graph on the right. Switching between modulation and feedback works as before
+  - Changes to the matrix take effect on the sound immediately
+  - The dialog closes with ESC or a click outside its frame (like the file browser), and on closing, the OP graph in the main group is updated too
+  - The fixed-algorithm mode is unchanged
+  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24 (OP24V)
+- **The SETTINGS tab is split into major categories and scrolls vertically**
+  - The tab had grown too long and its bottom was cut off, so it now has a vertical scroll bar
+  - The items are grouped into major categories. All start closed; click a heading to open it. From the top:
+    - Wallpaper (main): wallpaper file and fit
+    - Folders: the heading now has the same width and height as the other major categories
+    - Display: simple view mode, bypass hidden sections, tooltips, virtual MIDI keyboard, level meters, toggle button alignment
+    - Headroom: the toggle and the gain on one row
+    - FM parameters: real-time MUL/DET and FIX, N88-BASIC(86) display, hardware rates and DT
+    - Load reduction: the load reduction mode and its limits, features on/off, GPU (only in plugins with OPZX7 or OP24)
+    - Frame rates: the playing position shown on TAP SEQUENCER, PARAM ENV[256] and AMP/PITCH ENV, SSG SW ENV and EG
+    - File browser: auto-generate all previews (moved above the build process preview settings)
+    - Build process preview: from auto-generate to fit
+    - 3D waveform preview: wallpaper file and fit
+  - The category boundaries now separate the items, so the separator lines between items inside a category were removed
+  - To the right of "Output file format" on the first row, "<>" opens all major categories and "><" closes them all. They look like the buttons that open and close all groups (dark green and dark blue)
+  - Which major categories are open is kept when you switch the language (which rebuilds SETTINGS). It is not written to the settings file
+  - The first item of a row (the toggle button alignment label, Show level meters, Auto-generate, Load reduction mode, Features on/off, Use GPU) now has the same width as "Wallpaper file:"
+  - The second item of a row (Bypass hidden sections, the toggle alignment box, the level meter speed, Headroom gain, Wait, and under Load reduction the unison limit, Envelopes other than AMP ENV and the detected GPU) now starts at the left edge of the "Wallpaper file:" field
+  - Toggle button alignment now defaults to Left (it was Centred). A value chosen in a settings file still wins
+  - Under Load reduction, "Use GPU" and the detected GPU have their own row below the "Envelopes other than AMP ENV" row, and the features row has a "Features on/off" heading on its left
+  - Shorter labels: "File format" → "Output file format"; the wallpaper rows (main, build process preview, 3D view) → "Wallpaper file:", "Choose a file", "Fit:"; "Folders (open/close)" → "Folders"; level meters → "Show level meters"; build process preview auto-generation → "Auto-generate"; always on top → "Keep the build process preview on top"; play when built → "Play as soon as it is built"; hardware rates and DT → "Match FM rates and DT to the hardware"; N88-BASIC(86) → "Show some FM parameters as in N88-BASIC(86)"; MUL/DET and FIX → "Apply MUL/DET and FIX in real time"; file browser auto-generation → "Auto-generate all previews"; "Run OPZX7 (OP24) in light mode" → "Load reduction mode"; "GPU:" → "Detected GPU:"
+  - 2686VFX has three: Wallpaper (main), Display and Frame rates (TAP SEQUENCER only)
+  - All plugins
 - **(For developers) OP24V is now part of the build**
   - `OP24V` is registered in the top-level `CMakeLists.txt`, so its VST3 and Standalone build
   - So that OP24 can grow into a chip of its own, apart from OPZX7, the OPZX7 code in Shared (the synth core, GPU playback, processor, DETUNE, LFO, AMP ENV, and the LFO and FM TO components) was copied wholesale under Op24 names. For now it sounds the same as OPZX7
   - The shared parameter definitions, saving code and copy structures also have Op24 copies of their OPZX7 entries, and the parameters passed to the synth gained `op24`
   - Exported LFO files use the `.lfoOp24` extension
-  - The GUI tests (`GuiTests_*`) do not cover OP24V yet
+  - OP24V is part of the GUI tests too (`GuiTests_OP24V`). Tests that go through the FM chips, and the test that finds unused OPs in the 8-operator matrix, check OP24 as well
 - **The version is now 4.5.0**
 
 ### 3-0-2. What v4.4.1 adds and changes
@@ -1302,6 +1333,7 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
     - **Algorithm Matrix**
       - Customise algorithms freely, from 1OP to 8OP.
       - You specify the modulation and feedback routing with checkboxes.
+      - The matrix is edited in a dialog opened with the "Edit" button (the main group shows only the OP graph).
       - Feedback settings that the original specs could never express are possible.
     - The per-operator amp envelope follows MA-7.
       - A switch also lets you set it with real numbers.

@@ -9,6 +9,7 @@
 
 #include <JuceHeader.h>
 
+#include <algorithm>
 #include <functional>
 #include <vector>
 
@@ -163,12 +164,8 @@ TEST_CASE("SETTINGS: グラフの鳴っている位置の表示は入り切り�
 	REQUIRE(!selectors.empty());
 
 	// SETTINGS は裏のタブなので、表に出るまで並べられない。ここで並べてもらう
-	auto* page = selectors[0]->getParentComponent();
-	auto* settings = dynamic_cast<GuiBase*>(page);
-
-	REQUIRE(settings != nullptr);
-
-	settings->layout(page->getLocalBounds());
+	// 大区分を開いて並べ直す。部品はスクロールする欄に載っている (4.5.0)
+	auto* page = &EditorTestAccess::openSettings(*selectors[0]);
 
 	// 入り切りは、速さと同じ行の左に置いてある。レベルメーター (4.4.0) の行も速さを選ぶので、それは除く
 	std::vector<GuiToggleButton*> toggles;
@@ -183,7 +180,7 @@ TEST_CASE("SETTINGS: グラフの鳴っている位置の表示は入り切り�
 
 		REQUIRE(row.size() == 1);
 
-		// 頁からはみ出さない
+		// 欄からはみ出さない
 		CHECK(selector->getBottom() <= page->getHeight());
 
 		if (row[0]->getButtonText() == SettingsGuiText::levelMeter.get()) continue;
@@ -234,6 +231,62 @@ TEST_CASE("SETTINGS: グラフの鳴っている位置の表示は入り切り�
 	editor.reset();
 }
 
+TEST_CASE("SETTINGS: 行の 2 つ目の部品の左端は、壁紙ファイルの入力欄にそろう (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	EditorTestAccess::materializeAll(*static_cast<AudioPlugin2686VEditor*>(editor.get()));
+
+	auto cats = findAll<GuiCategoryLabel>(*editor, [](GuiCategoryLabel& c) { return c.getCaption() == SettingsGuiText::Major::wallpaper.get(); });
+
+	REQUIRE(cats.size() == 1);
+
+	auto* page = &EditorTestAccess::openSettings(*cats[0]);
+
+	// 壁紙ファイルのラベルの右端 = 入力欄の左端
+	auto* wallpaper = EditorTestAccess::firstBelow<GuiLabel>(*page, *cats[0], [](GuiLabel& l) { return l.getText() == SettingsGuiText::wallpaper.get(); });
+
+	REQUIRE(wallpaper != nullptr);
+
+	const int column = wallpaper->getRight();
+
+	auto bypass = findAll<GuiTextButton>(*page, [](GuiTextButton& b) { return b.getButtonText() == SettingsGuiText::bypassHidden.get(); });
+	auto toggleAlign = findAll<GuiComboBox>(*page, [](GuiComboBox& b) { return b.label.getText() == SettingsGuiText::toggleAlign.get(); });
+
+	REQUIRE(bypass.size() == 1);
+	REQUIRE(toggleAlign.size() == 1);
+
+	CHECK(bypass[0]->getX() == column);
+	CHECK(toggleAlign[0]->getX() == column);
+
+	// レベルメーターの行の「速さ」も同じ左端から
+	auto meter = findAll<GuiToggleButton>(*page, [](GuiToggleButton& b) { return b.getButtonText() == SettingsGuiText::levelMeter.get(); });
+
+	REQUIRE(meter.size() == 1);
+
+	auto meterRow = findAll<GuiComboBox>(*page, [&meter](GuiComboBox& b) { return b.isVisible() && b.getY() == meter[0]->getY(); });
+
+	REQUIRE(!meterRow.empty());
+
+	auto* meterFps = *std::min_element(meterRow.begin(), meterRow.end(), [](GuiComboBox* a, GuiComboBox* b) { return a->getX() < b->getX(); });
+
+	CHECK(meterFps->label.getX() == column);
+
+#if !GUI_TEST_IS_FX
+	auto gain = findAll<GuiSlider>(*page, [](GuiSlider& s) { return s.label.getText() == SettingsGuiText::headroomGain.get(); });
+	auto wait = findAll<GuiSlider>(*page, [](GuiSlider& s) { return s.label.getText() == SettingsGuiText::stageAutoInterval.get(); });
+
+	REQUIRE(gain.size() == 1);
+	REQUIRE(wait.size() == 1);
+
+	CHECK(gain[0]->label.getX() == column);
+	CHECK(wait[0]->label.getX() == column);
+#endif
+
+	editor.reset();
+}
+
 TEST_CASE("SETTINGS: レベルメーターは入り切りでき、切るとほかの項目は選べない。メーターは子のいちばん奥で、タブの下 3/4 にある")
 {
 	auto processor = std::make_unique<AudioPlugin2686V>();
@@ -246,12 +299,8 @@ TEST_CASE("SETTINGS: レベルメーターは入り切りでき、切るとほ�
 	REQUIRE(toggles.size() == 1);
 
 	auto* toggle = toggles[0];
-	auto* page = toggle->getParentComponent();
-	auto* settings = dynamic_cast<GuiBase*>(page);
-
-	REQUIRE(settings != nullptr);
-
-	settings->layout(page->getLocalBounds());
+	// 大区分を開いて並べ直す。部品はスクロールする欄に載っている (4.5.0)
+	auto* page = &EditorTestAccess::openSettings(*toggle);
 
 	// 同じ行に、速さ・描き方・帯の数・ピークホールド
 	auto selectors = findAll<GuiComboBox>(*page, [toggle](GuiComboBox& b) { return b.isVisible() && b.getY() == toggle->getY() && b.getX() >= toggle->getRight(); });

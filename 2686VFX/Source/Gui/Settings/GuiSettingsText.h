@@ -8,6 +8,14 @@
 
 namespace SettingsGuiText
 {
+	// SETTINGS の大区分 (4.5.0)。どれも閉じた状態で始める
+	namespace Major
+	{
+		static inline const I18n::Text wallpaper{ u8"壁紙設定(メイン)", u8"Wallpaper (main)" };
+		static inline const I18n::Text display{ u8"表示設定", u8"Display" };
+		static inline const I18n::Text fps{ u8"各種FPS設定", u8"Frame rates" };
+	}
+
 	namespace Group
 	{
 		static inline const I18n::Text settingEnv{ u8"環境設定", u8"Preferences" };
@@ -23,14 +31,19 @@ namespace SettingsGuiText
 	static inline const I18n::Text wpOriginal{ u8"Original(入力画像そのまま・センタリング)", u8"Original (as loaded, centred)" };
 
 	static inline const I18n::Text uiScale{ u8"UIスケール", u8"UI scale" };
-	static inline const I18n::Text fileFormat{ u8"ファイル形式", u8"File format" };
+	static inline const I18n::Text fileFormat{ u8"出力ファイル形式", u8"Output file format" };
+	// 大区分をすべて閉じる・開く (4.5.0。開くほうが先に並ぶ)
+	static inline const I18n::Text closeAllMajors{ u8"><", u8"><" };
+	static inline const I18n::Text closeAllMajorsTooltip{ u8"大区分をすべて閉じる", u8"Close all major categories" };
+	static inline const I18n::Text openAllMajors{ u8"<>", u8"<>" };
+	static inline const I18n::Text openAllMajorsTooltip{ u8"大区分をすべて開く", u8"Open all major categories" };
 	static inline const I18n::Text chooseFile{ u8"ファイル選択", u8"Choose a file" };
 	static inline const I18n::Text chooseFolder{ u8"フォルダ選択", u8"Choose a folder" };
-	static inline const I18n::Text wallpaper{ u8"壁紙:", u8"Wallpaper:" };
-	static inline const I18n::Text wallpaperChoose{ u8"壁紙画像ファイルを選択してください", u8"Choose a wallpaper image" };
+	static inline const I18n::Text wallpaper{ u8"壁紙ファイル:", u8"Wallpaper file:" };
+	static inline const I18n::Text wallpaperChoose{ u8"ファイルを選択してください", u8"Choose a file" };
 	static inline const I18n::Text wallpaperClear{ u8"解除", u8"Clear" };
-	static inline const I18n::Text wallpaperMode{ u8"壁紙表示スケール:", u8"Wallpaper fit:" };
-	static inline const I18n::Text dirCat{ u8"フォルダ設定(開閉)", u8"Folders (open/close)" };
+	static inline const I18n::Text wallpaperMode{ u8"表示スケール:", u8"Fit:" };
+	static inline const I18n::Text dirCat{ u8"フォルダ設定", u8"Folders" };
 	static inline const I18n::Text simpleView{ u8"簡易表示モード", u8"Simple view" };
 	static inline const I18n::Text bypassHidden{ u8"非表示中の区分をバイパス", u8"Bypass hidden sections" };
 	static inline const I18n::Text simpleViewCat{ u8"簡易表示モードカスタマイズ(開閉)", u8"Simple view customisation (open/close)" };
@@ -40,7 +53,7 @@ namespace SettingsGuiText
 	static inline const I18n::Text showTooltips{ u8"ツールチップを表示", u8"Show tooltips" };
 	static inline const I18n::Text showVirtualKeyboard{ u8"仮想MIDIキーボード表示", u8"Show the virtual MIDI keyboard" };
 	static inline const I18n::Text tapLiveGraph{ u8"TAP SEQUENCER のいまの段を、弾くのに合わせて動かす", u8"Move the current TAP SEQUENCER step as you play" };
-	static inline const I18n::Text levelMeter{ u8"レベルメーターを、壁紙と画面のあいだに出す (左に周波数ごと、右に L / R)", u8"Show level meters between the wallpaper and the controls (spectrum on the left, L / R on the right)" };
+	static inline const I18n::Text levelMeter{ u8"レベルメーターを表示", u8"Show level meters" };
 	static inline const I18n::Text levelMeterStyle{ u8"表示", u8"Style" };
 	static inline const I18n::Text levelMeterBands{ u8"帯の数", u8"Bands" };
 	static inline const I18n::Text levelMeterPeakHold{ u8"ピークホールド", u8"Peak hold" };

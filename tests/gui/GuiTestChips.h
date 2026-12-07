@@ -22,6 +22,7 @@ namespace GuiTestChips
         { "OPL3",      "OPL3",        false },
         { "OPM",       "OPM",         false },
         { "OPZX7",     "OPZX7",       false },
+        { "OP24",      "OP24",        false },
         { "SSG",       "SSG",         false },
         { "BEEP",      "BEEP",        false },
         { "WAVETABLE", "WT",          false },

@@ -1485,6 +1485,20 @@ void GuiCategoryLabel::setupInner(const Config& c, juce::Colour background)
     }
 }
 
+void GuiCategoryLabel::rememberDetailVisible(std::set<juce::String>& openKeys, const juce::String& key)
+{
+    this->detailVisible = openKeys.count(key) > 0;
+
+    auto toggle = this->onClick;
+
+    this->onClick = [this, &openKeys, key, toggle] {
+        if (toggle) toggle();
+
+        if (this->detailVisible) openKeys.insert(key);
+        else openKeys.erase(key);
+        };
+}
+
 void GuiCategoryLabel::mouseDown(const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu())

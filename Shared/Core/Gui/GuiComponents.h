@@ -5,6 +5,7 @@
 #include <functional>
 #include <span>
 #include <vector>
+#include <set>
 #include <atomic>
 
 #include "./GuiColor.h"
@@ -1706,8 +1707,16 @@ public:
     // 中身が見えているほうが都合のよいことがある。
     void setDetailVisible(bool visible) { this->detailVisible = visible; }
 
+    // 開閉を、部品より長く生きる openKeys に key の名前で覚えておく (4.5.0)。いまの開閉を
+    // そこから戻し、押して開閉するたびに書き戻す。setup* のあとに呼ぶ。作り直しても
+    // (SETTINGS は言語を切り替えると作り直される) 開閉を引き継ぐのに使う
+    void rememberDetailVisible(std::set<juce::String>& openKeys, const juce::String& key);
+
     // 押して開閉できる見出しか (4.5.0。区分の開閉のチェックリストに並べるかを決める)
     bool canChangeDetailVisible() const { return this->enableChangeDetailVisible; }
+
+    // 大区分か (4.5.0。SETTINGS の「すべて閉じる・開く」で使う)
+    bool isMajor() const { return this->major; }
 
     // 見出しの文字 (4.5.0。チェックリストに出す)
     const juce::String& getCaption() const { return this->captionText; }

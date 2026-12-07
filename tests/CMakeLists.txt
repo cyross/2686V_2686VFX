@@ -230,7 +230,7 @@ if(CY_TESTS_RUNNABLE)
 endif()
 
 # ==============================================================================
-# 画面 (12 本すべて)
+# 画面 (13 本すべて)
 # ==============================================================================
 # 本物のプロセッサと画面を立ち上げて、部品の止め方などを確かめる。
 #
@@ -240,7 +240,7 @@ endif()
 #
 # 本ごとに 1 つずつ作る (GuiTests_2686V など)。本へ展開したときの取りこぼし
 # を拾うため。どの区分も持つ 2686V でだけ「区分が見つからない」を失敗にする。
-set(CY_GUI_TEST_PLUGINS 2686V 2686VLight 26V 2686VOrigin OPZX7S 2686VFX OPNV OPLV OPMV WTV PCMV PULSEV)
+set(CY_GUI_TEST_PLUGINS 2686V 2686VLight 26V 2686VOrigin OPZX7S OP24V 2686VFX OPNV OPLV OPMV WTV PCMV PULSEV)
 
 foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
     if(NOT TARGET ${CY_PLUGIN})
@@ -263,6 +263,7 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
         "${CMAKE_CURRENT_SOURCE_DIR}/gui/ParamModLayoutTest.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/gui/GroupFoldTest.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/gui/HoverTest.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/gui/AlgMatrixDialogTest.cpp"
     )
 
     target_include_directories(${CY_GUI_TEST} PRIVATE
