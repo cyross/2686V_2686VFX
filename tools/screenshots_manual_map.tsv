@@ -1,0 +1,18 @@
+# マニュアルがすでに使っている画像と、撮った画像の対応 (tools/screenshots_to_manual.py が読む)
+# マニュアル側のパス (リポジトリの根から)<TAB>撮った画像 (出力先からのパス。<プラグイン名>/…/<名前>.png)
+# 撮った画像が同じ中身で省かれていても、残したほうを辿って写す。
+# 写り方 (切り取る範囲) が今の画像と同じものだけを書く。
+
+# プラグインの全体像
+docs/public/ui/plugin/2686V.png	2686V/2686V.png
+docs/public/ui/plugin/2686VFX.png	2686VFX/2686VFX.png
+docs/public/ui/plugin/2686VLight.png	2686VLight/2686VLight.png
+docs/public/ui/plugin/86V.png	86V/86V.png
+docs/public/ui/plugin/26V.png	26V/26V.png
+docs/public/ui/plugin/OPLV.png	OPLV/OPLV.png
+docs/public/ui/plugin/OPMV.png	OPMV/OPMV.png
+docs/public/ui/plugin/OPNV.png	OPNV/OPNV.png
+docs/public/ui/plugin/OPZX7S.png	OPZX7S/OPZX7S.png
+docs/public/ui/plugin/PCMV.png	PCMV/PCMV.png
+docs/public/ui/plugin/PULSEV.png	PULSEV/PULSEV.png
+docs/public/ui/plugin/WTV.png	WTV/WTV.png
