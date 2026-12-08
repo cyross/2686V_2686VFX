@@ -74,6 +74,15 @@ namespace SettingsGuiText
 	static inline const I18n::Text wave3dWallpaperMode{ u8"3D 表示壁紙表示スケール:", u8"3D view wallpaper fit:" };
 	static inline const I18n::Text browserAutoGenerate{ u8"ファイルブラウザーでフォルダを開いたとき、プレビューが揃っていなければ全部を自動で作る", u8"When the file browser opens a folder, build all previews if any are missing" };
 	static inline const I18n::Text liveGraphFps{ u8"速さ", u8"Rate" };
+	static inline const I18n::Text voiceThreads{ u8"声を CPU スレッドで分けて鳴らす", u8"Render voices on several CPU threads" };
+	static inline const I18n::Text voiceThreadsCount{ u8"スレッド数", u8"Threads" };
+	static inline const I18n::Text voiceThreadsTooltip{
+		u8"同時に鳴っている声を、いくつかの CPU スレッドで分けて鳴らします。UNISON を多くしたときなどの重さを分けられます。"
+		u8"音はほぼ変わりません (声を足す順が変わるぶんの、丸めの差だけ)。"
+		u8"パッチには入らず、この PC の設定として持ちます。",
+		u8"Renders the playing voices on several CPU threads, spreading the load of heavy patches such as large UNISON counts. "
+		u8"The sound is practically unchanged (only rounding differences from the summing order). "
+		u8"Stored as a setting of this PC, not in the patch." };
 	static inline const I18n::Text liveDetune{ u8"MUL/DET・FIX を鳴らしながら反映", u8"Apply MUL/DET and FIX while notes play" };
 	static inline const I18n::Text showVirtualKeyboard{ u8"仮想MIDIキーボード表示", u8"Show the virtual MIDI keyboard" };
 	static inline const I18n::Text saveSettings{ u8"設定ファイルに保存", u8"Save to a settings file" };

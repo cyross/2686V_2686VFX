@@ -38,6 +38,8 @@
 #include "./PluginProcessorStateKey.h"
 #include "Shared/Core/Gui/GuiHost.h"
 
+#include "Shared/Processor/Threads/VoiceThreads.h"
+
 class RetroSynthesiser : public juce::Synthesiser
 {
 private:
@@ -48,6 +50,20 @@ private:
     std::bitset<128> m_midiHeldKeys;
 public:
     RetroSynthesiser() : juce::Synthesiser() {
+    }
+
+    // 声をいくつかの CPU スレッドで分けて鳴らす (SETTINGS, 4.5.0)。
+    // 鳴らす音のシンセだけが持つ (プレビューなどのシンセは、これまでどおり 1 スレッド)。
+    // MONO でも分ける (ユニゾンの声どうしは描画中に書き合わない)
+    VoiceThreads* voiceThreads = nullptr;
+
+    void renderVoices(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override
+    {
+        if (voiceThreads != nullptr
+            && voiceThreads->render(voices, buffer, startSample, numSamples))
+            return;
+
+        juce::Synthesiser::renderVoices(buffer, startSample, numSamples);
     }
 
     bool isMonoMode = false;
@@ -504,6 +520,9 @@ private:
 
     RetroSynthesiser m_synth;
 
+    // 声を分けて鳴らす CPU スレッド (4.5.0)。voiceThreadsSetting を入れているときだけ働き手を持つ
+    VoiceThreads m_voiceThreads;
+
     void loadStartupSettings(); // 設定の自動読み込み用関数
 
     // オーディオスレッドから頼まれた符号化をここで行う (メッセージスレッド)
@@ -708,6 +727,8 @@ public:
         visit(SettingsKey::useHeadroom, useHeadroom);
         visit(SettingsKey::headroomGain, headroomGain);
         visit(SettingsKey::liveDetune, liveDetune);
+        visit(SettingsKey::voiceThreadsUse, voiceThreadsSetting.use);
+        visit(SettingsKey::voiceThreadsCount, voiceThreadsSetting.count);
         visit(SettingsKey::fmN88Display, fmN88Display);
         visit(SettingsKey::fmHwValues, fmHwValues);
         visit(SettingsKey::tapLiveGraph, tapLiveGraph);
@@ -790,6 +811,12 @@ public:
     // MUL/DET・FIX を鳴らしている最中にも反映するか。切っていれば、
     // 押したときの値のまま鳴らす (3.6.1 までと同じ)。
     bool liveDetune = SettingsValue::Initial::liveDetune;
+
+    // 声を CPU スレッドで分けて鳴らす (4.5.0)。既定は切 (これまでと同じく 1 スレッド)
+    VoiceThreadsSetting voiceThreadsSetting;
+
+    // voiceThreadsSetting を働き手のスレッドへ映す。メッセージスレッドから呼ぶ
+    void syncVoiceThreads();
 
     // FM のレート (RR 0・1 と実効レート 60 以上) と DT / DT1 を実機の値にするか (4.5.0)。
     // 切っていれば 4.4.1 までと同じ値で鳴らす。

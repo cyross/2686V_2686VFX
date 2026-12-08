@@ -24,12 +24,24 @@ void GenPcmHelper::lowPassFilter(std::vector<int16_t>& buffer)
     }
 }
 
+namespace {
+    // ディザの乱数。声を CPU スレッドで分けて鳴らす (4.5.0) と、ここは働き手のスレッドからも
+    // 呼ばれる。全声で 1 つの乱数を回すとスレッドをまたいで壊れるので、スレッドごとに持つ
+    float ditherNoise()
+    {
+        thread_local std::mt19937 gen{ std::random_device{}() };
+        thread_local std::uniform_real_distribution<float> dis(0.0f, 1.0f);
+
+        return dis(gen);
+    }
+}
+
 float GenPcmHelper::bitReduction(float input, int qIndex)
 {
     float maxVal = getTargetMaxVal(qIndex);
 
     if (maxVal > 0.0f) {
-        float dither = (pcmDis(pcmGen) - 0.5f) * (1.0f / maxVal);
+        float dither = (ditherNoise() - 0.5f) * (1.0f / maxVal);
 
         // ディザを足してから丸めることで、無音にならずにノイズとして残る
         return std::round((input + dither) * maxVal) / maxVal;

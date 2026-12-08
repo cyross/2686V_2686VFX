@@ -235,6 +235,16 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - The defaults are "every feature on, light mode off", so everything sounds as before (the output of all 30 measured scenarios was checked to be identical, sample for sample)
   - Measured (48kHz, 512 samples, 10 notes on one core): a patch with every feature on 68.2% -> 17.8% with the features off, 9.3% in light mode. The heaviest case, unison 8 at 96kHz with every feature, 919% -> 246% with the features off, 17.5% in light mode
   - 2686V, 2686VLight and OPZX7S (in 2686V and 2686VLight it applies only while OPZX7 is playing)
+- **Voices can be rendered on several CPU threads**
+  - The playing voices (unison voices included) are split between the audio thread and a few more CPU threads. This spreads loads one CPU cannot keep up with, such as FM with UNISON 8 (in 2686V, 8 FM notes with UNISON 8 took 11–13 ms per 512-sample block at 48 kHz, which is too slow)
+  - SETTINGS has a "Render voices on several CPU threads" toggle and a "Threads" selector (2 up to this PC's logical processor count, at most 32; 4 by default) to the right of "Apply MUL/DET and FIX while notes play". Off by default: everything is rendered on the audio thread as before, so existing patches sound the same. The thread count cannot be chosen while it is off
+  - The sound does not change, apart from floating-point rounding from the different summing order (less than 0.0001 from the single-thread output)
+  - It also works in MONO (a MONO note still has several unison voices, so MONO with UNISON 8 is split too)
+  - It is not stored in the patch but in the settings file (`voiceThreadsUse` / `voiceThreadsCount`). It suits the machine, so the same patch on another PC plays with that PC's setting
+  - Every plugin with a sound source (2686V, 2686VLight, 26V, 86V, OPZX7S, OPNV, OPLV, OPMV, WTV, PCMV, PULSEV; not 2686VFX)
+  - The splitting part lives in Shared (`Shared/Processor/Threads/VoiceThreads.h`) and every plugin uses the same one
+- **The dither noise of RHYTHM, ADPCM and ADPCM+ quantization is now kept per thread**
+  - All voices used to share one random generator, which would break across threads once voices are split. Each thread now has its own. Dither was random to begin with, so the sound does not change (2686VFX BIT CRUSH uses the same generator)
 - **The version is now 4.5.0**
 
 ### 3-0-2. What v4.4.1 adds and changes

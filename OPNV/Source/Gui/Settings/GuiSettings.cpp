@@ -733,6 +733,44 @@ void GuiSettings::setup()
         pluginOf(ctx).liveDetune = liveDetuneToggle.getToggleState();
         };
 
+    // 声を CPU スレッドで分けて鳴らす (4.5.0)。既定は切。切っているあいだはスレッド数を選べない
+    {
+        auto& plugin = pluginOf(ctx);
+
+        voiceThreadsToggle.setup({ .parent = *this, .title = SettingsGuiText::voiceThreads, .font = toggleFont, .isReset = false });
+        voiceThreadsToggle.setToggleState(plugin.voiceThreadsSetting.use, juce::dontSendNotification);
+        voiceThreadsToggle.setTooltip(SettingsGuiText::voiceThreadsTooltip);
+        voiceThreadsToggle.setWantsKeyboardFocus(true);
+        voiceThreadsToggle.setExplicitFocusOrder(++tabOrder);
+
+        std::vector<SelectItem> items;
+        const int limit = VoiceThreadsSetting::countLimit(VoiceThreads::hardwareThreads());
+
+        for (int n = std::min(2, limit); n <= limit; ++n) items.push_back({ .name = juce::String(n), .value = n });
+
+        voiceThreadsSelector.setup({ .parent = *this, .id = "", .title = SettingsGuiText::voiceThreadsCount, .items = items, .isReset = false });
+        voiceThreadsSelector.setSelectedId(plugin.voiceThreadsSetting.count, juce::dontSendNotification);
+        voiceThreadsSelector.setTooltip(SettingsGuiText::voiceThreadsTooltip);
+        voiceThreadsSelector.label.setTooltip(SettingsGuiText::voiceThreadsTooltip);
+        voiceThreadsSelector.setWantsKeyboardFocus(true);
+        voiceThreadsSelector.setExplicitFocusOrder(++tabOrder);
+        voiceThreadsSelector.setEnabledWithLabel(plugin.voiceThreadsSetting.use);
+
+        voiceThreadsToggle.onClick = [this] {
+            auto& p = pluginOf(ctx);
+
+            p.voiceThreadsSetting.use = voiceThreadsToggle.getToggleState();
+            voiceThreadsSelector.setEnabledWithLabel(p.voiceThreadsSetting.use);
+            p.syncVoiceThreads();
+            };
+        voiceThreadsSelector.onChange = [this] {
+            auto& p = pluginOf(ctx);
+
+            p.voiceThreadsSetting.count = voiceThreadsSelector.getSelectedId();
+            p.syncVoiceThreads();
+            };
+    }
+
     separatorFmN88.setupComponent(*this);
 
     // FM のレジスタの AR / DR / SR / RR / SL / TL を、98 の N88-BASIC(86) と
@@ -1484,6 +1522,13 @@ void GuiSettings::layout(juce::Rectangle<int> content)
     auto rowLiveDetune = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
     liveDetuneToggle.setBounds(rowLiveDetune.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
 
+    // 同じ行に、声を CPU スレッドで分けて鳴らすか (4.5.0) とスレッド数
+    rowLiveDetune.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
+    voiceThreadsToggle.setBounds(rowLiveDetune.removeFromLeft(SettingsGuiValue::Settings::VoiceThreadsToggleWidth));
+    rowLiveDetune.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
+    voiceThreadsSelector.label.setBounds(rowLiveDetune.removeFromLeft(SettingsGuiValue::Settings::VoiceThreadsLabelWidth));
+    voiceThreadsSelector.setBounds(rowLiveDetune.removeFromLeft(SettingsGuiValue::Settings::VoiceThreadsSelectorWidth));
+
     separatorFmN88.layoutComponent(sRect);
 
     // 23-2. 一部の FM パラメータ表示を N88-BASIC(86) 準拠に
@@ -1686,6 +1731,9 @@ void GuiSettings::setSettings()
     headroomGainSlider.setValue(pluginOf(ctx).headroomGain, juce::dontSendNotification);
     headroomGainSlider.setEnabledWithLabel(pluginOf(ctx).useHeadroom);
     liveDetuneToggle.setToggleState(pluginOf(ctx).liveDetune, juce::dontSendNotification);
+    voiceThreadsToggle.setToggleState(pluginOf(ctx).voiceThreadsSetting.use, juce::dontSendNotification);
+    voiceThreadsSelector.setSelectedId(pluginOf(ctx).voiceThreadsSetting.count, juce::dontSendNotification);
+    voiceThreadsSelector.setEnabledWithLabel(pluginOf(ctx).voiceThreadsSetting.use);
     fmN88Toggle.setToggleState(pluginOf(ctx).fmN88Display, juce::dontSendNotification);
     fmHwToggle.setToggleState(pluginOf(ctx).fmHwValues, juce::dontSendNotification);
     tapLiveToggle.setToggleState(pluginOf(ctx).tapLiveGraph, juce::dontSendNotification);

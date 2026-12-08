@@ -38,6 +38,10 @@ namespace SettingsKey
 	static inline const juce::String useHeadroom = "useHeadRoom";
 	static inline const juce::String headroomGain = "headRoomGain";
 	static inline const juce::String liveDetune = "liveDetune";
+
+	// 声を CPU スレッドで分けて鳴らす (4.5.0)
+	static inline const juce::String voiceThreadsUse = "voiceThreadsUse";
+	static inline const juce::String voiceThreadsCount = "voiceThreadsCount";
 	static inline const juce::String fmN88Display = "fmN88Display";
 	static inline const juce::String fmHwValues = "fmHwValues";
 	static inline const juce::String tapLiveGraph = "tapLiveGraph";

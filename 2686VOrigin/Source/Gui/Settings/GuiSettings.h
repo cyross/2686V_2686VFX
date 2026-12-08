@@ -147,6 +147,10 @@ class GuiSettings : public GuiBase
     // MUL/DET・FIX を鳴らしている最中にも反映するか
     GuiToggleButton liveDetuneToggle;
 
+    // 声を CPU スレッドで分けて鳴らすか (4.5.0) と、そのスレッド数。MUL/DET・FIX と同じ行に置く
+    GuiToggleButton voiceThreadsToggle;
+    GuiComboBox voiceThreadsSelector;
+
     NormalSeparator separatorFmN88;
 
     // FM の AR / DR / SR / RR / SL / TL を N88-BASIC(86) の向きで見せるか
@@ -310,6 +314,8 @@ public:
         headroomGainSlider(context),
         separatorLiveDetune(context),
         liveDetuneToggle(context),
+        voiceThreadsToggle(context),
+        voiceThreadsSelector(context),
         separatorFmN88(context),
         fmN88Toggle(context),
         separatorFmHw(context),

@@ -137,6 +137,9 @@ AudioPlugin2686V::AudioPlugin2686V()
     m_curveCore.bakeCurves();
 
     formatManager.registerBasicFormats();
+    // 声を CPU スレッドで分けて鳴らす (4.5.0)。働き手は prepareToPlay で用意する
+    m_synth.voiceThreads = &m_voiceThreads;
+
     loadStartupSettings();
 }
 
@@ -208,6 +211,19 @@ void AudioPlugin2686V::prepareToPlay(double sampleRate, int samplesPerBlock)
     }
 
     prFx.prepare(sampleRate);
+
+    // 声を CPU スレッドで分けて鳴らす (4.5.0)。入れているときだけ、働き手のスレッドを用意する
+    m_voiceThreads.reserveVoices(m_synth.getNumVoices());
+    m_voiceThreads.setThreads(voiceThreadsSetting.threads(VoiceThreads::hardwareThreads()), samplesPerBlock);
+}
+
+void AudioPlugin2686V::syncVoiceThreads()
+{
+    // まだ prepareToPlay が来ていなければ、そこでそろえる
+    if (getBlockSize() <= 0) return;
+
+    m_voiceThreads.reserveVoices(m_synth.getNumVoices());
+    m_voiceThreads.setThreads(voiceThreadsSetting.threads(VoiceThreads::hardwareThreads()), getBlockSize());
 }
 
 // ============================================================================
@@ -807,6 +823,10 @@ bool AudioPlugin2686V::loadEnvironment(const juce::File& file, bool tellIfLegacy
 
     // 読んだ言語を画面へ映す
     applyLanguage();
+
+    // 声を CPU スレッドで分けて鳴らす (4.5.0)。選べない数は寄せてから映す
+    voiceThreadsSetting.clamp(VoiceThreads::hardwareThreads());
+    syncVoiceThreads();
 
     // 内部変数の更新
     if (juce::File(defaultSampleDir).isDirectory()) {
