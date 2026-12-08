@@ -28,7 +28,7 @@ namespace
         plugin->setRateAndBufferSizeDetails(kRate, kBlock);
         plugin->prepareToPlay(kRate, kBlock);
 
-        // 既定はモノなので、和音が鳴るようポリにする
+        // OP24V の既定はポリ (4.5.0)。ほかの値から来ても和音が鳴るよう、ポリを選んでおく
         if (auto* mono = plugin->apvts.getParameter("MONO_MODE")) mono->setValueNotifyingHost(0.0f);
 
         juce::AudioBuffer<float> buffer(2, kBlock);
@@ -89,4 +89,15 @@ TEST_CASE("OP24: CPU スレッド数は、この PC の論理プロセッサー�
 
     // 既定はこれまでと同じ 1
     CHECK(Op24CpuLoad{}.threads == 1);
+}
+
+TEST_CASE("OP24: 既定はポリ (モノは 1 声なので、CPU スレッドにも GPU にも分けられない)")
+{
+    auto plugin = std::make_unique<AudioPlugin2686V>();
+
+    auto* mono = plugin->apvts.getParameter("MONO_MODE");
+
+    REQUIRE(mono != nullptr);
+    CHECK(mono->getDefaultValue() == 0.0f);
+    CHECK(mono->getValue() == 0.0f);
 }

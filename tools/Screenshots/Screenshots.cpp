@@ -1340,6 +1340,12 @@ namespace
 
             for (auto* g : graphs) graphParents.insert(g->getParentComponent());
 
+            // 行列の OP 図は、高さを変えられる枠 (GuiFmAlgGraphView) の中にある。モードの選択はその枠と並ぶ
+            std::vector<GuiFmAlgGraphView*> views;
+            collectAll<GuiFmAlgGraphView>(content, views);
+
+            for (auto* v : views) graphParents.insert(v->getParentComponent());
+
             std::vector<GuiComboBox*> combos;
             collectAll<GuiComboBox>(content, combos);
 

@@ -76,10 +76,11 @@ class GuiOpzx7 : public GuiBase
     // AlgMatrix
     GuiComboBox algModeSelector;
     GuiFmAlgMatrix algMatrixComp;
-    GuiFmAlgGraph algGraphComp;
+    GuiFmAlgGraphView algGraphComp;
 
     // マトリックスはダイアログで編集する (4.5.0)。メイングループには OP 図と、
     // その下にダイアログを開く「編集」ボタンだけを出す
+    GuiTextButton algGraphAutoHeightBtn;
     GuiTextButton algMatrixEditBtn;
     GuiFmAlgMatrixDialog algMatrixDialog;
 

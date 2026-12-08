@@ -273,6 +273,24 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - The dialog closes with ESC or a click outside its frame (like the file browser), and on closing, the OP graph in the main group is updated too
   - The fixed-algorithm mode is unchanged
   - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24 (OP24V)
+- **The OP graph in the main group now sizes itself to the routing**
+  - It used to always take the height of a fully serial chain (24 levels on OP24). It now takes only as many levels as are connected
+  - Drag the handle at the bottom of the graph up or down to set the height. Double-click it to go back to the routing-based height. The height is remembered when the window is closed
+  - If the height is too small for the graph, a vertical scroll bar appears
+  - An "Auto Height" button sits above the "Edit" button. It clears the height you set and goes back to the height for the number of connected levels (same as double-clicking the handle). It is the same width and height as "Edit", in bold off-white text on dark blue
+  - The OP graph in the edit dialog keeps its height
+  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24 (OP24V), in matrix mode
+- **The algorithm matrix dialog has buttons that set or clear checks in bulk**
+  - They sit below the matrix with a 6 px gap, stacked top to bottom, as wide as the matrix, in bold off-black text on off-white. The matrix and the buttons are centred vertically as one block
+  - "Clear All": clears every check in ROUTING (including OUT) and FEEDBACK
+  - "Clear ROUTING": clears every check in ROUTING (including OUT)
+  - "Clear FEEDBACK": clears every check in FEEDBACK
+  - "Clear Carriers": clears every OUT check
+  - "Clear Modulators": clears every ROUTING check other than OUT
+  - "FB to Self": clears FEEDBACK, then feeds every OP back to itself
+  - "FB on MOD Heads Only": clears FEEDBACK, then feeds back to itself only each OP at the head of a modulation chain (one that modulates another OP and is not modulated by any)
+  - Connections that no longer reach the output are dropped, just as when clicking a cell. For example, clearing every OUT also clears modulation and feedback
+  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24 (OP24V)
 - **The SETTINGS tab is split into major categories and scrolls vertically**
   - The tab had grown too long and its bottom was cut off, so it now has a vertical scroll bar
   - The items are grouped into major categories. All start closed; click a heading to open it. From the top:
@@ -316,6 +334,15 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - The build process preview window shows operators up to OP8
 - **OPZX7: OP copy FROM and TO could only be OP1–6; they can now be any of OP1–8**
   - 2686V, 2686VLight and OPZX7S
+- **OP24V: MONO is now OFF (poly) by default**
+  - Mono plays a single voice, so neither more CPU threads nor the GPU can share it out, and with many operators it caused CPU spikes
+  - Only new patches change. Saved patches keep the MONO setting they were saved with
+  - Other plugins still default to MONO ON
+- **OP24V: fixed CPU spikes when the GPU was on**
+  - Since the move to 24 operators, the GPU could not finish a block in time and the audio thread waited for it (about 20 ms per block with 24 OPs and 8 notes, against a 10.7 ms block)
+  - The GPU now renders each voice with 32 threads. Operators that do not use each other's output run at the same time, and only dependent ones run in order. The same case now takes about 0.4 ms
+  - Only the connected parts of the modulation table are sent to the GPU
+  - The sound is unchanged (the difference from CPU rendering is within rounding)
 - **(For developers) Shared limits raised for the 24-operator OP24**
   - The per-operator set limit used by PARAM ENV and others (`ParamMod::maxOps`) went from 8 to 24
   - The algorithm matrix state (`FmAlgState`) and its diagram hold up to 24 operators. Only `numOps` entries are used, so the saved form for chips with 8 operators or fewer is unchanged

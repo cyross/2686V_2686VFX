@@ -17,6 +17,7 @@ namespace
 	const Io::ParamFormat pcmPlayFormat{ "pcmPlay", 1 };
 }
 
+#include "Shared/Gui/Components/AlgMatrix/GuiFmAlgMatrixText.h"
 #include "Shared/Gui/Components/WavePreview/WavePreviewSource.h"
 
 #include "../../Core/Processor/PluginProcessor.h"
@@ -228,6 +229,7 @@ GuiOp24::GuiOp24(const GuiContext& context) :
     presetName(context),
     algFbCat(context),
     algMatrixComp(context, Op24PrValue::ops), // 引数でオペレータ数を渡す
+    algGraphAutoHeightBtn(context),
     algMatrixEditBtn(context),
     algMatrixDialog(algMatrixComp, Op24PrValue::ops),
     levelComponent(context),
@@ -514,6 +516,15 @@ void GuiOp24::setup()
         };
 
     // マトリックスを開くボタン。押すとダイアログで編集し、閉じるとメイングループの OP 図へ反映する
+    // OP 図の高さをつながり方に合わせ直すボタン (4.5.0)。幅と高さ・文字の大きさは「編集」と同じ
+    algGraphAutoHeightBtn.setup({ .parent = mainGroup.contentCanvas, .title = FmAlgMatrixText::autoHeight,
+        .font = juce::Font(juce::FontOptions(GuiFmAlgMatrixDialog::editButtonFontSize, juce::Font::bold)),
+        .textColor = GuiColor::AlgMatrix::AutoHeightButtonText, .textOnColor = GuiColor::AlgMatrix::AutoHeightButtonText,
+        .bgColor = GuiColor::AlgMatrix::AutoHeightButtonBg, .isReset = false });
+    algGraphAutoHeightBtn.setWantsKeyboardFocus(true);
+    algGraphAutoHeightBtn.setExplicitFocusOrder(++tabOrder);
+    algGraphAutoHeightBtn.onClick = [this] { algGraphComp.resetHeight(); };
+
     algMatrixEditBtn.setup({ .parent = mainGroup.contentCanvas, .title = Op24GuiText::Utility::algMatrixEdit,
         .font = juce::Font(juce::FontOptions(GuiFmAlgMatrixDialog::editButtonFontSize, juce::Font::bold)),
         .textColor = GuiColor::AlgMatrix::EditButtonText, .textOnColor = GuiColor::AlgMatrix::EditButtonText,
@@ -523,6 +534,14 @@ void GuiOp24::setup()
     algMatrixEditBtn.onClick = [this] { algMatrixDialog.open(editorOf(ctx)); };
 
     algMatrixDialog.onClosed = [this] { algGraphComp.updateState(algMatrixComp.getState()); };
+
+    // OP 図の高さ (4.5.0)。つながり方に合わせて変わり、下端のつまみで決めることもできる。
+    // 決めた高さは画面を閉じても覚えておく。変わったら組み直す
+    algGraphComp.setUserHeight((int)pluginOf(ctx).apvts.state.getProperty(GuiFmAlgGraphView::heightStateKey, 0));
+    algGraphComp.onLayoutHeightChanged = [this] { editorOf(ctx).resized(); };
+    algGraphComp.onUserHeightChanged = [this](int height) {
+        pluginOf(ctx).apvts.state.setProperty(GuiFmAlgGraphView::heightStateKey, height, nullptr);
+        };
 
     algFbSep.setupComponent(mainGroup.contentCanvas);
 
@@ -1386,6 +1405,7 @@ void GuiOp24::layout(juce::Rectangle<int> content)
 
     algFbSep.setVisible(algFbOpen);
     algGraphComp.setVisible(algFbOpen);
+    algGraphAutoHeightBtn.setVisible(algFbOpen);
     algMatrixEditBtn.setVisible(algFbOpen);
     feedbackTarget.setVisibleWithLabel(algFbOpen);
     feedbackSlider.setVisibles(algFbOpen);
@@ -1398,9 +1418,11 @@ void GuiOp24::layout(juce::Rectangle<int> content)
         mRect.removeFromTop(Op24GuiValue::Category::paddingTop);
 
         // メイングループには OP 図だけを出す。マトリックスは「編集」で開くダイアログにある
-        auto graphArea = mRect.removeFromTop(GuiFmAlgGraph::preferredHeight(Op24PrValue::ops)); // 描画領域確保
+        // 高さは図のつながり方 (か、つまみで決めた高さ) に合わせる
+        auto graphArea = mRect.removeFromTop(algGraphComp.getLayoutHeight() + 20);
         algGraphComp.setBounds(graphArea.reduced(10));
 
+        layoutMain({ .mainRect = mRect, .component = &algGraphAutoHeightBtn, .rowHeight = GuiFmAlgMatrixDialog::editButtonHeight });
         layoutMain({ .mainRect = mRect, .component = &algMatrixEditBtn, .rowHeight = GuiFmAlgMatrixDialog::editButtonHeight });
 
         algFbSep.layoutComponent(mRect);

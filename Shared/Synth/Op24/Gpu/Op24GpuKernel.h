@@ -4,6 +4,12 @@
 // calcWaveform を、GPU で回せる範囲 (Op24GpuEngine::eligible が通したもの) だけ写したもの。
 // 式は CPU と同じ順に書いてあるが、sin などの丸めが違うので、出力は 1 サンプルずつは一致しない。
 //
+// ■ 声 1 つを 32 本で鳴らす
+// 声 1 つにワークグループ 1 つ (32 本) を当て、オペレーター 1 つを 1 本が受け持つ。
+// 1 本で 24 個を順に回すと、ブロックの長さのうちに終わらない (24 OP にしたとき 1 ブロック 20ms ほど掛かった)。
+// 互いの出力を使わないオペレーターは同じ段でいっしょに回し、使うものだけ段を分ける。
+// 段の分け方は CPU が値の組を写すときに決める (Op24GpuEngine の fillParams)。
+//
 // 並び (struct) は Op24GpuTypes.h と同じ。片方を変えたら必ずもう片方も変えること。
 #pragma once
 
@@ -70,9 +76,16 @@ typedef struct {
 typedef struct {
 	OpParams op[OPS];
 	double stepSize;
-	float mod[OPS][OPS];
-	float fbMod[OPS][OPS];
+	float modAmt[OPS][OPS];
+	float fbAmt[OPS][OPS];
 	float outLevel[OPS];
+	uchar modSrc[OPS][OPS];
+	uchar fbSrc[OPS][OPS];
+	int modCount[OPS];
+	int fbCount[OPS];
+	int stage[OPS];
+	int stageCount;
+	int pad;
 	float level;
 	float quantSteps;
 	float panL;
@@ -104,6 +117,21 @@ typedef struct {
 	int pad;
 } VoiceState;
 
+// オペレーター 1 つの、鳴らしながら変わる状態 (受け持つ 1 本が手元に持つ)。
+// fb1・fb2 はほかのオペレーターも読むので、ワークグループで分け合う (__local) 側に置く
+typedef struct {
+	double phase;
+	float level;
+	float progress;
+	float attackStart;
+	float releaseStart;
+	float pitchProgress;
+	float pitchCents;
+	float pitchReleaseStart;
+	int envState;
+	int pitchState;
+} OpState;
+
 typedef struct {
 	int start;
 	int count;
@@ -127,7 +155,7 @@ float curveY(float x, int flags)
 }
 
 // Op24Adddr::advanceEnvelope
-float advanceEnv(__global const OpParams* p, VoiceState* s, int i, float cur)
+float advanceEnv(const OpParams* p, OpState* s, float cur)
 {
 	const int flags = p->flags;
 
@@ -138,28 +166,28 @@ float advanceEnv(__global const OpParams* p, VoiceState* s, int i, float cur)
 	if (!(flags & OP_CURVE_PATH)) {
 		float limitLevel = 0.0f;
 
-		switch (s->envState[i]) {
+		switch (s->envState) {
 		case ST_IDLE:
 			return cur;
 		case ST_ATTACK:
 			cur += p->attackInc;
 			if (cur >= peak) {
 				cur = peak;
-				s->envState[i] = ST_DECAY;
+				s->envState = ST_DECAY;
 			}
 			return cur;
 		case ST_DECAY:
 			limitLevel = p->sustain;
 			if (flags & OP_ZERO_DECAY) {
 				cur = (flags & OP_AL) ? p->al : 1.0f;
-				s->envState[i] = ST_SUSTAIN;
+				s->envState = ST_SUSTAIN;
 			}
 			else if ((flags & OP_AL) && cur < limitLevel) {
 				if (p->decayDec > 0.0f) {
 					cur += p->decayDec;
 					if (cur >= limitLevel) {
 						cur = limitLevel;
-						s->envState[i] = ST_SUSTAIN;
+						s->envState = ST_SUSTAIN;
 					}
 				}
 			}
@@ -168,13 +196,13 @@ float advanceEnv(__global const OpParams* p, VoiceState* s, int i, float cur)
 					cur -= p->decayDec;
 					if (cur <= limitLevel) {
 						cur = limitLevel;
-						s->envState[i] = ST_SUSTAIN;
+						s->envState = ST_SUSTAIN;
 					}
 				}
 			}
 			else {
 				cur = limitLevel;
-				s->envState[i] = ST_SUSTAIN;
+				s->envState = ST_SUSTAIN;
 			}
 			return cur;
 		case ST_SUSTAIN:
@@ -182,21 +210,21 @@ float advanceEnv(__global const OpParams* p, VoiceState* s, int i, float cur)
 				cur -= p->sustainRateDec;
 				if (cur <= 0.001f) {
 					cur = 0.0f;
-					s->envState[i] = ST_IDLE;
+					s->envState = ST_IDLE;
 				}
 			}
 			return cur;
 		case ST_RELEASE:
-			s->progress[i] += p->releaseTimeInc;
-			if (s->progress[i] >= 1.0f) {
-				s->progress[i] = 0.0f;
-				s->envState[i] = ST_IDLE;
+			s->progress += p->releaseTimeInc;
+			if (s->progress >= 1.0f) {
+				s->progress = 0.0f;
+				s->envState = ST_IDLE;
 				return 0.0f;
 			}
 			cur -= p->currentReleaseDec;
 			if (cur <= 0.001f) {
 				cur = 0.0f;
-				s->envState[i] = ST_IDLE;
+				s->envState = ST_IDLE;
 			}
 			return cur;
 		}
@@ -211,73 +239,73 @@ float advanceEnv(__global const OpParams* p, VoiceState* s, int i, float cur)
 		float outLevel = 0.0f;
 		float totalDecayRange = 0.0f;
 
-		switch (s->envState[i]) {
+		switch (s->envState) {
 		case ST_IDLE:
 			return cur;
 		case ST_ATTACK:
-			if (s->progress[i] == 0.0f) s->attackStart[i] = cur;
-			s->progress[i] += p->attackInc;
-			y = curveY(s->progress[i], flags);
-			outLevel = s->attackStart[i] + (peak - s->attackStart[i]) * y;
-			if (s->progress[i] >= 1.0f) {
-				s->progress[i] = 0.0f;
-				s->envState[i] = ST_DECAY;
+			if (s->progress == 0.0f) s->attackStart = cur;
+			s->progress += p->attackInc;
+			y = curveY(s->progress, flags);
+			outLevel = s->attackStart + (peak - s->attackStart) * y;
+			if (s->progress >= 1.0f) {
+				s->progress = 0.0f;
+				s->envState = ST_DECAY;
 				outLevel = peak;
 			}
 			return outLevel;
 		case ST_DECAY:
 			limitLevel = p->sustain;
 			if (flags & OP_ZERO_DECAY) {
-				s->envState[i] = ST_SUSTAIN;
-				s->progress[i] = 0.0f;
+				s->envState = ST_SUSTAIN;
+				s->progress = 0.0f;
 				return peak;
 			}
 			totalDecayRange = peak - limitLevel;
 			if ((flags & OP_AL) ? fabs(totalDecayRange) <= 0.001f : totalDecayRange <= 0.001f) {
-				s->envState[i] = ST_SUSTAIN;
-				s->progress[i] = 0.0f;
+				s->envState = ST_SUSTAIN;
+				s->progress = 0.0f;
 				return limitLevel;
 			}
-			s->progress[i] += p->decayDec;
-			if (s->progress[i] >= 1.0f) {
-				s->progress[i] = 0.0f;
-				s->envState[i] = ST_SUSTAIN;
+			s->progress += p->decayDec;
+			if (s->progress >= 1.0f) {
+				s->progress = 0.0f;
+				s->envState = ST_SUSTAIN;
 				return limitLevel;
 			}
-			y = curveY(s->progress[i], flags);
+			y = curveY(s->progress, flags);
 			return peak - (y * totalDecayRange);
 		case ST_SUSTAIN:
 			if (p->sustainRateDec <= 0.0f || p->sustain <= 0.0001f) return cur;
 			startLevel = p->sustain;
 			if (startLevel <= 0.001f) {
-				s->envState[i] = ST_IDLE;
-				s->progress[i] = 0.0f;
+				s->envState = ST_IDLE;
+				s->progress = 0.0f;
 				return 0.0f;
 			}
-			s->progress[i] += p->sustainRateDec;
-			if (s->progress[i] >= 1.0f) {
-				s->progress[i] = 0.0f;
-				s->envState[i] = ST_IDLE;
+			s->progress += p->sustainRateDec;
+			if (s->progress >= 1.0f) {
+				s->progress = 0.0f;
+				s->envState = ST_IDLE;
 				return 0.0f;
 			}
-			y = curveY(s->progress[i], flags);
+			y = curveY(s->progress, flags);
 			return startLevel - (y * startLevel);
 		case ST_RELEASE:
-			if (s->progress[i] == 0.0f) s->releaseStart[i] = cur;
-			if (s->releaseStart[i] <= 0.001f) {
-				s->envState[i] = ST_IDLE;
-				s->progress[i] = 0.0f;
+			if (s->progress == 0.0f) s->releaseStart = cur;
+			if (s->releaseStart <= 0.001f) {
+				s->envState = ST_IDLE;
+				s->progress = 0.0f;
 				return 0.0f;
 			}
-			s->progress[i] += p->releaseDec;
-			if (s->progress[i] >= 1.0f) {
-				s->progress[i] = 0.0f;
-				s->envState[i] = ST_IDLE;
+			s->progress += p->releaseDec;
+			if (s->progress >= 1.0f) {
+				s->progress = 0.0f;
+				s->envState = ST_IDLE;
 				return 0.0f;
 			}
-			if (flags & OP_KOR) return s->releaseStart[i];
-			y = curveY(s->progress[i], flags);
-			return s->releaseStart[i] - (y * s->releaseStart[i]);
+			if (flags & OP_KOR) return s->releaseStart;
+			y = curveY(s->progress, flags);
+			return s->releaseStart - (y * s->releaseStart);
 		}
 	}
 
@@ -428,155 +456,108 @@ float applyCents(float pd, float cents)
 }
 
 // PitchAdsrEnv::advance (入っていてバイパスでないときだけ呼ぶ)
-float advancePitch(__global const OpParams* p, VoiceState* s, int i, float pd)
+float advancePitch(const OpParams* p, OpState* s, float pd)
 {
 	const int flags = p->flags;
 	const int keep = flags & OP_PITCH_KEEP;
 	const int curve = (flags & OP_PITCH_CURVE_LINEAR) ? OP_CURVE_LINEAR : 0;
 
-	switch (s->pitchState[i]) {
+	switch (s->pitchState) {
 	case ST_IDLE:
-		return applyCents(pd, s->pitchCents[i]);
+		return applyCents(pd, s->pitchCents);
 	case ST_ATTACK:
-		s->pitchProgress[i] += p->pitchAttackDelta;
-		if (s->pitchProgress[i] >= 1.0f) {
-			s->pitchProgress[i] = 0.0f;
-			s->pitchCents[i] = p->pitchAtl;
-			s->pitchState[i] = ST_DECAY;
+		s->pitchProgress += p->pitchAttackDelta;
+		if (s->pitchProgress >= 1.0f) {
+			s->pitchProgress = 0.0f;
+			s->pitchCents = p->pitchAtl;
+			s->pitchState = ST_DECAY;
 		}
 		else if (!keep) {
-			s->pitchCents[i] = p->pitchStl + (p->pitchAtl - p->pitchStl) * curveY(s->pitchProgress[i], curve);
+			s->pitchCents = p->pitchStl + (p->pitchAtl - p->pitchStl) * curveY(s->pitchProgress, curve);
 		}
-		return applyCents(pd, s->pitchCents[i]);
+		return applyCents(pd, s->pitchCents);
 	case ST_DECAY:
 		if (flags & OP_PITCH_DR_ZERO) {
-			s->pitchCents[i] = p->pitchAtl;
+			s->pitchCents = p->pitchAtl;
 		}
 		else {
-			s->pitchProgress[i] += p->pitchDecayDelta;
-			if (s->pitchProgress[i] >= 1.0f) {
-				s->pitchProgress[i] = 0.0f;
-				s->pitchCents[i] = p->pitchSsl;
-				s->pitchState[i] = ST_SUSTAIN;
+			s->pitchProgress += p->pitchDecayDelta;
+			if (s->pitchProgress >= 1.0f) {
+				s->pitchProgress = 0.0f;
+				s->pitchCents = p->pitchSsl;
+				s->pitchState = ST_SUSTAIN;
 			}
 			else if (!keep) {
-				s->pitchCents[i] = p->pitchAtl + (p->pitchSsl - p->pitchAtl) * curveY(s->pitchProgress[i], curve);
+				s->pitchCents = p->pitchAtl + (p->pitchSsl - p->pitchAtl) * curveY(s->pitchProgress, curve);
 			}
 		}
-		return applyCents(pd, s->pitchCents[i]);
+		return applyCents(pd, s->pitchCents);
 	case ST_SUSTAIN:
-		s->pitchCents[i] = p->pitchSsl;
-		return applyCents(pd, s->pitchCents[i]);
+		s->pitchCents = p->pitchSsl;
+		return applyCents(pd, s->pitchCents);
 	case ST_RELEASE:
-		s->pitchProgress[i] += p->pitchReleaseDelta;
-		if (s->pitchProgress[i] >= 1.0f) {
-			s->pitchProgress[i] = 1.0f;
-			s->pitchCents[i] = p->pitchEnd;
-			s->pitchState[i] = ST_IDLE;
+		s->pitchProgress += p->pitchReleaseDelta;
+		if (s->pitchProgress >= 1.0f) {
+			s->pitchProgress = 1.0f;
+			s->pitchCents = p->pitchEnd;
+			s->pitchState = ST_IDLE;
 		}
 		else if (!keep) {
-			s->pitchCents[i] = s->pitchReleaseStart[i] + (p->pitchRll - s->pitchReleaseStart[i]) * curveY(s->pitchProgress[i], curve);
+			s->pitchCents = s->pitchReleaseStart + (p->pitchRll - s->pitchReleaseStart) * curveY(s->pitchProgress, curve);
 		}
-		return applyCents(pd, s->pitchCents[i]);
+		return applyCents(pd, s->pitchCents);
 	}
 
 	return pd;
 }
 
-float opSample(__global const OpParams* p, VoiceState* s, int i, float modulator, float fbModulator, float bend)
+float opSample(const OpParams* p, OpState* s, __local float* fb1, __local float* fb2, int i, float modulator, float fbModulator, float bend)
 {
 	const int bypass = p->flags & OP_BYPASS;
 
 	if (bypass) {
-		if (s->envState[i] == ST_RELEASE) {
-			s->envState[i] = ST_IDLE;
-			s->pitchState[i] = ST_IDLE;
-			s->fb1[i] = 0.0f;
-			s->fb2[i] = 0.0f;
+		if (s->envState == ST_RELEASE) {
+			s->envState = ST_IDLE;
+			s->pitchState = ST_IDLE;
+			fb1[i] = 0.0f;
+			fb2[i] = 0.0f;
 			return 0.0f;
 		}
 	}
-	else if (s->envState[i] == ST_IDLE) {
-		s->pitchState[i] = ST_IDLE;
-		s->fb1[i] = 0.0f;
-		s->fb2[i] = 0.0f;
+	else if (s->envState == ST_IDLE) {
+		s->pitchState = ST_IDLE;
+		fb1[i] = 0.0f;
+		fb2[i] = 0.0f;
 		return 0.0f;
 	}
 
 	float envVal = 1.0f;
 
 	if (!bypass) {
-		s->level[i] = advanceEnv(p, s, i, s->level[i]);
-		envVal *= s->level[i];
+		s->level = advanceEnv(p, s, s->level);
+		envVal *= s->level;
 	}
 
 	float feedbackPhaseOffset = 0.0f;
 	if (p->fbScale != 0.0f && fbModulator != 0.0f) feedbackPhaseOffset = fbModulator * p->fbScale;
 
 	float currentPhaseDelta = (float)(p->phaseDelta * (double)bend);
-	if (p->flags & OP_PITCH) currentPhaseDelta = advancePitch(p, s, i, currentPhaseDelta);
+	if (p->flags & OP_PITCH) currentPhaseDelta = advancePitch(p, s, currentPhaseDelta);
 
 	envVal *= p->ampConst;
 
-	const double modulatedPhase = s->phase[i] + (double)(modulator * 2.0f) + (double)feedbackPhaseOffset;
+	const double modulatedPhase = s->phase + (double)(modulator * 2.0f) + (double)feedbackPhaseOffset;
 	const float rawWave = waveform(modulatedPhase, p->wave);
 	const float output = rawWave * envVal * p->targetLevel;
 
-	s->fb2[i] = s->fb1[i];
-	s->fb1[i] = output;
+	fb2[i] = fb1[i];
+	fb1[i] = output;
 
-	s->phase[i] += (double)(currentPhaseDelta * p->pcmSpeed);
-	while (s->phase[i] >= 1.0) s->phase[i] -= 1.0;
-	while (s->phase[i] < 0.0) s->phase[i] += 1.0;
+	s->phase += (double)(currentPhaseDelta * p->pcmSpeed);
+	while (s->phase >= 1.0) s->phase -= 1.0;
+	while (s->phase < 0.0) s->phase += 1.0;
 
 	return output;
-}
-
-// Op24Core::getSample の、目標レートで 1 点作るところ
-void coreTick(__global const VoiceParams* vp, VoiceState* s, float bend)
-{
-	s->prevSample = s->lastSample;
-
-	float cur[OPS];
-	for (int i = 0; i < OPS; ++i) cur[i] = 0.0f;
-
-	float finalOut = 0.0f;
-
-	for (int d = 0; d < OPS; ++d) {
-		__global const OpParams* p = &vp->op[d];
-
-		if (!(p->flags & OP_RUN)) continue;
-
-		float modulator = 0.0f;
-		float fbModulator = 0.0f;
-
-		for (int src = 0; src < OPS; ++src) {
-			const float a = vp->mod[d][src];
-			if (a > 0.0f) modulator += cur[src] * a;
-		}
-
-		for (int src = 0; src < OPS; ++src) {
-			const float a = vp->fbMod[d][src];
-			if (a > 0.0f) fbModulator += ((s->fb1[src] + s->fb2[src]) * 0.5f) * a;
-		}
-
-		cur[d] = opSample(p, s, d, modulator, fbModulator, bend);
-
-		if (p->flags & OP_MASK) cur[d] = 0.0f;
-
-		finalOut += cur[d] * vp->outLevel[d];
-	}
-
-	finalOut *= vp->coreAmp;
-	finalOut *= 2.0f;
-
-	if (vp->quantSteps > 0.0f) finalOut = round(finalOut * vp->quantSteps) / vp->quantSteps;
-
-	s->lastSample = finalOut;
-	s->interp[0] = s->interp[1];
-	s->interp[1] = s->interp[2];
-	s->interp[2] = s->interp[3];
-	s->interp[3] = finalOut;
 }
 
 // SynthInterp::process
@@ -618,37 +599,50 @@ float interpProcess(int mode, float s_m1, float s_0, float s_1, float s_2, float
 	}
 }
 
-float interpRead(int mode, const VoiceState* s, float frac)
+// 押したときの状態・続きの状態を、受け持つオペレーターの分だけ読む
+void loadOp(__global const VoiceState* src, OpState* o, __local float* fb1, __local float* fb2, int i)
 {
-	if (mode == 2 || mode == 5 || mode == 6) return interpProcess(mode, s->interp[0], s->interp[1], s->interp[2], s->interp[3], frac);
-	return interpProcess(mode, s->interp[1], s->interp[2], s->interp[3], s->interp[3], frac);
+	o->phase = src->phase[i];
+	o->level = src->level[i];
+	o->progress = src->progress[i];
+	o->attackStart = src->attackStart[i];
+	o->releaseStart = src->releaseStart[i];
+	o->pitchProgress = src->pitchProgress[i];
+	o->pitchCents = src->pitchCents[i];
+	o->pitchReleaseStart = src->pitchReleaseStart[i];
+	o->envState = src->envState[i];
+	o->pitchState = src->pitchState[i];
+	fb1[i] = src->fb1[i];
+	fb2[i] = src->fb2[i];
 }
 
-int anyPlaying(__global const VoiceParams* vp, const VoiceState* s)
-{
-	for (int i = 0; i < OPS; ++i) {
-		if ((vp->op[i].flags & OP_RUN) && s->envState[i] != ST_IDLE) return 1;
-	}
-	return 0;
-}
+// 声 1 つにワークグループ 1 つ (LANES 本)。i 本目がオペレーター i を受け持つ。
+// ブロックの区切りを順に回し、声ごとの出力 (L・R) を書く
+#define LANES 32
 
-// 声 1 つにつき 1 本。ブロックの区切りを順に回し、声ごとの出力 (L・R) を書く
-__kernel void render(__global VoiceState* states,
-                     __global const VoiceParams* params,
-                     __global const VoiceState* inits,
-                     __global const Segment* segments,
-                     __global const int* segmentCounts,
-                     __global float* voiceOut,
-                     __global int* aliveOut,
-                     int voices, int n, int stride)
+__kernel __attribute__((reqd_work_group_size(LANES, 1, 1)))
+void render(__global VoiceState* states,
+            __global const VoiceParams* params,
+            __global const VoiceState* inits,
+            __global const Segment* segments,
+            __global const int* segmentCounts,
+            __global float* voiceOut,
+            __global int* aliveOut,
+            int voices, int n, int stride)
 {
-	const int v = get_global_id(0);
+	const int v = get_group_id(0);
+	const int lane = get_local_id(0);
 	if (v >= voices) return;
+
+	__local float cur[OPS];
+	__local float fb1[OPS];
+	__local float fb2[OPS];
+	__local int playing[2][LANES];
 
 	__global float* outL = voiceOut + (size_t)v * 2 * stride;
 	__global float* outR = outL + stride;
 
-	for (int k = 0; k < n; ++k) {
+	for (int k = lane; k < n; k += LANES) {
 		outL[k] = 0.0f;
 		outR[k] = 0.0f;
 	}
@@ -656,58 +650,186 @@ __kernel void render(__global VoiceState* states,
 	const int count = segmentCounts[v];
 
 	if (count == 0) {
-		aliveOut[v] = states[v].alive;
+		if (lane == 0) aliveOut[v] = states[v].alive;
 		return;
 	}
 
-	VoiceState s = states[v];
+	const int mine = lane < OPS;
+	const int i = mine ? lane : 0;
+
+	// 受け持つオペレーターの状態と値。声全体の状態 (レート変換・補間) は、どの本も同じに持って同じに進める
+	OpState o;
+	OpParams P;
+	int stage = -1;
+	int pIndex = -1;
+
+	if (mine) loadOp(&states[v], &o, fb1, fb2, i);
+
+	double rateAcc = states[v].rateAcc;
+	float interp0 = states[v].interp[0];
+	float interp1 = states[v].interp[1];
+	float interp2 = states[v].interp[2];
+	float interp3 = states[v].interp[3];
+	float lastSample = states[v].lastSample;
+	float prevSample = states[v].prevSample;
+	int alive = states[v].alive;
+
+	// 書いた 0 を、出力を足す 0 本目が読む前に行き渡らせる
+	barrier(CLK_GLOBAL_MEM_FENCE | CLK_LOCAL_MEM_FENCE);
 
 	for (int r = 0; r < count; ++r) {
 		const Segment g = segments[v * MAX_SEGMENTS + r];
 		__global const VoiceParams* vp = params + g.paramSet;
 
-		if (g.flags & FLAG_START) s = inits[g.initIndex];
-
-		if (g.flags & FLAG_RELEASE) {
-			for (int i = 0; i < OPS; ++i) {
-				const int f = vp->op[i].flags;
-				if (f & OP_PITCH) {
-					s.pitchState[i] = ST_RELEASE;
-					s.pitchProgress[i] = 0.0f;
-					s.pitchReleaseStart[i] = s.pitchCents[i];
-				}
-				if (f & (OP_XOF | OP_BYPASS)) continue;
-				s.envState[i] = ST_RELEASE;
-				s.progress[i] = 0.0f;
+		if (g.paramSet != pIndex) {
+			pIndex = g.paramSet;
+			if (mine) {
+				P = vp->op[i];
+				stage = vp->stage[i];
 			}
 		}
 
+		if (g.flags & FLAG_START) {
+			__global const VoiceState* init = &inits[g.initIndex];
+			if (mine) loadOp(init, &o, fb1, fb2, i);
+			rateAcc = init->rateAcc;
+			interp0 = init->interp[0];
+			interp1 = init->interp[1];
+			interp2 = init->interp[2];
+			interp3 = init->interp[3];
+			lastSample = init->lastSample;
+			prevSample = init->prevSample;
+			alive = init->alive;
+		}
+
+		if ((g.flags & FLAG_RELEASE) && mine) {
+			if (P.flags & OP_PITCH) {
+				o.pitchState = ST_RELEASE;
+				o.pitchProgress = 0.0f;
+				o.pitchReleaseStart = o.pitchCents;
+			}
+			if (!(P.flags & (OP_XOF | OP_BYPASS))) {
+				o.envState = ST_RELEASE;
+				o.progress = 0.0f;
+			}
+		}
+
+		// 読み直した fb1・fb2 を、ほかの本が読む前に行き渡らせる
+		barrier(CLK_LOCAL_MEM_FENCE);
+
+		const int stages = vp->stageCount;
 		const int end = min(g.start + g.count, n);
 
 		for (int k = g.start; k < end; ++k) {
-			if (!s.alive) break;
+			if (!alive) break;
 
-			s.rateAcc += vp->stepSize;
+			rateAcc += vp->stepSize;
 
-			while (s.rateAcc >= 1.0) {
-				s.rateAcc -= 1.0;
-				coreTick(vp, &s, g.bend);
+			while (rateAcc >= 1.0) {
+				rateAcc -= 1.0;
+
+				// Op24Core::getSample の、目標レートで 1 点作るところ。
+				// 段ごとに、先に変調を読みそろえてから (読む側)、自分の音を作って書く (書く側)。
+				// 同じ段にいる後ろのオペレーターの fb1・fb2 は書かれる前の値を読むので、1 本で順に回したときと同じになる
+				for (int st = 0; st < stages; ++st) {
+					const int go = mine && stage == st;
+					float modulator = 0.0f;
+					float fbModulator = 0.0f;
+
+					if (go) {
+						const int mc = vp->modCount[i];
+						for (int m = 0; m < mc; ++m) modulator += cur[vp->modSrc[i][m]] * vp->modAmt[i][m];
+
+						const int fc = vp->fbCount[i];
+						for (int f = 0; f < fc; ++f) {
+							const int src = vp->fbSrc[i][f];
+							fbModulator += ((fb1[src] + fb2[src]) * 0.5f) * vp->fbAmt[i][f];
+						}
+					}
+
+					barrier(CLK_LOCAL_MEM_FENCE);
+
+					if (go) {
+						const float out = opSample(&P, &o, fb1, fb2, i, modulator, fbModulator, g.bend);
+						cur[i] = (P.flags & OP_MASK) ? 0.0f : out;
+					}
+
+					barrier(CLK_LOCAL_MEM_FENCE);
+				}
+
+				float finalOut = 0.0f;
+
+				for (int d = 0; d < OPS; ++d) {
+					if (vp->stage[d] >= 0) finalOut += cur[d] * vp->outLevel[d];
+				}
+
+				finalOut *= vp->coreAmp;
+				finalOut *= 2.0f;
+
+				if (vp->quantSteps > 0.0f) finalOut = round(finalOut * vp->quantSteps) / vp->quantSteps;
+
+				prevSample = lastSample;
+				lastSample = finalOut;
+				interp0 = interp1;
+				interp1 = interp2;
+				interp2 = interp3;
+				interp3 = finalOut;
+
+				// 次の 1 点で cur を書き直す前に、どの本も読み終えている
+				barrier(CLK_LOCAL_MEM_FENCE);
 			}
 
-			const float frac = (float)s.rateAcc;
-			float sample = interpRead(vp->interpMode, &s, frac) * vp->level;
+			if (lane == 0) {
+				const float frac = (float)rateAcc;
+				const int mode = vp->interpMode;
+				float sample = (mode == 2 || mode == 5 || mode == 6)
+					? interpProcess(mode, interp0, interp1, interp2, interp3, frac)
+					: interpProcess(mode, interp1, interp2, interp3, interp3, frac);
 
-			sample *= vp->gainComp;
+				sample *= vp->level;
+				sample *= vp->gainComp;
 
-			outL[k] += (sample * vp->panL) * vp->tapGain;
-			outR[k] += (sample * vp->panR) * vp->tapGain;
+				outL[k] += (sample * vp->panL) * vp->tapGain;
+				outR[k] += (sample * vp->panR) * vp->tapGain;
+			}
 
-			s.alive = anyPlaying(vp, &s);
+			// まだ鳴っているオペレーターがあるか。2 つの置き場を交互に使い、読み終える前に書き換えない
+			playing[k & 1][lane] = (mine && stage >= 0 && o.envState != ST_IDLE) ? 1 : 0;
+
+			barrier(CLK_LOCAL_MEM_FENCE);
+
+			int any = 0;
+			for (int l = 0; l < OPS; ++l) any |= playing[k & 1][l];
+			alive = any;
 		}
 	}
 
-	states[v] = s;
-	aliveOut[v] = s.alive;
+	if (mine) {
+		states[v].phase[i] = o.phase;
+		states[v].level[i] = o.level;
+		states[v].progress[i] = o.progress;
+		states[v].attackStart[i] = o.attackStart;
+		states[v].releaseStart[i] = o.releaseStart;
+		states[v].pitchProgress[i] = o.pitchProgress;
+		states[v].pitchCents[i] = o.pitchCents;
+		states[v].pitchReleaseStart[i] = o.pitchReleaseStart;
+		states[v].envState[i] = o.envState;
+		states[v].pitchState[i] = o.pitchState;
+		states[v].fb1[i] = fb1[i];
+		states[v].fb2[i] = fb2[i];
+	}
+
+	if (lane == 0) {
+		states[v].rateAcc = rateAcc;
+		states[v].interp[0] = interp0;
+		states[v].interp[1] = interp1;
+		states[v].interp[2] = interp2;
+		states[v].interp[3] = interp3;
+		states[v].lastSample = lastSample;
+		states[v].prevSample = prevSample;
+		states[v].alive = alive;
+		aliveOut[v] = alive;
+	}
 }
 
 // 声ごとの出力を足して、L・R の 2 本にする

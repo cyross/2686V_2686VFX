@@ -1,14 +1,18 @@
 ﻿#pragma once
 #include <JuceHeader.h>
 
+#include <array>
 #include <functional>
+#include <memory>
 
 #include "./GuiFmAlgRouting.h"
 
 // ==============================================================================
 // アルゴリズムマトリックスを編集するダイアログ (4.5.0)
 // ==============================================================================
-// 左にマトリックス、右に OP 図を並べる。画面の上に重ねて出し、下の画面は
+// 左にマトリックス、右に OP 図を並べる。マトリックスの下には、チェックをまとめて
+// 入切するボタンを上から並べ、マトリックスとボタンを合わせたまとまりを上下の真ん中に置く。
+// 画面の上に重ねて出し、下の画面は
 // 半透明の黒で覆う。閉じ方はファイルブラウザーと同じで、ESC か、枠の外を押す。
 //
 // マトリックスは画面 (GuiOpzx7 など) が持っているものを預かる。読み込み・
@@ -29,6 +33,13 @@ public:
     // 高さもそのぶん伸ばす (ほかの行は 15)
     static constexpr float editButtonFontSize = 15.0f;
     static constexpr int editButtonHeight = 19;
+
+    // マトリックスの下に並べるボタン。マトリックスとのあいだ、ボタンどうしのあいだ、ボタンの高さ
+    static constexpr int bulkGap = 6;
+    static constexpr int bulkSpacing = 2;
+    static constexpr int bulkButtonHeight = 18;
+    static constexpr float bulkButtonFontSize = 13.0f;
+    static constexpr int bulkButtonCount = 7;
 
     GuiFmAlgMatrixDialog(GuiFmAlgMatrix& matrix, int numOps);
 
@@ -52,6 +63,12 @@ private:
     GuiFmAlgMatrix& matrix;
     int numOps;
     GuiFmAlgGraph graph;
+
+    // 並びは上から 全てクリア・ROUTING・FEEDBACK・キャリアー・モジュレーター・自身にFB・MOD の先頭のみ FB
+    std::array<std::unique_ptr<GuiTextButton>, bulkButtonCount> bulkButtons;
+
+    // マトリックスとボタンを合わせた高さ
+    int leftColumnHeight() const;
 
     juce::Rectangle<int> panelArea() const;
 };

@@ -173,5 +173,6 @@ namespace Op24Gpu
 
 		void fillParams(VoiceParams& p, const Op24Core& core, const Op24Params& chip, float tapGain) const;
 		void fillInit(VoiceState& s, const Op24Core& core) const;
+		static void fillRouting(VoiceParams& p, const Op24Core& core);
 	};
 }

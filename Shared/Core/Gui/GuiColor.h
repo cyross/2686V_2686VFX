@@ -788,6 +788,18 @@ namespace GuiColor {
 	namespace AlgMatrix {
 		inline Entry EditButtonBg{ "AlgMatrix.EditButtonBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xF4, 0xB8, 0xB8); } };
 		inline Entry EditButtonText{ "AlgMatrix.EditButtonText", []() -> juce::Colour { return Palette::OffBlack; } };
+
+		// ダイアログの、行列のチェックをまとめて入切するボタン。オフホワイトの地にオフブラックの太字
+		inline Entry BulkButtonBg{ "AlgMatrix.BulkButtonBg", []() -> juce::Colour { return Palette::OffWhite; } };
+		inline Entry BulkButtonText{ "AlgMatrix.BulkButtonText", []() -> juce::Colour { return Palette::OffBlack; } };
+
+		// メイングループの「高さの自動調整」ボタン。ダークブルーの地にオフホワイトの太字
+		inline Entry AutoHeightButtonBg{ "AlgMatrix.AutoHeightButtonBg", []() -> juce::Colour { return juce::Colours::darkblue; } };
+		inline Entry AutoHeightButtonText{ "AlgMatrix.AutoHeightButtonText", []() -> juce::Colour { return Palette::OffWhite; } };
+
+		// メイングループの OP 図の、高さを変えるつまみ
+		inline Entry GraphGrip{ "AlgMatrix.GraphGrip", []() -> juce::Colour { return juce::Colours::grey; } };
+		inline Entry GraphGripHover{ "AlgMatrix.GraphGripHover", []() -> juce::Colour { return Palette::OffWhite; } };
 	};
 	namespace HyperLink {
 		inline Entry Fg{ "HyperLink.Fg", []() -> juce::Colour { return juce::Colours::lightblue; } };

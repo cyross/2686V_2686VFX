@@ -366,14 +366,7 @@ namespace Op24Gpu
 			o.flags = f;
 		}
 
-		for (int d = 0; d < ops; ++d) {
-			const auto& r = c.m_activeRoutings[(size_t)d];
-
-			for (int m = 0; m < r.modCount; ++m) p.mod[d][r.mods[(size_t)m].srcOp] += r.mods[(size_t)m].amount;
-			for (int f = 0; f < r.fbModCount; ++f) p.fbMod[d][r.fbMods[(size_t)f].srcOp] += r.fbMods[(size_t)f].amount;
-
-			p.outLevel[d] = r.outLevel;
-		}
+		fillRouting(p, c);
 
 		p.stepSize = c.m_targetRate / c.m_hostSampleRate;
 		p.level = c.m_level;
@@ -389,6 +382,66 @@ namespace Op24Gpu
 		p.gainComp = c.m_unison.getGainComp();
 		p.coreAmp = ssgHwIdle(chip.ssgHwEnv) * wtAmpIdle(chip.wtAmpMod);
 		p.tapGain = tapGain;
+	}
+
+	// 変調を、使うところだけの並びと段にする。1 本で 0 番から順に回したときと同じ値を読むよう段を決める:
+	//  - dest が src の今の 1 点の音 (ふつうの変調) か、書いたあとの fb1・fb2 (src < dest のフィードバック) を
+	//    読むなら、src より後の段にする
+	//  - dest が自分より後ろの src の fb1・fb2 を読む (書かれる前の値を読む) なら、src を dest より前の段にしない。
+	//    同じ段では、どれも読み終えてから書くので、書かれる前の値を読める
+	void Engine::fillRouting(VoiceParams& p, const Op24Core& c)
+	{
+		float mod[ops][ops] = {};
+		float fb[ops][ops] = {};
+
+		for (int d = 0; d < ops; ++d) {
+			const auto& r = c.m_activeRoutings[(size_t)d];
+
+			for (int m = 0; m < r.modCount; ++m) mod[d][r.mods[(size_t)m].srcOp] += r.mods[(size_t)m].amount;
+			for (int f = 0; f < r.fbModCount; ++f) fb[d][r.fbMods[(size_t)f].srcOp] += r.fbMods[(size_t)f].amount;
+
+			p.outLevel[d] = r.outLevel;
+		}
+
+		std::int32_t stages = 0;
+
+		for (int d = 0; d < ops; ++d) {
+			const bool run = c.m_opRun[(size_t)d];
+
+			p.modCount[d] = 0;
+			p.fbCount[d] = 0;
+			p.stage[d] = -1;
+
+			if (!run) continue;
+
+			std::int32_t stage = 0;
+
+			for (int src = 0; src < ops; ++src) {
+				// 鳴らさないオペレーターは今の 1 点の音が 0 のまま。CPU と同じく、正の量だけを足す
+				if (src < d && mod[d][src] > 0.0f && c.m_opRun[(size_t)src]) {
+					const int k = p.modCount[d]++;
+					p.modSrc[d][k] = (std::uint8_t)src;
+					p.modAmt[d][k] = mod[d][src];
+					stage = std::max(stage, p.stage[src] + 1);
+				}
+
+				if (fb[d][src] > 0.0f) {
+					const int k = p.fbCount[d]++;
+					p.fbSrc[d][k] = (std::uint8_t)src;
+					p.fbAmt[d][k] = fb[d][src];
+					if (src < d && c.m_opRun[(size_t)src]) stage = std::max(stage, p.stage[src] + 1);
+				}
+			}
+
+			// 前のオペレーターが、自分の書かれる前の fb1・fb2 を読む
+			for (int prev = 0; prev < d; ++prev)
+				if (p.stage[prev] >= 0 && fb[prev][d] > 0.0f) stage = std::max(stage, p.stage[prev]);
+
+			p.stage[d] = stage;
+			stages = std::max(stages, stage + 1);
+		}
+
+		p.stageCount = stages;
 	}
 
 	void Engine::fillInit(VoiceState& s, const Op24Core& c) const
@@ -608,7 +661,8 @@ namespace Op24Gpu
 		cl.setKernelArg(m_renderKernel, 8, sizeof(std::int32_t), &count);
 		cl.setKernelArg(m_mixKernel, 3, sizeof(std::int32_t), &count);
 
-		const size_t renderGlobal = roundUp((size_t)m_voices, 32);
+		// 声 1 つに 32 本 (カーネルの LANES)
+		const size_t renderGlobal = (size_t)m_voices * 32;
 		const size_t renderLocal = 32;
 		const size_t mixGlobal = roundUp((size_t)std::max(n, 1), 64);
 		const size_t mixLocal = 64;

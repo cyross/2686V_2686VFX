@@ -67,9 +67,21 @@ namespace Op24Gpu
 	{
 		OpParams op[ops];
 		double stepSize;          // 内部レート / ホストのレート
-		float mod[ops][ops];      // mod[dest][src]
-		float fbMod[ops][ops];    // fbMod[dest][src]
+
+		// 変調。dest ごとに、使う変調元 (src) だけを前から詰めたもの (src の小さい順)。
+		// ふつうの変調は、同じ 1 点のうちに先に作られる src (src < dest で鳴らすもの) だけを入れる
+		float modAmt[ops][ops];   // [dest][k]
+		float fbAmt[ops][ops];    // [dest][k]
 		float outLevel[ops];
+		std::uint8_t modSrc[ops][ops];
+		std::uint8_t fbSrc[ops][ops];
+		std::int32_t modCount[ops];
+		std::int32_t fbCount[ops];
+
+		// 段。同じ段のオペレーターは GPU でいっしょに作る。-1 は鳴らさない (opFlagRun が無い)
+		std::int32_t stage[ops];
+		std::int32_t stageCount;
+		std::int32_t pad;
 		float level;
 		float quantSteps;
 		float panL;

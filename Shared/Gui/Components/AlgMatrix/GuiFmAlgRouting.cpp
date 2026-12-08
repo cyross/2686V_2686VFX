@@ -77,34 +77,141 @@ int GuiFmAlgGraph::preferredHeight(int numOps, int margin)
 }
 
 // ==============================================================================
+// GuiFmAlgGraphView の実装 (4.5.0)
+// ==============================================================================
+GuiFmAlgGraphView::GuiFmAlgGraphView()
+    : grip(*this)
+{
+    // 縦にだけスクロールさせる。図が入りきるあいだはスクロールバーを出さない
+    viewport.setScrollBarsShown(true, false);
+    viewport.setScrollBarThickness(CoreGuiValue::ScrollBar::vertical);
+    viewport.setViewedComponent(&graph, false);
+    applyScrollBarColour();
+
+    addAndMakeVisible(viewport);
+    addAndMakeVisible(grip);
+}
+
+void GuiFmAlgGraphView::applyScrollBarColour()
+{
+    viewport.getVerticalScrollBar().setColour(juce::ScrollBar::thumbColourId, GuiColor::ScrollBar::Thumb);
+}
+
+int GuiFmAlgGraphView::clampHeight(int height) const
+{
+    // 上は、いちばん縦に伸びる構造 (直列) が詰めずに入る高さまで
+    return juce::jlimit(minViewHeight, juce::jmax(minViewHeight, GuiFmAlgGraph::preferredHeight(graph.state.numOps, 0)), height);
+}
+
+int GuiFmAlgGraphView::viewHeight() const
+{
+    return clampHeight(userHeight > 0 ? userHeight : GuiFmAlgGraph::contentHeight(graph.state));
+}
+
+void GuiFmAlgGraphView::updateState(const FmAlgState& s)
+{
+    const int before = getLayoutHeight();
+
+    graph.updateState(s);
+    resized();
+
+    if (getLayoutHeight() != before && onLayoutHeightChanged) onLayoutHeightChanged();
+}
+
+void GuiFmAlgGraphView::setUserHeight(int height)
+{
+    const int before = getLayoutHeight();
+
+    userHeight = height > 0 ? clampHeight(height) : 0;
+    resized();
+
+    if (getLayoutHeight() != before && onLayoutHeightChanged) onLayoutHeightChanged();
+}
+
+void GuiFmAlgGraphView::resetHeight()
+{
+    setUserHeight(0);
+
+    if (onUserHeightChanged) onUserHeightChanged(0);
+}
+
+void GuiFmAlgGraphView::resized()
+{
+    auto area = getLocalBounds();
+
+    grip.setBounds(area.removeFromBottom(gripHeight));
+    viewport.setBounds(area);
+
+    // 図は詰めずに描ける高さにする。枠の方が高ければ枠いっぱいに広げる (キャリアはいつも下端)
+    const int h = juce::jmax(GuiFmAlgGraph::contentHeight(graph.state), area.getHeight());
+    const bool scrolls = h > area.getHeight();
+    const int w = juce::jmax(0, area.getWidth() - (scrolls ? viewport.getScrollBarThickness() : 0));
+
+    graph.setSize(w, h);
+}
+
+GuiFmAlgGraphView::Grip::Grip(GuiFmAlgGraphView& o)
+    : owner(o)
+{
+    setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+}
+
+void GuiFmAlgGraphView::Grip::paint(juce::Graphics& g)
+{
+    // 真ん中に横線を 2 本。マウスが乗ったら明るくする
+    const auto colour = isMouseOverOrDragging() ? GuiColor::AlgMatrix::GraphGripHover.get() : GuiColor::AlgMatrix::GraphGrip.get();
+    const float cx = getWidth() * 0.5f;
+    const float cy = getHeight() * 0.5f;
+
+    g.setColour(colour);
+    g.drawLine(cx - 12.0f, cy - 1.5f, cx + 12.0f, cy - 1.5f, 1.0f);
+    g.drawLine(cx - 12.0f, cy + 1.5f, cx + 12.0f, cy + 1.5f, 1.0f);
+}
+
+void GuiFmAlgGraphView::Grip::mouseDown(const juce::MouseEvent&)
+{
+    startHeight = owner.viewHeight();
+}
+
+void GuiFmAlgGraphView::Grip::mouseDrag(const juce::MouseEvent& e)
+{
+    owner.setUserHeight(startHeight + e.getDistanceFromDragStartY());
+}
+
+void GuiFmAlgGraphView::Grip::mouseUp(const juce::MouseEvent&)
+{
+    if (owner.onUserHeightChanged) owner.onUserHeightChanged(owner.userHeight);
+}
+
+void GuiFmAlgGraphView::Grip::mouseDoubleClick(const juce::MouseEvent&)
+{
+    // 構造に合わせた高さへ戻す
+    owner.resetHeight();
+}
+
+// ==============================================================================
 // GuiFmAlgGraph の実装
 // ==============================================================================
-void GuiFmAlgGraph::paint(juce::Graphics& g) {
-    namespace S = AlgGraphSize;
-
-    g.fillAll(GuiColor::AlgRouting::GraphBg);
-
-    // OP24 の 24 オペレーターまで入る大きさにしておく (4.5.0)
-    std::array<juce::Point<float>, FmAlgState::maxOps> pos;
-    std::array<int, FmAlgState::maxOps> depths;
+int GuiFmAlgGraph::computeDepths(const FmAlgState& s, std::array<int, FmAlgState::maxOps>& depths)
+{
     depths.fill(-1);
 
     // 1. キャリア（出力ノード）を Depth 0 とする
-    for (int i = 0; i < state.numOps; ++i) {
-        if (state.isCarrier[i]) depths[i] = 0;
+    for (int i = 0; i < s.numOps; ++i) {
+        if (s.isCarrier[i]) depths[i] = 0;
     }
 
     // 2. 出力から逆に辿って（dest -> src）深さを計算する
     bool changed = true;
-    int maxIter = state.numOps + 2; // 直列につないだときの段の数より多く回す
+    int maxIter = s.numOps + 2; // 直列につないだときの段の数より多く回す
     while (changed && maxIter-- > 0) {
         changed = false;
-        for (int dest = 0; dest < state.numOps; ++dest) {
+        for (int dest = 0; dest < s.numOps; ++dest) {
             if (depths[dest] == -1) continue; // 自分がまだ未到達ならパス
 
-            for (int src = 0; src < state.numOps; ++src) {
+            for (int src = 0; src < s.numOps; ++src) {
                 // srcからdestへのモジュレーションがある場合、srcの深さはdestより1つ上
-                if (state.mod[src][dest]) {
+                if (s.mod[src][dest]) {
                     int newDepth = depths[dest] + 1;
                     // より深い(上の)階層に更新できる場合のみ更新
                     if (depths[src] < newDepth) {
@@ -118,18 +225,44 @@ void GuiFmAlgGraph::paint(juce::Graphics& g) {
 
     // 3. フィードバック「のみ」で繋がっている孤立ノードや、
     // まだ配置が決まっていない有効ノード（M->Mなどの特殊ケース）を最上段に配置する
-    auto activeOps = state.getActiveOperators();
+    auto activeOps = s.getActiveOperators();
     int maxCurrentDepth = 0;
-    for (int i = 0; i < state.numOps; ++i) {
+    for (int i = 0; i < s.numOps; ++i) {
         if (depths[i] > maxCurrentDepth) maxCurrentDepth = depths[i];
     }
 
-    for (int i = 0; i < state.numOps; ++i) {
+    for (int i = 0; i < s.numOps; ++i) {
         if (activeOps[i] && depths[i] == -1) {
             // 出力に繋がっているはずなのにDepthが決まらなかったノードは最上段+1へ
             depths[i] = maxCurrentDepth + 1;
         }
     }
+
+    int maxDepth = 0;
+    for (int i = 0; i < s.numOps; ++i) {
+        if (depths[i] >= 0 && depths[i] < s.numOps) maxDepth = std::max(maxDepth, depths[i]);
+    }
+
+    return maxDepth;
+}
+
+int GuiFmAlgGraph::contentHeight(const FmAlgState& s)
+{
+    std::array<int, FmAlgState::maxOps> depths;
+    const int maxDepth = computeDepths(s, depths);
+
+    return (int)std::ceil(AlgGraphSize::bottomSpace + AlgGraphSize::topSpace + maxDepth * AlgGraphSize::yStep);
+}
+
+void GuiFmAlgGraph::paint(juce::Graphics& g) {
+    namespace S = AlgGraphSize;
+
+    g.fillAll(GuiColor::AlgRouting::GraphBg);
+
+    // OP24 の 24 オペレーターまで入る大きさにしておく (4.5.0)
+    std::array<juce::Point<float>, FmAlgState::maxOps> pos;
+    std::array<int, FmAlgState::maxOps> depths;
+    computeDepths(state, depths);
 
     // 4. 深さごとにノードを振り分け
     std::array<std::vector<int>, FmAlgState::maxOps> nodesAtDepth;
@@ -567,6 +700,65 @@ void GuiFmAlgMatrix::mouseDown(const juce::MouseEvent& e) {
 
     m_state.mod[(size_t)src][(size_t)dest] = !m_state.mod[(size_t)src][(size_t)dest];
 
+    updateValidity();
+}
+
+void GuiFmAlgMatrix::applyBulk(Bulk bulk) {
+    auto clearMods = [this] {
+        for (int s = 0; s < numOps; ++s)
+            for (int d = 0; d < numOps; ++d) m_state.mod[(size_t)s][(size_t)d] = false;
+        };
+    auto clearCarriers = [this] {
+        for (int i = 0; i < numOps; ++i) m_state.isCarrier[(size_t)i] = false;
+        };
+    auto clearFeedback = [this] {
+        for (int s = 0; s < numOps; ++s)
+            for (int d = 0; d < numOps; ++d) m_state.fbMod[(size_t)s][(size_t)d] = false;
+        };
+
+    switch (bulk) {
+    case Bulk::ClearAll:
+        clearMods();
+        clearCarriers();
+        clearFeedback();
+        break;
+    case Bulk::ClearRouting:
+        clearMods();
+        clearCarriers();
+        break;
+    case Bulk::ClearFeedback:
+        clearFeedback();
+        break;
+    case Bulk::ClearCarriers:
+        clearCarriers();
+        break;
+    case Bulk::ClearModulators:
+        clearMods();
+        break;
+    case Bulk::SelfFeedback:
+        clearFeedback();
+        for (int i = 0; i < numOps; ++i) m_state.fbMod[(size_t)i][(size_t)i] = true;
+        break;
+    case Bulk::HeadFeedback: {
+        clearFeedback();
+
+        // 変調の先頭 = ほかの OP を変調していて、自分はどこからも変調されていない OP
+        for (int i = 0; i < numOps; ++i) {
+            bool modulates = false;
+            bool modulated = false;
+
+            for (int j = 0; j < numOps; ++j) {
+                modulates = modulates || m_state.mod[(size_t)i][(size_t)j];
+                modulated = modulated || m_state.mod[(size_t)j][(size_t)i];
+            }
+
+            if (modulates && !modulated) m_state.fbMod[(size_t)i][(size_t)i] = true;
+        }
+        break;
+    }
+    }
+
+    // 出力へ届かなくなったつながりは、押したときと同じく落とす
     updateValidity();
 }
 

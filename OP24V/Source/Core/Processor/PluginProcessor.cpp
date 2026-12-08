@@ -154,7 +154,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioPlugin2686V::createPara
     layout.add(std::make_unique<juce::AudioParameterBool>(
         CPK::Midi::monoMode,
         CPN::Midi::monoMode,
-        CPV::Midi::MonoMode::initial
+        // OP24V は既定をポリにする (4.5.0)。モノは 1 声だけを鳴らすので CPU スレッドにも GPU にも分けられず、
+        // オペレーターが多いと 1 声の重さがそのままスパイクになる
+        false
     ));
 
     layout.add(std::make_unique<juce::AudioParameterBool>(
