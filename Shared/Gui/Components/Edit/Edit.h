@@ -18,6 +18,7 @@
 // ============================================================================
 // MIDI の下に置く。上から
 //
+//   複写ダイアログ表示 (FM。オペレーター単位のパラメータを、選んだ組で写す)
 //   Duplicate Ops Params (FM で 4 オペレーター以上) と FROM / TO
 //   SWAP (FROM と TO を入れ替える)
 //   FROM / TO それぞれの SHIFT / UNSHIFT (1 オペレーターずつずらす)
@@ -133,6 +134,7 @@ private:
 
 	GuiCategoryLabel cat;
 
+	GuiTextButton opCopyDialogBtn;
 	GuiTextButton duplicateOpsBtn;
 	GuiComboBox fromSelector, toSelector;
 	GuiTextButton swapBtn;
@@ -163,6 +165,11 @@ private:
 	std::vector<int> toIndices;
 
 	bool hasOps() const { return !groups.empty(); }
+
+	// 複写ダイアログ (FM 音源。オペレーターが 2 つ以上あるチャンネル)
+	bool opCopy = false;
+	bool hasOpCopy() const { return opCopy; }
+	bool hasOpsSection() const { return hasOps() || hasOpCopy(); }
 	bool hasTargets() const { return config.has_value() && (config->onDuplicateTargets != nullptr || config->onClearTargets != nullptr); }
 	bool hasMoved() const { return config.has_value() && config->layoutMoved != nullptr; }
 	bool hasUnitDuplicate() const { return config.has_value() && config->unitDuplicate.has_value(); }

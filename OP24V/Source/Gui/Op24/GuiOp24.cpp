@@ -18,6 +18,7 @@ namespace
 }
 
 #include "Shared/Gui/Components/AlgMatrix/GuiFmAlgMatrixText.h"
+#include "Shared/Gui/Components/AlgMatrix/FmAlgFbFile.h"
 #include "Shared/Gui/Components/WavePreview/WavePreviewSource.h"
 
 #include "../../Core/Processor/PluginProcessor.h"
@@ -283,6 +284,7 @@ GuiOp24::GuiOp24(const GuiContext& context) :
 	ieOpChParam(context),
     targerOpSlider(context),
     uSep003(context),
+    ieAlgFb(context),
     ieAmpEnvG(context),
     ieSsgHwEnv(context),
     ieSsgHwPEnv(context),
@@ -444,6 +446,15 @@ void GuiOp24::setFeedbackValue(int opIndex, float value)
 
     if (auto* p = ctx.apvts.getParameter(feedbackKey(opIndex))) {
         p->setValueNotifyingHost(p->convertTo0to1(value));
+    }
+}
+
+void GuiOp24::resetFeedbackValue(int opIndex)
+{
+    if (opIndex < 0 || opIndex >= Op24PrValue::ops) return;
+
+    if (auto* p = ctx.apvts.getParameter(feedbackKey(opIndex))) {
+        p->setValueNotifyingHost(p->getDefaultValue());
     }
 }
 
@@ -777,6 +788,25 @@ void GuiOp24::setup()
     targerOpSlider.setWantsKeyboardFocus(true);
     targerOpSlider.setExplicitFocusOrder(++tabOrder);
     targerOpSlider.onValueChange = [this] { applyOpTarget(); };
+
+    // ALG/FB (マトリックス) のパラメータファイル (4.5.0)。形は OPZX7 と OP24 で同じ
+    ieAlgFb.setupComponent(mainGroup.contentCanvas, tabOrder, "ALG/FB");
+    ieAlgFb.bindCategory(algFbCat);
+    ieAlgFb.onClickImport = [this] {
+        FmAlgFbFile::importWithBrowser(ctx, algMatrixComp,
+            [this](int op, std::optional<float> value) {
+                if (value.has_value()) setFeedbackValue(op, *value);
+                else resetFeedbackValue(op);
+            },
+            [this] {
+            refreshFeedbackValues();
+
+            if (algMatrixComp.onMatrixChanged) algMatrixComp.onMatrixChanged(algMatrixComp.getState());
+            });
+    };
+    ieAlgFb.onClickExport = [this] {
+        FmAlgFbFile::exportWithBrowser(ctx, algMatrixComp, [this](int op) { return getFeedbackValue(op); });
+    };
 
     ieAmpEnvG.setupComponentFor(mainGroup.contentCanvas, tabOrder, "Amp Env", ampEnvComponent);
     ieSsgHwEnv.setupComponentFor(mainGroup.contentCanvas, tabOrder, "SSG HW Env", ssgHwEnv);
@@ -2474,6 +2504,7 @@ void GuiOp24::layoutUtilityCat(juce::Rectangle<int>& rect)
     ieOpPcmPlay.setVisible(opIeShown);
     ieOpChParam.setVisible(visible);
     uSep003.setVisible(visible);
+    ieAlgFb.setVisible(chIeShown);
     ieAmpEnvG.setVisible(chIeShown);
     ieSsgHwEnv.setVisible(chIeShown);
     ieSsgHwPEnv.setVisible(chIeShown);
@@ -2519,6 +2550,8 @@ void GuiOp24::layoutUtilityCat(juce::Rectangle<int>& rect)
         chIeToggle.layoutComponent(rect);
 
         if (chIeShown) {
+            ieAlgFb.layoutComponent(rect);
+            rect.removeFromTop(4);
             ieAmpEnvG.layoutComponent(rect);
             rect.removeFromTop(4);
             ieSsgHwEnv.layoutComponent(rect);

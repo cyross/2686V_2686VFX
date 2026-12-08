@@ -18,6 +18,7 @@ namespace
 }
 
 #include "Shared/Gui/Components/AlgMatrix/GuiFmAlgMatrixText.h"
+#include "Shared/Gui/Components/AlgMatrix/FmAlgFbFile.h"
 #include "Shared/Gui/Components/WavePreview/WavePreviewSource.h"
 
 #include "../../Core/Processor/PluginProcessor.h"
@@ -427,6 +428,7 @@ GuiOpzx7::GuiOpzx7(const GuiContext& context) :
 	ieOpChParam(context),
     targerOpSlider(context),
     uSep003(context),
+    ieAlgFb(context),
     ieAmpEnvG(context),
     ieSsgHwEnv(context),
     ieSsgHwPEnv(context),
@@ -589,6 +591,18 @@ void GuiOpzx7::setFeedbackValue(int opIndex, float value)
 
     if (auto* p = ctx.apvts.getParameter(Opzx7PrKey::prefix + keys[opIndex])) {
         p->setValueNotifyingHost(p->convertTo0to1(value));
+    }
+}
+
+void GuiOpzx7::resetFeedbackValue(int opIndex)
+{
+    static const juce::String keys[] = { CPK::Fm::fb1, CPK::Fm::fb2, CPK::Fm::fb3, CPK::Fm::fb4,
+                                         CPK::Fm::fb5, CPK::Fm::fb6, CPK::Fm::fb7, CPK::Fm::fb8 };
+
+    if (opIndex < 0 || opIndex >= Opzx7PrValue::ops) return;
+
+    if (auto* p = ctx.apvts.getParameter(Opzx7PrKey::prefix + keys[opIndex])) {
+        p->setValueNotifyingHost(p->getDefaultValue());
     }
 }
 
@@ -951,6 +965,28 @@ void GuiOpzx7::setup()
     targerOpSlider.setWantsKeyboardFocus(true);
     targerOpSlider.setExplicitFocusOrder(++tabOrder);
     targerOpSlider.onValueChange = [this] { applyOpTarget(); };
+
+    // ALG/FB (マトリックス) のパラメータファイル (4.5.0)。形は OPZX7 と OP24 で同じ
+    ieAlgFb.setupComponent(mainGroup.contentCanvas, tabOrder, "ALG/FB");
+    ieAlgFb.bindCategory(algFbCat);
+    ieAlgFb.onClickImport = [this] {
+        FmAlgFbFile::importWithBrowser(ctx, algMatrixComp,
+            [this](int op, std::optional<float> value) {
+                if (value.has_value()) setFeedbackValue(op, *value);
+                else resetFeedbackValue(op);
+            },
+            [this] {
+            // 読んだつながりで鳴るよう、モードをアルゴリズムマトリックスへ切り替える
+            algModeSelector.setSelectedItemIndex(1, juce::sendNotificationSync);
+
+            refreshFeedbackValues();
+
+            if (algMatrixComp.onMatrixChanged) algMatrixComp.onMatrixChanged(algMatrixComp.getState());
+            });
+    };
+    ieAlgFb.onClickExport = [this] {
+        FmAlgFbFile::exportWithBrowser(ctx, algMatrixComp, [this](int op) { return getFeedbackValue(op); });
+    };
 
     ieAmpEnvG.setupComponentFor(mainGroup.contentCanvas, tabOrder, "Amp Env", ampEnvComponent);
     ieSsgHwEnv.setupComponentFor(mainGroup.contentCanvas, tabOrder, "SSG HW Env", ssgHwEnv);
@@ -2727,6 +2763,7 @@ void GuiOpzx7::layoutUtilityCat(juce::Rectangle<int>& rect)
     ieOpPcmPlay.setVisible(opIeShown);
     ieOpChParam.setVisible(visible);
     uSep003.setVisible(visible);
+    ieAlgFb.setVisible(chIeShown);
     ieAmpEnvG.setVisible(chIeShown);
     ieSsgHwEnv.setVisible(chIeShown);
     ieSsgHwPEnv.setVisible(chIeShown);
@@ -2772,6 +2809,8 @@ void GuiOpzx7::layoutUtilityCat(juce::Rectangle<int>& rect)
         chIeToggle.layoutComponent(rect);
 
         if (chIeShown) {
+            ieAlgFb.layoutComponent(rect);
+            rect.removeFromTop(4);
             ieAmpEnvG.layoutComponent(rect);
             rect.removeFromTop(4);
             ieSsgHwEnv.layoutComponent(rect);

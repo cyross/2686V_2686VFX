@@ -174,6 +174,8 @@ class GuiOpzx7 : public GuiBase
     GuiComponentImportExport ieOpChParam;
     GuiSlider targerOpSlider;
     NormalSeparator uSep003;
+    // ALG/FB (マトリックス) のパラメータファイル (4.5.0)
+    GuiComponentImportExport ieAlgFb;
     GuiComponentImportExport ieAmpEnvG;
     GuiComponentImportExport ieSsgHwEnv;
     GuiComponentImportExport ieSsgHwPEnv;
@@ -441,6 +443,9 @@ public:
     // 選んだ OP へ FB のつまみを束縛し直す。帯の描き直しもここでやる。
     void rebindFeedback();
     void refreshFeedbackValues();
+
+    // FB の量を初期値へ戻す (ALG/FB のファイルに無い OP)
+    void resetFeedbackValue(int opIndex);
 
     // OP ごとの FB。つまみは 1 組しか束縛されていないので APVTS から直に読み書きする。
     float getFeedbackValue(int opIndex) const;

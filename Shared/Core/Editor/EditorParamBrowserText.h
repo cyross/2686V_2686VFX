@@ -114,6 +114,7 @@ namespace EditorGuiText
 		static inline const juce::String kindLfoOpl = "LFO(OPL)";
 		static inline const juce::String kindLfoOpzx7 = "LFO(OPZX7)";
 		static inline const juce::String kindLfoOp24 = "LFO(OP24)";
+		static inline const juce::String kindAlgFb = "ALG/FB";
 		static inline const juce::String kindAmpEnv = "AMP ENV";
 		static inline const juce::String kindSsgHwEnv = "SSG HW ENV";
 		static inline const juce::String kindSsgHwPEnv = "SSG HW PENV";

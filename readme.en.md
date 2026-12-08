@@ -291,6 +291,19 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - "FB on MOD Heads Only": clears FEEDBACK, then feeds back to itself only each OP at the head of a modulation chain (one that modulates another OP and is not modulated by any)
   - Connections that no longer reach the output are dropped, just as when clicking a cell. For example, clearing every OUT also clears modulation and feedback
   - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24 (OP24V)
+- **A "copy dialog" copies operator parameters along the pairs you choose**
+  - It shows one row of source and destination combo boxes per operator, minus one. Choosing the same source on several rows copies one operator to several
+  - "Run" copies every chosen pair and shows "Copy completed". The dialog stays open; "Close", a click outside the dialog, or ESC closes it
+  - Even when one pair's destination is another pair's source, the value from before the copy is used (all sources are captured before pasting)
+  - The "Show Copy Dialog" button in EDIT copies every per-operator parameter
+  - "Show Copy Dialog" in the right-click menu of an operator section's heading copies only that section's parameters. The first row's source starts on that section's operator
+  - OPNA, OPN, OPL, OPL3, OPM, OPZX7 and OP24 (every plugin with an FM chip)
+- **The channel IM/EX group in UTILITY can import and export ALG/FB (matrix) parameter files**
+  - The [IM]ALG/FB and [EX]ALG/FB buttons sit above the Amp Env buttons. IMPORT / EXPORT in the right-click menu of the ALG/FB section heading do the same
+  - The file holds the algorithm matrix connections (OUT, ROUTING, FEEDBACK) and each OP's FB amount. The extension is .algFb (.json / .yaml)
+  - OPZX7 and OP24 share the format. Reading an OP24 file on OPZX7 skips OP9 and later. Reading an OPZX7 file on OP24 removes the connections of OP9 and later and resets their FB amounts to the initial value
+  - Importing replaces the connections rather than adding to them: connections not in the file are removed. On OPZX7, importing also switches the mode to the algorithm matrix
+  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24 (OP24V)
 - **The SETTINGS tab is split into major categories and scrolls vertically**
   - The tab had grown too long and its bottom was cut off, so it now has a vertical scroll bar
   - The items are grouped into major categories. All start closed; click a heading to open it. From the top:

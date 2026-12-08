@@ -783,6 +783,9 @@ namespace GuiColor {
 		// TARGET の複写・消去のダイアログ
 		inline Entry DialogBg{ "Edit.DialogBg", []() -> juce::Colour { return Editor::defaultBg; } };
 		inline Entry DialogBorder{ "Edit.DialogBorder", []() -> juce::Colour { return Palette::OffWhite; } };
+
+		// オペレーターの複写ダイアログの外側。押すと閉じることが分かるよう、画面を薄く暗くする
+		inline Entry DialogBackdrop{ "Edit.DialogBackdrop", []() -> juce::Colour { return juce::Colours::black.withAlpha(0.35f); } };
 	};
 	// アルゴリズムマトリックスのダイアログを開く「編集」ボタン (4.5.0)。白みの赤の地にオフブラックの文字
 	namespace AlgMatrix {
