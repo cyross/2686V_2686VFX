@@ -55,10 +55,10 @@ namespace
 TEST_CASE("OP24: 声を CPU スレッドで分けて鳴らしても、1 スレッドのときと同じに鳴る")
 {
     // このマシンで 2 スレッド以上を使えないときは、分けて鳴らす道が通らない
-    if (Op24VoiceThreads::hardwareThreads() < 2) return;
+    if (VoiceThreads::hardwareThreads() < 2) return;
 
     const auto single = renderChord(1);
-    const auto multi = renderChord(std::min(4, Op24VoiceThreads::hardwareThreads()));
+    const auto multi = renderChord(std::min(4, VoiceThreads::hardwareThreads()));
 
     REQUIRE(single.size() == multi.size());
 

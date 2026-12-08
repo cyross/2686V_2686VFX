@@ -59,10 +59,21 @@ public:
     void renderVoices(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override
     {
         if (voiceThreads != nullptr
-            && voiceThreads->render(voices, buffer, startSample, numSamples))
+            && voiceThreads->render(voices, buffer, startSample, numSamples,
+                [](juce::SynthesiserVoice* v) { return rendersOnCaller(v); }))
             return;
 
         juce::Synthesiser::renderVoices(buffer, startSample, numSamples);
+    }
+
+    // 分けずに呼んだスレッド (オーディオスレッド) で鳴らす声。OPZX7 を GPU で鳴らしている声は、
+    // GPU へ渡すところを 1 本で通すため分けない (4.5.0)
+    static bool rendersOnCaller(juce::SynthesiserVoice* v)
+    {
+        juce::ignoreUnused(v);
+
+
+        return false;
     }
 
     bool isMonoMode = false;

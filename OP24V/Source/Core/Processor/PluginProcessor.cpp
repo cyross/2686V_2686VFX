@@ -932,7 +932,7 @@ bool AudioPlugin2686V::loadEnvironment(const juce::File& file, bool tellIfLegacy
     EnvironmentReader visit{ *reader };
 
     visitEnvironment(visit);
-    opzx7Load.clamp(Op24VoiceThreads::hardwareThreads()); // OP24 の処理の重さの設定。選べない値は既定へ戻す
+    opzx7Load.clamp(VoiceThreads::hardwareThreads()); // OP24 の処理の重さの設定。選べない値は既定へ戻す
     syncOp24Threads();
 
     // ファイルから来た値は画面の制限を通っていない。音に直に掛かるものと

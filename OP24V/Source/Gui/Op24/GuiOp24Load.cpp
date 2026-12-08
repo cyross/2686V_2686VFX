@@ -135,7 +135,7 @@ void GuiOp24Load::setup(juce::Component& parent, const juce::Font& toggleFont, i
 	// CPU スレッド数 (4.5.0)。1 からこの PC の論理プロセッサーの数まで
 	std::vector<SelectItem> threadItems;
 
-	for (int n = 1; n <= std::min(Op24VoiceThreads::hardwareThreads(), Op24CpuLoad::threadsMax); ++n)
+	for (int n = 1; n <= std::min(VoiceThreads::hardwareThreads(), Op24CpuLoad::threadsMax); ++n)
 		threadItems.push_back({ .name = juce::String(n), .value = n });
 
 	threadsSelector.setup({ .parent = parent, .id = "", .title = Op24LoadGuiText::threads, .items = threadItems, .isReset = false });

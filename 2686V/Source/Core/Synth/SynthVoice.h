@@ -128,6 +128,9 @@ public:
     // パターンを切り替えて RESET TO CHANGE が入っていたら (4.5.0)、ARP を頭のボイスから
     void restartArp() { m_arpPhase = 0.0; }
 
+    // GPU で鳴らしているか (4.5.0)。声を CPU スレッドで分けるときに、この声は分けない
+    bool isOnGpu() const { return m_onGpu; }
+
     // GPU で鳴らすとき (4.5.0)。鳴らす音のシンセの声だけに渡す (生成過程プレビューなどの声は CPU のまま)
     void setGpu(Opzx7Gpu::Engine* engine, int slot)
     {

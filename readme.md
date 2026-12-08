@@ -248,6 +248,7 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
   - パッチには入れず、設定ファイルへ保存する (`voiceThreadsUse` / `voiceThreadsCount`)。マシンの重さに合わせるものなので、同じパッチを別の PC で開けば、その PC の設定で鳴る
   - 音源を持つ全プラグイン (2686V・2686VLight・26V・86V・OPZX7S・OPNV・OPLV・OPMV・WTV・PCMV・PULSEV。2686VFX は除く)
   - 分けて鳴らす部品は Shared (`Shared/Processor/Threads/VoiceThreads.h`) に置き、どのプラグインも同じものを使う
+  - SETTINGS の「GPU を使う」で OPZX7 を GPU で鳴らしている声は分けず、オーディオスレッドで鳴らす (GPU へ渡すところは 1 本で通す)。OP24V の CPU スレッド数も同じ部品で分ける
 - **RHYTHM・ADPCM・ADPCM+ の量子化のディザの乱数を、スレッドごとに持つようにした**
   - これまでは全部の声で 1 つの乱数を回していた。声を分けて鳴らすとスレッドをまたいで壊れるので、スレッドごとに持つ。ディザはもともと乱数なので、鳴りは変わらない (2686VFX の BIT CRUSH も同じ乱数を使う)
 - **SETTINGS に、NVIDIA の RTX の GPU で OPZX7 の声を鳴らし、CPU の負荷を減らす「GPU を使う」を足した**

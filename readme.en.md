@@ -248,6 +248,7 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - It is not stored in the patch but in the settings file (`voiceThreadsUse` / `voiceThreadsCount`). It suits the machine, so the same patch on another PC plays with that PC's setting
   - Every plugin with a sound source (2686V, 2686VLight, 26V, 86V, OPZX7S, OPNV, OPLV, OPMV, WTV, PCMV, PULSEV; not 2686VFX)
   - The splitting part lives in Shared (`Shared/Processor/Threads/VoiceThreads.h`) and every plugin uses the same one
+  - Voices that "Use GPU" in SETTINGS renders for OPZX7 are not split; they stay on the audio thread (the hand-off to the GPU runs on one thread). OP24V's CPU thread count uses the same part
 - **The dither noise of RHYTHM, ADPCM and ADPCM+ quantization is now kept per thread**
   - All voices used to share one random generator, which would break across threads once voices are split. Each thread now has its own. Dither was random to begin with, so the sound does not change (2686VFX BIT CRUSH uses the same generator)
 - **SETTINGS has "Use GPU", which plays OPZX7 voices on an NVIDIA RTX GPU to lower the CPU load**

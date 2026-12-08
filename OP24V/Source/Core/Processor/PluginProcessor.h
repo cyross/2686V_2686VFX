@@ -37,7 +37,7 @@
 #include "Shared/Gui/Components/AlgMatrix/FmAlgState.h"
 #include "Shared/Core/Gui/GuiHost.h"
 #include "Shared/Synth/Op24/Gpu/Op24GpuEngine.h"
-#include "Shared/Processor/Op24/Op24VoiceThreads.h"
+#include "Shared/Processor/Threads/VoiceThreads.h"
 
 class RetroSynthesiser : public juce::Synthesiser
 {
@@ -53,7 +53,7 @@ public:
 
     // 声をいくつかの CPU スレッドで分けて鳴らす (SETTINGS の CPUスレッド数, 4.5.0)。
     // 鳴らす音のシンセだけが持つ (生成過程プレビューなどのシンセは、これまでどおり 1 スレッド)
-    Op24VoiceThreads* voiceThreads = nullptr;
+    VoiceThreads* voiceThreads = nullptr;
 
     // GPU で鳴らす声は分けず、オーディオスレッドで鳴らす (GPU へ渡すところは 1 本で通す)
     void renderVoices(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override
@@ -749,7 +749,7 @@ public:
     Op24Gpu::Engine m_opzx7Gpu;
 
     // OP24 の声を分けて鳴らす CPU スレッド (4.5.0)。opzx7Load.threads が 2 以上のときだけ働き手を持つ
-    Op24VoiceThreads m_op24Threads;
+    VoiceThreads m_op24Threads;
     bool showVirtualKeyboard = true; // 仮想キーボードの表示フラグ（デフォルトON）
 
     bool saveEnvironment(const juce::File& file);

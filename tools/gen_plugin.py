@@ -49,7 +49,7 @@ CHIPS = {
                   camel="Opzx7", lower="opzx7", mode="OPZX7", color="Fm",
                   # GPU で鳴らす仕組み (4.5.0) は OPZX7 だけのもの。名前に音源の綴りが無いものもあるので並べる
                   extra=["m_opzx7Gpu", "syncOpzx7Gpu", "useGpu", "setGpu", "startOnGpu", "stopOnGpu",
-                         "m_gpu", "m_gpuSlot", "m_onGpu"],
+                         "m_gpu", "m_gpuSlot", "m_onGpu", "isOnGpu"],
                   label="OPZ 系の拡張 8 オペレータ"),
     "SSG":   dict(dirs=["Gui/Ssg", "Synth/Ssg", "Processor/Ssg"],
                   camel="Ssg", lower="ssg", mode="SSG", color="Ssg", label="AY-3-8910 系"),

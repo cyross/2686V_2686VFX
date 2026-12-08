@@ -315,8 +315,13 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/InitRedrawTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/StageWaveTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/AttackLevelGuiTest.cpp"
-            "${CMAKE_CURRENT_SOURCE_DIR}/gui/Wave3DTest.cpp"
-            "${CMAKE_CURRENT_SOURCE_DIR}/gui/VoiceThreadsTest.cpp")
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/Wave3DTest.cpp")
+    endif()
+
+    # SETTINGS の「声を CPU スレッドで分けて鳴らす」。OP24V は OP24 の負荷の画面で分け方を持つので
+    # Op24ThreadsTest で見る
+    if(NOT CY_PLUGIN STREQUAL "2686VFX" AND NOT CY_PLUGIN STREQUAL "OP24V")
+        target_sources(${CY_GUI_TEST} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/gui/VoiceThreadsTest.cpp")
     endif()
 
     target_link_libraries(${CY_GUI_TEST} PRIVATE ${CY_PLUGIN})
