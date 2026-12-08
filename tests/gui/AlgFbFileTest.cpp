@@ -67,7 +67,7 @@ TEST_CASE("ALG/FB のファイル: OPZX7 と OP24 で同じ形。多い OP は�
 	GuiFmAlgMatrix m24(context, 24);
 	GuiFmAlgMatrix m8(context, 8);
 
-	CHECK(GuiParamBrowser::categoryOf(juce::File("C:/x/a.algFb.json")) == EditorGuiText::ParamBrowser::kindAlgFb);
+	CHECK(GuiParamBrowser::categoryOf(juce::File("C:/x/a.algmatrix.json")) == EditorGuiText::ParamBrowser::kindAlgFb);
 
 	SUBCASE("OP24 で書いたものを OPZX7 で読む: OP9 以降は読み飛ばす")
 	{

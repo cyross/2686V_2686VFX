@@ -82,8 +82,8 @@ namespace Io
 		static inline const juce::String OplLfoParam = "lfoOpl";
 		static inline const juce::String Opzx7LfoParam = "lfoOpzx7";
 		static inline const juce::String Op24LfoParam = "lfoOp24";
-		// ALG/FB (マトリックス)。OPZX7 と OP24 で同じ形 (4.5.0)
-		static inline const juce::String AlgFbParam = "algFb";
+		// ALG/FB (アルゴリズムマトリックス)。OPZX7 と OP24 で同じ形 (4.5.0)
+		static inline const juce::String AlgMatrixParam = "algmatrix";
 		static inline const juce::String AmpEnvParam = "ampEnv";
 		static inline const juce::String SsgHwEnvParam = "ssgHwEnv";
 		static inline const juce::String SsgHwPEnvParam = "ssgHwPEnv";
@@ -154,7 +154,7 @@ namespace Io
 		static inline const juce::String OplLfoParam = "*.lfoOpl.json;*.lfoOpl.yaml;*.lfoOpl";
 		static inline const juce::String Opzx7LfoParam = "*.lfoOpzx7.json;*.lfoOpzx7.yaml;*.lfoOpzx7";
 		static inline const juce::String Op24LfoParam = "*.lfoOp24.json;*.lfoOp24.yaml;*.lfoOp24";
-		static inline const juce::String AlgFbParam = "*.algFb.json;*.algFb.yaml;*.algFb";
+		static inline const juce::String AlgMatrixParam = "*.algmatrix.json;*.algmatrix.yaml;*.algmatrix";
 		static inline const juce::String AmpEnvParam = "*.ampEnv.json;*.ampEnv.yaml;*.ampEnv";
 		static inline const juce::String SsgHwEnvParam = "*.ssgHwEnv.json;*.ssgHwEnv.yaml;*.ssgHwEnv";
 		static inline const juce::String SsgHwPEnvParam = "*.ssgHwPEnv.json;*.ssgHwPEnv.yaml;*.ssgHwPEnv";
@@ -194,6 +194,7 @@ namespace Io
 		static inline const juce::String pcmPlayParam = "PcmPlayParams";
 		static inline const juce::String toneNoiseParam = "ToneNoiseParams";
 		static inline const juce::String wtModParam = "WtModParams";
+		static inline const juce::String algMatrixParam = "AlgMatrixParams";
 		// 生成した波形プレビューを貯めておく場所。作り直せるものなので、
 		// 消してしまっても次に生成ボタンを押せば作り直せる。
 		static inline const juce::String wavePreview = "WavePreviews";

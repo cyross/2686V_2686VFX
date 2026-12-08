@@ -653,6 +653,7 @@ public:
         visit(SettingsKey::defaultPcmPlayParamDir, defaultPcmPlayParamDir);
         visit(SettingsKey::defaultToneNoiseParamDir, defaultToneNoiseParamDir);
         visit(SettingsKey::defaultWtModParamDir, defaultWtModParamDir);
+        visit(SettingsKey::defaultAlgMatrixParamDir, defaultAlgMatrixParamDir);
         visit(SettingsKey::defaultColorSettingDir, defaultColorSettingDir);
 
         visit(SettingsKey::showTooltips, showTooltips);

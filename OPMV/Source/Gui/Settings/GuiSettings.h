@@ -131,6 +131,7 @@ class GuiSettings : public GuiBase
     GuiLabel wtModParamDirPathLabel;
     GuiTextButton wtModParamDirBrowseBtn;
 
+
     GuiLabel colorSettingDirLabel;
     GuiLabel colorSettingDirPathLabel;
     GuiTextButton colorSettingDirBrowseBtn;

@@ -161,6 +161,8 @@ namespace SettingsGuiText
 		static inline const I18n::Text toneNoiseParamChoose{ u8"トーン/ノイズファイルディレクトリを選択してください", u8"Choose the tone/noise folder" };
 		static inline const I18n::Text wtModParam{ u8"WT MODファイルディレクトリ:", u8"WT MOD folder:" };
 		static inline const I18n::Text wtModParamChoose{ u8"WT MODファイルディレクトリを選択してください", u8"Choose the WT MOD folder" };
+		static inline const I18n::Text algMatrixParam{ u8"ALG MATRIXファイルディレクトリ:", u8"ALG MATRIX folder:" };
+		static inline const I18n::Text algMatrixParamChoose{ u8"ALG MATRIXファイルディレクトリを選択してください", u8"Choose the ALG MATRIX folder" };
 	}
 
 	// 作り置きした波形プレビューの全削除

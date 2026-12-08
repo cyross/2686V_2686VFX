@@ -1109,6 +1109,7 @@ void AudioPlugin2686V::loadStartupSettings()
         defaultWtModParamDir = newWtModParamDir.getFullPathName();
     }
 
+
     if (defaultColorSettingDir.isEmpty() || !juce::File(defaultColorSettingDir).isDirectory())
     {
         auto newColorSettingDir = pluginDir.getChildFile(Io::Folder::colorSetting);

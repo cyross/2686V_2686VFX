@@ -10,7 +10,7 @@
 
 namespace
 {
-	const Io::ParamFormat algFbFormat{ "algFb", 1 };
+	const Io::ParamFormat algFbFormat{ "algMatrix", 1 };
 
 	const juce::String numOpsKey = "numOps";
 	const juce::String matrixKey = "algMatrix";
@@ -66,11 +66,11 @@ namespace FmAlgFbFile
 		auto* m = &matrix;
 		auto& host = ctx.audioProcessor;
 
-		ctx.editor.openParamBrowser(host.defaultChannelParamDir, { EditorGuiText::ParamBrowser::kindAlgFb },
+		ctx.editor.openParamBrowser(host.defaultAlgMatrixParamDir, { EditorGuiText::ParamBrowser::kindAlgFb },
 			[m, &host, setFeedback, onLoaded](const juce::File& file) {
 				if (!file.existsAsFile()) return;
 
-				host.defaultChannelParamDir = file.getParentDirectory().getFullPathName();
+				host.defaultAlgMatrixParamDir = file.getParentDirectory().getFullPathName();
 
 				bool ok = false;
 
@@ -90,12 +90,12 @@ namespace FmAlgFbFile
 		auto* m = &matrix;
 		auto& host = ctx.audioProcessor;
 
-		ctx.editor.openParamBrowserToSave(host.defaultChannelParamDir, { EditorGuiText::ParamBrowser::kindAlgFb },
-			Io::Extension::AlgFbParam,
+		ctx.editor.openParamBrowserToSave(host.defaultAlgMatrixParamDir, { EditorGuiText::ParamBrowser::kindAlgFb },
+			Io::Extension::AlgMatrixParam,
 			[m, &host, feedback](const juce::File& file) {
 				if (file == juce::File{}) return;
 
-				host.defaultChannelParamDir = file.getParentDirectory().getFullPathName();
+				host.defaultAlgMatrixParamDir = file.getParentDirectory().getFullPathName();
 
 				write(file, *m, feedback);
 			});

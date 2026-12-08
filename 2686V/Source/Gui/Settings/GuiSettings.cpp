@@ -637,6 +637,27 @@ void GuiSettings::setup()
         );
         };
 
+    // --- ALG MATRIX Param Dir (ALG/FB のファイル, 4.5.0) ---
+    setupFolderRow(algMatrixParamDirLabel, SettingsGuiText::Dir::algMatrixParam, algMatrixParamDirPathLabel, algMatrixParamDirBrowseBtn);
+    algMatrixParamDirPathLabel.setText(pluginOf(ctx).defaultAlgMatrixParamDir, juce::dontSendNotification);
+    algMatrixParamDirPathLabel.setWantsKeyboardFocus(false);
+
+    algMatrixParamDirBrowseBtn.setWantsKeyboardFocus(true);
+    algMatrixParamDirBrowseBtn.setExplicitFocusOrder(++tabOrder);
+    algMatrixParamDirBrowseBtn.onClick = [this] {
+        editorOf(ctx).openFolderChooser(
+            SettingsGuiText::Dir::algMatrixParamChoose,
+            pluginOf(ctx).defaultAlgMatrixParamDir.isEmpty() ? pluginOf(ctx).getPluginDirectory() : juce::File(pluginOf(ctx).defaultAlgMatrixParamDir),
+            [this](const juce::FileChooser& fc) {
+                auto file = fc.getResult();
+                if (file.isDirectory()) {
+                    pluginOf(ctx).defaultAlgMatrixParamDir = file.getFullPathName();
+                    algMatrixParamDirPathLabel.setText(file.getFullPathName(), juce::dontSendNotification);
+                }
+            }
+        );
+        };
+
 
 
     // --- 簡易表示モード ---
@@ -1328,6 +1349,9 @@ void GuiSettings::layout(juce::Rectangle<int> content)
     wtModParamDirLabel.setVisible(dirVisible);
     wtModParamDirPathLabel.setVisible(dirVisible);
     wtModParamDirBrowseBtn.setVisible(dirVisible);
+    algMatrixParamDirLabel.setVisible(dirVisible);
+    algMatrixParamDirPathLabel.setVisible(dirVisible);
+    algMatrixParamDirBrowseBtn.setVisible(dirVisible);
 
     colorSettingDirLabel.setVisible(dirVisible);
     colorSettingDirPathLabel.setVisible(dirVisible);
@@ -1484,6 +1508,13 @@ void GuiSettings::layout(juce::Rectangle<int> content)
         wtModParamDirPathLabel.setBounds(rowWtModParamDir);
 
         sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+        // ALG MATRIX Param Dir (ALG/FB のファイル)。下の間も 1 つの文で取る
+        auto rowAlgMatrixParamDir = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight + SettingsGuiValue::Settings::PaddingHeight)
+                                         .withTrimmedBottom(SettingsGuiValue::Settings::PaddingHeight);
+        algMatrixParamDirLabel.setBounds(rowAlgMatrixParamDir.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+        algMatrixParamDirBrowseBtn.setBounds(rowAlgMatrixParamDir.removeFromRight(SettingsGuiValue::Settings::BrowseButtonWidth));
+        algMatrixParamDirPathLabel.setBounds(rowAlgMatrixParamDir);
 
         // 色の設定ファイルディレクトリ
         auto rowColorSettingDir = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
@@ -1824,6 +1855,7 @@ void GuiSettings::setSettings()
     pcmPlayParamDirPathLabel.setText(pluginOf(ctx).defaultPcmPlayParamDir, juce::dontSendNotification);
     toneNoiseParamDirPathLabel.setText(pluginOf(ctx).defaultToneNoiseParamDir, juce::dontSendNotification);
     wtModParamDirPathLabel.setText(pluginOf(ctx).defaultWtModParamDir, juce::dontSendNotification);
+    algMatrixParamDirPathLabel.setText(pluginOf(ctx).defaultAlgMatrixParamDir, juce::dontSendNotification);
     colorSettingDirPathLabel.setText(pluginOf(ctx).defaultColorSettingDir, juce::dontSendNotification);
 
     // 入り切りもプロセッサから読み直す。ここに無かったため、設定ファイルを

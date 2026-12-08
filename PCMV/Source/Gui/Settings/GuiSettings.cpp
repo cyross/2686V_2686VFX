@@ -639,6 +639,8 @@ void GuiSettings::setup()
 
 
 
+
+
     // --- 簡易表示モード ---
     // 区分を隠すだけの切り替え。音には影響しない。
     // 切り替えたら画面を組み直して、その場で反映する。
@@ -1483,6 +1485,7 @@ void GuiSettings::layout(juce::Rectangle<int> content)
         wtModParamDirPathLabel.setBounds(rowWtModParamDir);
 
         sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
 
         // 色の設定ファイルディレクトリ
         auto rowColorSettingDir = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);

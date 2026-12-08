@@ -116,6 +116,7 @@ public:
     juce::String defaultSsgSwEnvParamDir;
     juce::String defaultDetuneParamDir;
     juce::String defaultUnisonParamDir;
+    juce::String defaultAlgMatrixParamDir; // ALG/FB (アルゴリズムマトリックス) のファイル
 
     // 読み込める音声ファイルの形式
     juce::AudioFormatManager formatManager;

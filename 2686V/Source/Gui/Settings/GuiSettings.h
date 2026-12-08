@@ -132,6 +132,12 @@ class GuiSettings : public GuiBase
     GuiLabel wtModParamDirPathLabel;
     GuiTextButton wtModParamDirBrowseBtn;
 
+    // ALG/FB (アルゴリズムマトリックス) のファイル (4.5.0)
+    // 生成する 6 本 (OPZX7 が無い) で行ごと落とせるよう、初期化リストではなくここで ctx を渡す
+    GuiLabel algMatrixParamDirLabel{ ctx };
+    GuiLabel algMatrixParamDirPathLabel{ ctx };
+    GuiTextButton algMatrixParamDirBrowseBtn{ ctx };
+
     GuiLabel colorSettingDirLabel;
     GuiLabel colorSettingDirPathLabel;
     GuiTextButton colorSettingDirBrowseBtn;

@@ -301,10 +301,11 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - OPNA, OPN, OPL, OPL3, OPM, OPZX7 and OP24 (every plugin with an FM chip)
 - **The channel IM/EX group in UTILITY can import and export ALG/FB (matrix) parameter files**
   - The [IM]ALG/FB and [EX]ALG/FB buttons sit above the Amp Env buttons. IMPORT / EXPORT in the right-click menu of the ALG/FB section heading do the same
-  - The file holds the algorithm matrix connections (OUT, ROUTING, FEEDBACK) and each OP's FB amount. The extension is .algFb (.json / .yaml)
+  - The file holds the algorithm matrix connections (OUT, ROUTING, FEEDBACK) and each OP's FB amount. The extension is .algmatrix (.json / .yaml)
   - OPZX7 and OP24 share the format. Reading an OP24 file on OPZX7 skips OP9 and later. Reading an OPZX7 file on OP24 removes the connections of OP9 and later and resets their FB amounts to the initial value
   - Importing replaces the connections rather than adding to them: connections not in the file are removed. On OPZX7, importing also switches the mode to the algorithm matrix
   - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24 (OP24V)
+  - SETTINGS > Folders gains an "ALG MATRIX folder" row. The import / export browser opens there and remembers the last place used. It starts as the "AlgMatrixParams" folder
 - **The SETTINGS tab is split into major categories and scrolls vertically**
   - The tab had grown too long and its bottom was cut off, so it now has a vertical scroll bar
   - The items are grouped into major categories. All start closed; click a heading to open it. From the top:

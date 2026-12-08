@@ -1212,6 +1212,19 @@ void AudioPlugin2686V::loadStartupSettings()
         defaultWtModParamDir = newWtModParamDir.getFullPathName();
     }
 
+    // ALG/FB (アルゴリズムマトリックス) のファイル (4.5.0)
+    if (defaultAlgMatrixParamDir.isEmpty() || !juce::File(defaultAlgMatrixParamDir).isDirectory())
+    {
+        auto newAlgMatrixParamDir = pluginDir.getChildFile(Io::Folder::algMatrixParam);
+
+        // 存在していなければ作成
+        if (!newAlgMatrixParamDir.exists()) {
+            newAlgMatrixParamDir.createDirectory();
+        }
+
+        defaultAlgMatrixParamDir = newAlgMatrixParamDir.getFullPathName();
+    }
+
     if (defaultColorSettingDir.isEmpty() || !juce::File(defaultColorSettingDir).isDirectory())
     {
         auto newColorSettingDir = pluginDir.getChildFile(Io::Folder::colorSetting);
