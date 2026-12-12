@@ -1,4 +1,5 @@
 ﻿#include "./DetuneOpm.h"
+#include "../DetuneHw.h"
 
 // 実機(YM2151/2608)の挙動を模倣するため、定数加算ではなく周波数比例させます。
 // これにより「キーによって周波数値が変わる（高音ほど変化Hzが大きい）」挙動になります。
@@ -65,8 +66,10 @@ void OpmDetune::setParameters(const OpmDetuneParams& params)
 
 float OpmDetune::noteOn(float baseFreq) const
 {
-    // 基本周波数にデチューン成分を加算
-    float detunedBaseFreq = baseFreq + baseFreq * realDetune;
+    // 基本周波数にデチューン成分を加算。実機の値なら、キーコードで決まる Hz を足す
+    float detunedBaseFreq = hardwareDt
+        ? baseFreq + DetuneHw::offsetHz(detune, DetuneHw::opmKeyCode(baseFreq), DetuneHw::opmUnitHz)
+        : baseFreq + baseFreq * realDetune;
 
     // Final Frequency = (Base + DT1) * MUL * DT2
     return detunedBaseFreq * realMultiple * realDetune2;

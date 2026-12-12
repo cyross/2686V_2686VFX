@@ -16,6 +16,9 @@ namespace EditorGuiText
 		// エディタに置く、窓を開くボタン
 		static inline const I18n::Text open{ u8"生成過程をプレビュー", u8"Preview build process" };
 		static inline const I18n::Text close{ u8"生成過程のプレビューを閉じる", u8"Close build process preview" };
+		// MIDI ランプの右に置いた写しのボタン (4.5.0)
+		static inline const I18n::Text openShort{ u8"過程", u8"Stages" };
+
 		static inline const I18n::Text openTooltip{ u8"音源の中で波形がどう作られていくかを、段ごとに別の窓で見せます。Ctrl+M で開いて作ります。", u8"Shows, in a separate window, how the waveform is built inside the sound source, stage by stage. Ctrl+M opens it and builds." };
 
 		static inline const I18n::Text generate{ u8"生成", u8"Generate" };
@@ -45,7 +48,7 @@ namespace EditorGuiText
 		static inline const I18n::Text triplet{ u8"3連", u8"Triplet" };
 		static inline const I18n::Text dotted{ u8"付点", u8"Dotted" };
 		static inline const I18n::Text switches{ u8"加工", u8"Process" };
-		static inline const I18n::Text switchesTooltip{ u8"切ったものは、この窓で作るときだけ外します。パッチは変わりません。エンベロープを切ると、押しているあいだは最大のまま鳴り、離したところで止まります。", u8"Anything switched off is left out only when building in this window. The patch is not changed. With an envelope off, the sound stays at full level while held and stops on release." };
+		static inline const I18n::Text switchesTooltip{ u8"切ったものは、この窓で作るときだけ外します。パッチは変わりません。エンベロープを切ると、押しているあいだは最大のまま鳴り、離したところで止まります。HEADROOM は SETTINGS でヘッドルームを使っているときだけ出ます。", u8"Anything switched off is left out only when building in this window. The patch is not changed. With an envelope off, the sound stays at full level while held and stops on release. HEADROOM appears only while the headroom is in use in SETTINGS." };
 		static inline const I18n::Text pads{ u8"混ぜるパッド", u8"Pads to mix" };
 
 		// 音符の長さの名前 (1 = 全音符 … 32 = 32 分音符)
@@ -69,9 +72,12 @@ namespace EditorGuiText
 
 		static inline const juce::String off = "OFF";
 
+		// アルゴリズムで出力へ届かない OP の枠 (4.5.0)
+		static inline const I18n::Text unusedOp{ u8"アルゴリズムで使っていません", u8"Not used by the algorithm" };
+
 		// 入れ切りできるまとまりの名前 (StageSwitch::Module の順)
 		static inline const juce::String moduleNames[] = {
-			"AMP ENV", "OP EG", "PITCH ENV", "LFO", "SSG HW ENV", "SSG SW ENV", "WT MOD", "STEP ENV", "PARAM ENV",
+			"AMP ENV", "OP EG", "PITCH ENV", "LFO", "SSG HW ENV", "SSG SW ENV", "WT MOD", "STEP ENV", "PARAM ENV", "HEADROOM",
 		};
 	}
 }

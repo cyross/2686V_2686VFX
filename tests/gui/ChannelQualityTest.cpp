@@ -19,7 +19,7 @@
 
 namespace
 {
-    // SynthCoreParams は 12 本で共通なので、持っていないチャンネルの入れ物も
+    // SynthCoreParams は 13 本で共通なので、持っていないチャンネルの入れ物も
     // ある。名前で選べば、どのプラグインでも同じ書きかたで読める。
     const QualityParams* qualityOf(const SynthParams& p, const juce::String& name)
     {
@@ -29,6 +29,7 @@ namespace
         if (name == "OPL3")      return &p.opl3.quality;
         if (name == "OPM")       return &p.opm.quality;
         if (name == "OPZX7")     return &p.opzx7.quality;
+        if (name == "OP24")      return &p.op24.quality;
         if (name == "SSG")       return &p.ssg.quality;
         if (name == "WAVETABLE") return &p.wt.quality;
         if (name == "WT2")       return &p.wt2.quality;

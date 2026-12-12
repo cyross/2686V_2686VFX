@@ -6,6 +6,8 @@
 #include "../../Core/Synth/SynthCoreParams.h"
 #include "../../Core/Synth/SynthCore.h"
 #include "Shared/Generator/Pcm/Helper/GenPcmShared.h"
+#include "Shared/Core/Synth/PcmToneTable.h"
+#include "Shared/Core/Synth/SynthInterp.h"
 #include "Shared/Effect/Envelope/Amp/Adsr/EnvAmpAdsr.h"
 #include "Shared/Effect/Envelope/Pitch/Adsr/EnvPirchAdsr.h"
 #include "Shared/Effect/Envelope/Amp/SsgSw256/EnvSsgSw256.h"
@@ -118,6 +120,29 @@ private:
     float m_keyFreq = 0.0f;
     void updateFrequency();
     float m_keyRootFreq = 261.625565f; // 押したときの ROOT の周波数
+
+    // 音色モード (4.5.0)
+    bool m_toneMode = false;
+    int m_toneFit = 0;
+
+    // 1 周期に使う長さの、再生区間に対する割合 (スライスで 1 未満になる)
+    double m_toneCycleFrac = 1.0;
+
+    // 平均値・中央値・ピーク・周期平均・倍音抽出では、区間を 1 周期の表へ作り直して回す。
+    // そのあいだ m_position は表の上の位置 (0 〜 PcmToneTable::size) になる。
+    // 表は押したときに受け取る
+    PcmToneTable::TablePtr m_toneTable;
+    bool usesToneTable() const noexcept { return m_toneMode && PcmToneTable::usesTable(m_toneFit); }
+    void acquireToneTable(bool isEncodedMode);
+    float readToneTable(bool isEncodedMode);
+
+    // 1 秒モード (4.5.0)
+    bool m_oneSec = false;
+    int m_oneSecLong = 0;
+    int m_oneSecShort = 0;
+
+    // 1 秒の素材の上を 1 標本進むあいだに、元の素材を何標本進むか (間引き・拡張で 1 以外)
+    double m_oneSecScale = 1.0;
     FixMode m_fixMode;
     Opzx7LfoCore m_lfo;
     SsgNoiseGen m_noiseGen;

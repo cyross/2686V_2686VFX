@@ -6,6 +6,7 @@
 #include <JuceHeader.h>
 
 #include "Shared/Core/Io/ParamFile.h"
+#include "Shared/Core/Gui/GuiGroupFoldKeys.h"
 #include "Shared/Core/Gui/GuiI18n.h"
 #include "../../Gui/Settings/SettingsKeys.h"
 #include "../../Gui/Settings/SettingsValues.h"
@@ -33,6 +34,8 @@
 #include "Shared/Gui/Components/AlgMatrix/FmAlgState.h"
 #include "Shared/Core/Gui/GuiHost.h"
 
+#include "Shared/Processor/Threads/VoiceThreads.h"
+
 class RetroSynthesiser : public juce::Synthesiser
 {
 private:
@@ -43,6 +46,20 @@ private:
     std::bitset<128> m_midiHeldKeys;
 public:
     RetroSynthesiser() : juce::Synthesiser() {
+    }
+
+    // 声をいくつかの CPU スレッドで分けて鳴らす (SETTINGS, 4.5.0)。
+    // 鳴らす音のシンセだけが持つ (プレビューなどのシンセは、これまでどおり 1 スレッド)。
+    // MONO でも分ける (ユニゾンの声どうしは描画中に書き合わない)
+    VoiceThreads* voiceThreads = nullptr;
+
+    void renderVoices(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override
+    {
+        if (voiceThreads != nullptr
+            && voiceThreads->render(voices, buffer, startSample, numSamples))
+            return;
+
+        juce::Synthesiser::renderVoices(buffer, startSample, numSamples);
     }
 
     bool isMonoMode = false;
@@ -94,6 +111,23 @@ public:
     }
 
     SynthParams* currentParams = nullptr;
+
+    // パターン (4.5.0)。UNISON の区分の始め直しの数が進んだら、鳴っている音の ARP を
+    // 頭のボイスから始め直す。ブロックの頭で呼ぶ
+    void restartArps(uint32_t restart)
+    {
+        if (restart == m_unisonRestart) return;
+
+        m_unisonRestart = restart;
+
+        for (int i = 0; i < getNumVoices(); ++i) {
+            if (auto* voice = dynamic_cast<SynthVoice*>(getVoice(i))) {
+                if (voice->isVoiceActive()) voice->restartArp();
+            }
+        }
+    }
+
+    uint32_t m_unisonRestart = 0;
 
     // TAP AMP / PITCH SEQUENCER の、いま鳴らしている打鍵の値 (割合とセント)。
     // モノで鍵を離して前の鍵へ戻るときは、段を進めずにこの値で鳴らし続ける。
@@ -421,6 +455,9 @@ private:
 
     RetroSynthesiser m_synth;
 
+    // 声を分けて鳴らす CPU スレッド (4.5.0)。voiceThreadsSetting を入れているときだけ働き手を持つ
+    VoiceThreads m_voiceThreads;
+
     void loadStartupSettings(); // 設定の自動読み込み用関数
     void setPresetToXml(std::unique_ptr<juce::XmlElement>& xml);
     void getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlState);
@@ -608,7 +645,10 @@ public:
         visit(SettingsKey::useHeadroom, useHeadroom);
         visit(SettingsKey::headroomGain, headroomGain);
         visit(SettingsKey::liveDetune, liveDetune);
+        visit(SettingsKey::voiceThreadsUse, voiceThreadsSetting.use);
+        visit(SettingsKey::voiceThreadsCount, voiceThreadsSetting.count);
         visit(SettingsKey::fmN88Display, fmN88Display);
+        visit(SettingsKey::fmHwValues, fmHwValues);
         visit(SettingsKey::tapLiveGraph, tapLiveGraph);
         visit(SettingsKey::tapLiveFps, tapLiveFps);
         visit(SettingsKey::paramEnvLiveGraph, paramEnvLiveGraph);
@@ -640,6 +680,12 @@ public:
         visit(SettingsKey::stageAutoGenerate, stageAutoGenerate);
         visit(SettingsKey::stageAutoInterval, stageAutoInterval);
         visit(SettingsKey::stageAlwaysOnTop, stageAlwaysOnTop);
+        visit(SettingsKey::stageAutoPlay, stageAutoPlay);
+        visit(SettingsKey::stageWallpaperPath, stageWallpaperPath);
+        visit(SettingsKey::stageWallpaperMode, stageWallpaperMode);
+        visit(SettingsKey::wave3dWallpaperPath, wave3dWallpaperPath);
+        visit(SettingsKey::wave3dWallpaperMode, wave3dWallpaperMode);
+        visit(SettingsKey::stageDrawStyle, stageDrawStyle);
         visit(SettingsKey::browserBpm, browserBpm);
         visit(SettingsKey::browserFollowDaw, browserFollowDaw);
         visit(SettingsKey::browserBars, browserBars);
@@ -653,8 +699,15 @@ public:
         visit(SettingsKey::browserCycles, browserCycles);
         visit(SettingsKey::browserZoom, browserZoom);
         visit(SettingsKey::browserFps, browserFps);
+        visit(SettingsKey::browserDrawStyle, browserDrawStyle);
+        visit(SettingsKey::browserRowHeight, browserRowHeight);
         visit(SettingsKey::browserAutoGenerate, browserAutoGenerate);
         visit(SettingsKey::showVirtualKeyboard, showVirtualKeyboard);
+
+        // 非表示にした枠 (4.5.0)。タブごとに 1 項目
+        for (const auto& foldKey : GuiGroupFoldKey::all()) {
+            visit(GuiGroupFoldKey::hiddenSettingsKey(foldKey), hiddenGroups[foldKey]);
+        }
     }
     bool showTooltips = true; // For show Parameter Range Tooltop
 
@@ -676,6 +729,16 @@ public:
     // MUL/DET・FIX を鳴らしている最中にも反映するか。切っていれば、
     // 押したときの値のまま鳴らす (3.6.1 までと同じ)。
     bool liveDetune = SettingsValue::Initial::liveDetune;
+
+    // 声を CPU スレッドで分けて鳴らす (4.5.0)。既定は切 (これまでと同じく 1 スレッド)
+    VoiceThreadsSetting voiceThreadsSetting;
+
+    // voiceThreadsSetting を働き手のスレッドへ映す。メッセージスレッドから呼ぶ
+    void syncVoiceThreads();
+
+    // FM のレート (RR 0・1 と実効レート 60 以上) と DT / DT1 を実機の値にするか (4.5.0)。
+    // 切っていれば 4.4.1 までと同じ値で鳴らす。
+    bool fmHwValues = SettingsValue::Initial::fmHwValues;
     bool showVirtualKeyboard = true; // 仮想キーボードの表示フラグ（デフォルトON）
 
     bool saveEnvironment(const juce::File& file);

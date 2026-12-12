@@ -15,6 +15,7 @@
 #include "Core/Processor/PluginProcessor.h"
 #include "Core/Editor/PluginEditor.h"
 #include "Shared/Core/Gui/GuiComponents.h"
+#include "Shared/Core/Gui/GuiGroupFoldKeys.h"
 #include "./EditorTestAccess.h"
 
 namespace
@@ -353,4 +354,114 @@ TEST_CASE("GroupFold: 見出しにマウスが乗ると色を変える。畳ん�
 
 	group->mouseExit(mouseAt(*group, foldedTitle));
 	CHECK_FALSE(group->isTitleHovered());
+}
+
+// ============================================================================
+// 枠の非表示 (4.5.0)
+// ============================================================================
+// どの枠を隠したかは、タブごとに設定ファイルへ書く。隠した枠は列ごと出さない。
+
+TEST_CASE("GroupHide: 隠した枠の記録は、設定ファイルへ書いて読み直すと戻る")
+{
+	auto source = std::make_unique<AudioPlugin2686V>();
+
+	for (const auto& key : GuiGroupFoldKey::all()) source->hiddenGroups[key] = key + "|pitchEnv";
+
+	// 拡張子はいまの書き出し形式に合わせる (読むときに拡張子で形式を見分けるため)
+	auto file = juce::File::createTempFile(source->getStartupSettingsFileToWrite().getFileExtension());
+
+	REQUIRE(source->saveEnvironment(file));
+
+	auto target = std::make_unique<AudioPlugin2686V>();
+
+	REQUIRE(target->loadEnvironment(file, false));
+
+	for (const auto& key : GuiGroupFoldKey::all()) CHECK(target->hiddenGroups[key] == key + "|pitchEnv");
+
+	file.deleteFile();
+}
+
+TEST_CASE("GroupHide: 隠した枠は、開いた画面で列ごと出さない")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+
+	// PITCH ENV の枠は、畳める枠のあるタブにどれもある
+	for (const auto& key : GuiGroupFoldKey::all()) processor->hiddenGroups[key] = "pitchEnv";
+
+	Editor e(*processor);
+
+	if (!e.openFoldableTab())
+	{
+		if (kRequireAll) FAIL("畳める枠が見つからない");
+
+		MESSAGE("畳める枠が無いので飛ばす");
+
+		return;
+	}
+
+	auto hidden = findAll<ColoredGroupComponent>(e.editor.get(), [](ColoredGroupComponent& g) {
+		return g.isFoldable() && g.isGroupHidden();
+	});
+
+	CHECK_FALSE(hidden.empty());
+
+	for (auto* g : hidden) CHECK_FALSE(shown(*g));
+
+	// 隠していない枠は出ている
+	CHECK_FALSE(e.foldables().empty());
+}
+
+TEST_CASE("CategoryMenu: 区分を閉じて中身が縮んでも、その下の空いたところで右クリックを受ける")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+
+	Editor e(*processor);
+
+	auto groups = findAll<GuiScrollGroup>(e.editor.get(), [](GuiScrollGroup&) { return true; });
+
+	REQUIRE_FALSE(groups.empty());
+
+	for (auto* g : groups)
+	{
+		// 中身を送り台より低くして、下に空いたところを作る。畳んだ枠では送り台が
+		// 隠れていて何も受けないので、見せてから確かめる
+		g->viewport.setVisible(true);
+		g->viewport.setBounds(0, 0, 200, 200);
+		g->contentCanvas.setSize(g->getContentWidth(), 20);
+
+		// 送り台そのものが押下を受ける (親へ抜けると、右クリックしてもメニューが出ない)
+		bool self = false;
+		bool children = false;
+
+		g->viewport.getInterceptsMouseClicks(self, children);
+
+		CHECK(self);
+		CHECK(children);
+
+		// キャンバスより下を押すと、送り台が受ける
+		CHECK(g->viewport.getComponentAt(juce::Point<int>(10, 150)) == &g->viewport);
+	}
+}
+
+TEST_CASE("CategoryMenu: 見出しの右クリックでも区分のチェックリストを出す")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+
+	Editor e(*processor);
+
+	auto groups = findAll<GuiScrollGroup>(e.editor.get(), [](GuiScrollGroup& g) { return g.getText().isNotEmpty(); });
+
+	REQUIRE_FALSE(groups.empty());
+
+	for (auto* g : groups)
+	{
+		// 畳めない枠も含め、見出しの右クリックの受け口がある
+		CHECK(g->onTitleMenu != nullptr);
+
+		// 見出しの上は、畳めない枠でもマウスを受ける (開いた見出しは左上にある)
+		g->setFolded(false);
+		g->setBounds(0, 0, 300, 300);
+
+		CHECK(g->hitTest(20, 3));
+	}
 }

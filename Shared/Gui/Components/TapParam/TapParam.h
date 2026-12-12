@@ -14,6 +14,7 @@
 #include "../Separator/NormalSeparator.h"
 #include "../NudgeSlider/NudgeSliderFloat.h"
 #include "../StepLoops/StepLoops.h"
+#include "../ShowHide/ShowHide.h"
 
 // ============================================================================
 // 段ごとの組を 1 行ずつ並べる (TAP PARAM SEQUENCER)
@@ -36,7 +37,21 @@ public:
 
     int getNaturalHeight() const { return juce::jmax(1, (int)lines.size()) * rowHeight; }
 
+    // 行を押したときに呼ぶ (4.5.0)。押した段を S.TARGET にするのに使う。
+    // 渡すと指の形のカーソルになる。空を渡すと元へ戻る。
+    void setOnRowClicked(std::function<void(int)> callback);
+
+    bool isClickable() const { return (bool)m_onRowClicked; }
+
+    // その位置にある行 (0 から)。どれにも当たらなければ -1。
+    int rowAt(juce::Point<int> pos) const;
+
+    void mouseDown(const juce::MouseEvent& e) override;
+
     void paint(juce::Graphics& g) override;
+
+private:
+    std::function<void(int)> m_onRowClicked;
 };
 
 // ============================================================================
@@ -111,6 +126,9 @@ private:
     GuiToggleButton loop;
     GuiComponentStepLoops loops;
     NormalSeparator loopSeparator;
+
+    // LOOP のまとまりを出し入れするボタン (4.5.0)
+    GuiShowHideButton loopToggle;
 
     GuiSlider target;
 

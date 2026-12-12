@@ -17,6 +17,7 @@
 #include "Shared/Advanced/Curve/AdvancedCurve.h"
 #include "../../../Gui/Components/Separator/NormalSeparator.h"
 #include "../../../Gui/Components/Separator/ShortSeparator.h"
+#include "../../../Gui/Components/ShowHide/ShowHide.h"
 
 #include "Shared/Core/Gui/GuiCopyObj.h"
 
@@ -44,6 +45,15 @@ class GuiComponentAmpEnv : public GuiBase {
 
     NormalSeparator separator2;
     GuiToggleButton kor;
+
+    // アタックが登り着くレベル (AL。4.5.0)。KOR の下に区切り線を引き、SHOW AL / HIDE AL で出し入れする。
+    // 2686VFX の MOD の AMP ENV には持たせない (withAttackLevel = false)
+    bool hasAttackLevel = true;
+    NormalSeparator alSeparator;
+    GuiShowHideButton alToggle;
+    GuiToggleButton alEnable;
+    GuiSlider attackLevel;
+
     std::unique_ptr<juce::FileChooser> fileChooser;
 
 public:
@@ -88,14 +98,20 @@ public:
         endLevelEnable(context),
         startLevel(context),
 		separator2(context),
-        kor(context)
+        kor(context),
+        alSeparator(context),
+        alToggle(context),
+        alEnable(context),
+        attackLevel(context)
     {
     }
 
     // 札の文言は外から渡せる。置いた先によって、英語のままがよいか
     // 日本語にそろえたいかが変わるため。既定は今までどおり。
+    //
+    // withAttackLevel を切ると AL のまとまりを置かない (パラメータを持たない 2686VFX 用)
     void setupComponent(juce::Component& parent, const juce::String& code, int& tabOrder,
-        const juce::String& bypassText = "Bypass");
+        const juce::String& bypassText = "Bypass", bool withAttackLevel = true);
     // 束縛先を丸ごと差し替える。TARGET で指し先を切り替えるときに使う。
     void rebind(const juce::String& code);
 

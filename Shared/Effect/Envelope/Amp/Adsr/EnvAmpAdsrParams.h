@@ -20,5 +20,9 @@ public:
 	// ENDL を使うかどうか。切のあいだはこれまでどおり。
 	bool endlEnable = false;
 
+	// アタックが登り着くレベル (AL。4.5.0)。USE AL が切のあいだは、これまでどおり 1.0
+	float al = 1.0f;
+	bool alEnable = false;
+
 	bool bypass = false;
 };

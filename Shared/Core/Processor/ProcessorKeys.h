@@ -67,6 +67,16 @@ namespace CPK
 	static inline const juce::String pcmOffset = "_PCM_OFFSET";
 	static inline const juce::String pcmRatio = "_PCM_RATIO";
 
+	// 等速 (OPZX7 のオペレーター)・音色モードと、その端折り方 (4.5.0)
+	static inline const juce::String pcmFixedSpeed = "_PCM_FIXED_SPEED";
+	static inline const juce::String pcmTone = "_PCM_TONE";
+	static inline const juce::String pcmToneFit = "_PCM_TONE_FIT";
+
+	// 1 秒モードと、長いとき・短いときのまとめ方 (4.5.0)
+	static inline const juce::String pcmOneSec = "_PCM_ONE_SEC";
+	static inline const juce::String pcmOneSecLong = "_PCM_ONE_SEC_LONG";
+	static inline const juce::String pcmOneSecShort = "_PCM_ONE_SEC_SHORT";
+
 	static inline const juce::String lpEnable = "_LOOPPOINT_EN";
 	static inline const juce::String lpStart = "_LOOPPOINT_ST";
 	static inline const juce::String lpEnd = "_LOOPPOINT_END";
@@ -114,6 +124,9 @@ namespace CPK
 		static inline const juce::String fb6 = "_FB6";
 		static inline const juce::String fb7 = "_FB7";
 		static inline const juce::String fb8 = "_FB8";
+
+		// OP24 のフィードバック (4.5.0)。後ろにオペレーターの番号 (1 から) を付ける
+		static inline const juce::String fbPrefix = "_FB";
 
 		static inline const juce::String tl = "_TL";
 
@@ -208,6 +221,10 @@ namespace CPK
 		static inline const juce::String xof = "_XOF";
 		static inline const juce::String kor = "_KOR";
 		static inline const juce::String bypass = "_AMP_BYPASS";
+
+		// アタックが登り着くレベルと、それを使うか (4.5.0。OPZX7 のオペレーター)
+		static inline const juce::String al = "_AL";
+		static inline const juce::String alEnable = "_AL_EN";
 	};
 
 	namespace Quality {
@@ -254,6 +271,10 @@ namespace CPK
 		static inline const juce::String kor = "_KOR";
 		static inline const juce::String endl = "_ENDL";
 		static inline const juce::String endlEnable = "_ENDL_EN";
+
+		// アタックが登り着くレベルと、それを使うか (4.5.0)
+		static inline const juce::String al = "_AL";
+		static inline const juce::String alEnable = "_AL_EN";
 	};
 
 	namespace PitchAdsr
@@ -312,6 +333,29 @@ namespace CPK
 	};
 
 	namespace Opzx7Lfo
+	{
+		static inline const juce::String pmFreq = "_LFO_PM_FREQ";
+		static inline const juce::String amFreq = "_LFO_AM_FREQ";
+		static inline const juce::String shape = "_LFO_SHAPE";
+		static inline const juce::String pgShape = "_LFO_PG_SHAPE";
+		static inline const juce::String egShape = "_LFO_EG_SHAPE";
+		static inline const juce::String am = "_LFO_AM";
+		static inline const juce::String pm = "_LFO_PM";
+		static inline const juce::String vib = "_LFO_VIB";
+		static inline const juce::String pms = "_LFO_PMS";
+		static inline const juce::String ams = "_LFO_AMS";
+		static inline const juce::String pmd = "_LFO_PMD";
+		static inline const juce::String amd = "_LFO_AMD";
+		static inline const juce::String amSmoothRatio = "_LFO_ASMRT";
+		static inline const juce::String pmSyncDelay = "_LFO_PM_SYNC_DELAY";
+		static inline const juce::String amSyncDelay = "_LFO_AM_SYNC_DELAY";
+
+		// ホールドと部分再生。PM と AM で別に持つ。尻尾は CPK::WaveHold。
+		static inline const juce::String pmHoldPrefix = "_LFO_PM";
+		static inline const juce::String amHoldPrefix = "_LFO_AM";
+	};
+
+	namespace Op24Lfo
 	{
 		static inline const juce::String pmFreq = "_LFO_PM_FREQ";
 		static inline const juce::String amFreq = "_LFO_AM_FREQ";

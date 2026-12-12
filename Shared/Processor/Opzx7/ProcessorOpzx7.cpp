@@ -30,6 +30,7 @@ void Opzx7Processor::createLayout(juce::AudioProcessorValueTreeState::ParameterL
     PrHelper::addSsgHwPEnvParameters(layout, prefix, prefixName);
     // チップ全体へ掛かる AMP ENV。既定はバイパス。
     PrHelper::addEnvParameters(layout, prefix, prefixName);
+    PrHelper::addAttackLevelParameters(layout, prefix, prefixName);
     PrHelper::addAdsrBypassParameter(layout, prefix, prefixName, true);
     // チップ全体へ掛かる MODULATION
     PrHelper::addWtModParameters(layout, prefix, prefixName);
@@ -141,6 +142,16 @@ void Opzx7Processor::processBlock(SynthCoreParams& params, juce::AudioProcessorV
     applyChannel(params.opzx7);
 
     for (int op = 0; op < Opzx7PrValue::ops; ++op) applyOp(params.opzx7, op);
+
+    // SETTINGS でシーケンサーを切っているときは、パッチの値にかかわらず鳴らさない (4.5.0)
+    if (m_load != nullptr && !m_load->useSequencers())
+    {
+        params.tapAmp.enable = false;
+        params.tapPitch.enable = false;
+        params.tapParam.enable = false;
+
+        for (auto& t : params.tapParamOps) t.enable = false;
+    }
 }
 
 // チャンネルの値。ボイスが PARAM ENV / TAP PARAM SEQUENCER で置き換えて読み直すときにも使う
@@ -166,6 +177,8 @@ void Opzx7Processor::applyChannel(Opzx7Params& p)
     p.paramMod.envCount = 1 + Opzx7PrValue::ops;
     p.paramMod.applier = this;
     modResolver.fillArp(p.paramMod);
+
+    limitChannel(p);
 }
 
 // オペレーター 1 つぶんの値
@@ -191,6 +204,75 @@ void Opzx7Processor::applyOp(Opzx7Params& p, int op)
     p.op[op].waveSelect = PrHelper::getInt(pOpWs[op].waveSelect);
     p.op[op].mask = PrHelper::getBool(pOpMask[op]);
     p.op[op].delay = PrHelper::getFloat(pOpDelay[op]);
+
+    limitOp(p, op);
+}
+
+// SETTINGS で切った機能を、チャンネルの値から倒す (4.5.0)。
+// どの道筋 (パラメーター・PARAM ENV・TAP PARAM SEQ) で値を入れ直しても、ここを通る
+void Opzx7Processor::limitChannel(Opzx7Params& p) const
+{
+    if (m_load == nullptr) return;
+
+    const auto& load = *m_load;
+
+    if (!load.useEnvelopes())
+    {
+        p.algEnvEnable = false;
+        p.ssgHwEnv.enable = false;
+        p.ssgHwPEnv.enable = false;
+        p.ssgSwEnv256g.bypass = true;
+        p.ssgSwPEnv256g.bypass = true;
+        p.paramMod.envs[0].enable = false;
+    }
+
+    if (!load.useModulators())
+    {
+        p.wtMod.enable = false;
+        p.wtAmpMod.enable = false;
+    }
+
+    if (!load.useLfo())
+    {
+        p.glLfo.pmEnable = false;
+        p.glLfo.amEnable = false;
+    }
+
+    p.unison.voices = std::min(p.unison.voices, load.unisonMax());
+
+    if (p.quality.rate < load.rateIndexMin()) p.quality.rate = load.rateIndexMin();
+}
+
+// SETTINGS で切った機能を、オペレーターの値から倒す (4.5.0)
+void Opzx7Processor::limitOp(Opzx7Params& p, int op) const
+{
+    if (m_load == nullptr) return;
+
+    const auto& load = *m_load;
+    auto& o = p.op[op];
+
+    if (!load.useEnvelopes())
+    {
+        o.pitchEnvEnable = false;
+        o.ssgEnv256Enable = false;
+        o.ssgPEnv256Enable = false;
+        o.ssgHwEnv.enable = false;
+        o.ssgHwPEnv.enable = false;
+        o.tlEnvEnable = false;
+        p.paramMod.envs[op + 1].enable = false;
+    }
+
+    if (!load.useModulators())
+    {
+        o.wtMod.enable = false;
+        o.wtAmpMod.enable = false;
+    }
+
+    if (!load.useLfo())
+    {
+        o.lfo.pmEnable = false;
+        o.lfo.amEnable = false;
+    }
 }
 
 // ボイスから。置き換えた値で、変わる区分だけ読み直す

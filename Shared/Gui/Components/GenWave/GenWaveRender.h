@@ -40,12 +40,15 @@ namespace GenWaveRender
     // 貯めるファイルの見出し
     // 2 から L と R を別々に持つ。1 のものは混ざったものしか
     // 入っていないので、読むときに左右へ同じものを入れる。
-    inline constexpr int fileVersion = 2;
+    // 3 (4.5.0) から、1 を超える音も持てるよう倍率を書く。2 までは ±1 で
+    // 切ってあったので、倍率 1 として読む。
+    inline constexpr int fileVersion = 3;
     inline const juce::String fileExtension = ".genwave";
 
     struct Wave
     {
-        // storeRate で持つ。-1.0〜1.0。
+        // storeRate で持つ。たいていは -1.0〜1.0 だが、音の大きい音色では
+        // 1 を超えることもある (切らずに持ち、窓の倍率で見られるようにする)。
         //
         // チャンネルによっては左右で違う音が出る (ステレオの波形メモリ、
         // パンを振ったもの) ので、混ぜずに両方持つ。真ん中は描くときに
@@ -100,4 +103,12 @@ namespace GenWaveRender
     // patternKey は作ったときの打鍵の並びの符号 (StageWaveRender::patternKey)。
     // 並びを変えると別の置き場になるので、前の並びで作ったものは「未生成」に見える。
     juce::File cacheFileFor(const juce::File& cacheDir, const juce::File& source, const juce::String& patternKey);
+
+    // パラメータファイル 1 件ぶんの、貯めてある全部 (どの打鍵の並びで作ったものも)。
+    // 4.4.0 までの、並びの符号が付かない名前のものも含む。
+    // 並びを変えて作り直すと前のものは誰も読まなくなるので、消すときに使う
+    juce::Array<juce::File> cacheFilesFor(const juce::File& cacheDir, const juce::File& source);
+
+    // 貯めてある全部のうち、keep 以外を消す
+    void deleteOtherCacheFiles(const juce::File& cacheDir, const juce::File& source, const juce::File& keep);
 }

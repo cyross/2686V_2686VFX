@@ -12,6 +12,31 @@ namespace
 }
 
 // ---------------------------------------------------------------- 一覧
+void GuiTapPairList::setOnRowClicked(std::function<void(int)> callback)
+{
+    m_onRowClicked = std::move(callback);
+
+    setMouseCursor(m_onRowClicked ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+}
+
+int GuiTapPairList::rowAt(juce::Point<int> pos) const
+{
+    if (!getLocalBounds().contains(pos)) return -1;
+
+    const int row = pos.y / rowHeight;
+
+    return row < (int)lines.size() ? row : -1;
+}
+
+void GuiTapPairList::mouseDown(const juce::MouseEvent& e)
+{
+    if (!m_onRowClicked) return;
+
+    const int row = rowAt(e.getPosition());
+
+    if (row >= 0) m_onRowClicked(row);
+}
+
 void GuiTapPairList::paint(juce::Graphics& g)
 {
     auto area = getLocalBounds().toFloat();
@@ -74,7 +99,8 @@ GuiComponentTapParam::GuiComponentTapParam(const GuiContext& context, const Para
     listSeparator(context),
     increment(context),
     decrement(context),
-    clearStep(context)
+    clearStep(context),
+    loopToggle(context)
 {
 }
 
@@ -212,6 +238,11 @@ void GuiComponentTapParam::setupComponent(juce::Component& parent, const juce::S
     setupButton(clearPairs, "CLEAR PAIRS", [this] { clearCurrentPairs(); });
 
     parent.addAndMakeVisible(list);
+
+    // 一覧の行を押すと、その段を S.TARGET にする (4.5.0)。段は 1 から数える。
+    list.setOnRowClicked([this](int row) {
+        if (target.isEnabled()) target.setValue(row + 1, juce::sendNotificationSync);
+    });
     listSeparator.setupComponent(parent);
 
     increment.setup({ .parent = parent, .title = "INCREMENT", .isReset = false });
@@ -229,6 +260,8 @@ void GuiComponentTapParam::setupComponent(juce::Component& parent, const juce::S
     clearStep.setWantsKeyboardFocus(true);
     clearStep.setExplicitFocusOrder(++tabOrder);
     clearStep.onClick = [this] { moveCursor(0, true); };
+
+    loopToggle.setupComponent(parent, "LOOP", tabOrder);
 
     // 区分の右クリックの COPY / PASTE で表も写す
     value.getSlider().getProperties().set(ParamEdit::Property::stepTable, code + keys.base);
@@ -569,9 +602,14 @@ void GuiComponentTapParam::layoutComponent(juce::Rectangle<int>& rect)
     enable.setVisible(visible);
     enableSeparator.setVisible(visible);
     steps.setVisibleWithLabel(visible);
+
+    // LOOP のまとまりを隠しても、上の区切り線は残す (4.5.0)
+    const bool lp = visible && loopToggle.isShown();
+
     stepsSeparator.setVisible(visible);
-    loop.setVisible(visible);
-    loops.setVisibles(visible);
+    loop.setVisible(lp);
+    loops.setVisibles(lp);
+    loopToggle.setVisible(visible);
     loopSeparator.setVisible(visible);
     target.setVisibleWithLabel(visible);
     skipLabel.setVisible(visible);
@@ -600,11 +638,19 @@ void GuiComponentTapParam::layoutComponent(juce::Rectangle<int>& rect)
     layoutMain({ .mainRect = rect, .component = &enable });
     enableSeparator.layoutComponent(rect);
     layoutMain({ .mainRect = rect, .label = &steps.label, .component = &steps, .rowHeight = h });
+
+    // 出し入れのボタンは区切り線の下・中身の上
     stepsSeparator.layoutComponent(rect);
 
-    layoutMain({ .mainRect = rect, .component = &loop, .rowHeight = h });
-    loops.layoutComponent(rect, h);
+    loopToggle.layoutComponent(rect);
+
+    if (lp) {
+        layoutMain({ .mainRect = rect, .component = &loop, .rowHeight = h });
+        loops.layoutComponent(rect, h);
+    }
+
     laidOutLoopRows = loops.getRowCount();
+
     loopSeparator.layoutComponent(rect);
 
     layoutMain({ .mainRect = rect, .label = &target.label, .component = &target, .rowHeight = h });
@@ -650,6 +696,8 @@ void GuiComponentTapParam::applyActive()
     loop.setDimmed(!active);
     loops.setEnables(active && loop.getToggleState());
     loopSeparator.setEnabled(active);
+    // 出し入れのボタンも、区分を切っている (Enable 切・Bypass 入) あいだは押せなくする (4.5.0)
+    loopToggle.setEnabled(active);
 
     // 1 段・組が 1 つ以下のときは選ぶものが無い
     const auto* t = table();

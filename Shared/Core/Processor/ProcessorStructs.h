@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include <cstdint>
+
 #include "Shared/Core/Synth/LivePosition.h"
 
 #include <array>
@@ -8,6 +10,7 @@
 #include "Shared/Core/Const/ConstGlobal.h"
 #include "Shared/Core/Synth/WtModWave.h"
 #include "Shared/Core/Synth/StepTable.h"
+#include "Shared/Core/Synth/CommonParams.h"
 
 // ホールドと部分再生。付ける先ごとに頭の印が違うだけなので、
 // APVTS を指す口もまとめて 1 つの入れ物にしてある。
@@ -39,6 +42,11 @@ struct PrPtrsOpzx7AlgFb {
     std::atomic<float>* fb6 = nullptr;
     std::atomic<float>* fb7 = nullptr;
     std::atomic<float>* fb8 = nullptr;
+};
+
+// OP24 は ALG を持たず、マトリックスだけで組む (4.5.0)。フィードバックはオペレーターの数だけ
+struct PrPtrsOp24AlgFb {
+    std::array<std::atomic<float>*, Op24AlgFbParams::ops> fb{};
 };
 
 struct PrPtrsQuality {
@@ -73,6 +81,10 @@ struct PrPtrsAdsrAmpEnv {
     std::atomic<float>* kor = nullptr;
     std::atomic<float>* endl = nullptr;
     std::atomic<float>* endlEnable = nullptr;
+
+    // AL (4.5.0)。パラメータが無いプラグインでは nullptr のまま
+    std::atomic<float>* al = nullptr;
+    std::atomic<float>* alEnable = nullptr;
 };
 
 // SSG SW AMP / PITCH ENV[256] の頭のパラメータと、段の R / L を持つ表。
@@ -93,6 +105,9 @@ struct PrPtrsStepEnv {
     std::atomic<float>* startNow = nullptr;
     std::atomic<float>* tickSync = nullptr;
     const StepTable* table = nullptr;
+
+    // パターンを切り替えたときに始め直す数 (4.5.0, PatternStore)。無ければ nullptr
+    const std::atomic<uint32_t>* restart = nullptr;
 };
 
 struct PrPtrsSsgSwEnv256 : PrPtrsStepEnv {
@@ -162,6 +177,14 @@ struct PrPtrsOpnDetune {
 };
 
 struct PrPtrsOpzx7Detune {
+    std::atomic<float>* multiple = nullptr;
+    std::atomic<float>* mulRatio = nullptr;
+    std::atomic<float>* detune = nullptr;
+    std::atomic<float>* detune2 = nullptr;
+    std::atomic<float>* detune3 = nullptr;
+};
+
+struct PrPtrsOp24Detune {
     std::atomic<float>* multiple = nullptr;
     std::atomic<float>* mulRatio = nullptr;
     std::atomic<float>* detune = nullptr;
@@ -241,6 +264,26 @@ struct PrPtrsOpzx7Lfo {
     PrPtrsWaveHold amHold;
 };
 
+struct PrPtrsOp24Lfo {
+    std::atomic<float>* pmSyncDelay = nullptr;
+    std::atomic<float>* amSyncDelay = nullptr;
+    std::atomic<float>* amSmoothRatio = nullptr;
+    std::atomic<float>* pmFreq = nullptr;
+    std::atomic<float>* amFreq = nullptr;
+    std::atomic<float>* pmShape = nullptr;
+    std::atomic<float>* amShape = nullptr;
+    std::atomic<float>* pm = nullptr;
+    std::atomic<float>* am = nullptr;
+    std::atomic<float>* pmd = nullptr;
+    std::atomic<float>* pms = nullptr;
+    std::atomic<float>* amd = nullptr;
+    std::atomic<float>* ams = nullptr;
+
+    // ホールドと部分再生。PM と AM で別に持つ。
+    PrPtrsWaveHold pmHold;
+    PrPtrsWaveHold amHold;
+};
+
 struct PrPtrsFix {
     std::atomic<float>* enable = nullptr;
     std::atomic<float>* freq = nullptr;
@@ -255,6 +298,9 @@ struct PrPtrsUnison {
     std::atomic<float>* arpSmooth = nullptr;
     std::array<std::atomic<float>*, Global::unisonVoices> paraDistance{};
     std::array<std::atomic<float>*, Global::unisonVoices> paraDetune{};
+
+    // パターンを切り替えたときに始め直す数 (4.5.0, PatternStore)。無ければ nullptr
+    const std::atomic<uint32_t>* restart = nullptr;
 };
 
 struct PrPtrsToneNoise {
@@ -276,6 +322,17 @@ struct PrPtrsPcm {
     // 再生速度。ADPCM とリズムのパッド、OPZX7 のオペレーターが
     // この受け皿を分け合っているので、ここへ置けば 3 つとも行き渡る。
     std::atomic<float>* speed = nullptr;
+
+    // 等速・音色モード・端折り方 (4.5.0)。登録していないところ (リズムのパッドなど) は
+    // nullptr のままで、切っている扱いになる。
+    std::atomic<float>* fixedSpeed = nullptr;
+    std::atomic<float>* tone = nullptr;
+    std::atomic<float>* toneFit = nullptr;
+
+    // 1 秒モードと、長いとき・短いときのまとめ方 (4.5.0)。同じく登録していなければ切
+    std::atomic<float>* oneSec = nullptr;
+    std::atomic<float>* oneSecLong = nullptr;
+    std::atomic<float>* oneSecShort = nullptr;
 };
 
 struct PrPtrsLp {
@@ -353,6 +410,9 @@ struct PrPtrsSsgHwEnv {
 
     // ホールドと部分再生
     PrPtrsWaveHold hold;
+
+    // パターンを切り替えたときに始め直す数 (4.5.0, PatternStore)。無ければ nullptr
+    const std::atomic<uint32_t>* restart = nullptr;
 };
 
 struct PrPtrsSsgHwPEnv {
@@ -367,6 +427,9 @@ struct PrPtrsSsgHwPEnv {
 
     // ホールドと部分再生
     PrPtrsWaveHold hold;
+
+    // パターンを切り替えたときに始め直す数 (4.5.0, PatternStore)。無ければ nullptr
+    const std::atomic<uint32_t>* restart = nullptr;
 };
 
 struct PrPtrsPanpot {
@@ -480,6 +543,11 @@ struct PrPtrsOpnaBasic {
 };
 
 struct PrPtrsOpzx7Basic {
+    std::atomic<float>* level = nullptr;
+    std::atomic<float>* delay = nullptr;
+};
+
+struct PrPtrsOp24Basic {
     std::atomic<float>* level = nullptr;
     std::atomic<float>* delay = nullptr;
 };
@@ -610,6 +678,49 @@ struct PrPtrsOpzx7Adsr {
     std::atomic<float>* sus = nullptr;
     std::atomic<float>* xof = nullptr;
     std::atomic<float>* kor = nullptr;
+
+    // AL (4.5.0)
+    std::atomic<float>* al = nullptr;
+    std::atomic<float>* alEnable = nullptr;
+};
+
+struct PrPtrsOp24Adsr {
+    // 鳴っている位置を書く先 (グラフの縦線。4.3.0)。StepTableStore::position
+    LivePosition* live = nullptr;
+
+    std::atomic<float>* bypass = nullptr;
+    std::atomic<float>* rgEnable = nullptr;
+    std::atomic<float>* realAr = nullptr;
+    std::atomic<float>* realD1r = nullptr;
+    std::atomic<float>* realD1l = nullptr;
+    std::atomic<float>* realD2r = nullptr;
+    std::atomic<float>* realRr = nullptr;
+    std::atomic<float>* realTl = nullptr;
+    std::atomic<float>* ar = nullptr;
+    std::atomic<float>* d1r = nullptr;
+    std::atomic<float>* d1l = nullptr;
+    std::atomic<float>* d2r = nullptr;
+    std::atomic<float>* rr = nullptr;
+    std::atomic<float>* tl = nullptr;
+    std::atomic<float>* ksEn = nullptr;
+    std::atomic<float>* ksMode = nullptr;
+    std::atomic<float>* ksrMA7 = nullptr;
+    std::atomic<float>* kslMA7 = nullptr;
+    std::atomic<float>* ksrOPZ = nullptr;
+    std::atomic<float>* kslOPZ = nullptr;
+    std::atomic<float>* ksBp = nullptr;
+    std::atomic<float>* ksLc = nullptr;
+    std::atomic<float>* ksRc = nullptr;
+    std::atomic<float>* ksLd = nullptr;
+    std::atomic<float>* ksRd = nullptr;
+    std::atomic<float>* ksRs = nullptr;
+    std::atomic<float>* sus = nullptr;
+    std::atomic<float>* xof = nullptr;
+    std::atomic<float>* kor = nullptr;
+
+    // AL (4.5.0)
+    std::atomic<float>* al = nullptr;
+    std::atomic<float>* alEnable = nullptr;
 };
 
 struct PrPtrsOplEg {

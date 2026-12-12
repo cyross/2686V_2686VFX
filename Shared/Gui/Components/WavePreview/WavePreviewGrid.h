@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 
+#include <functional>
 #include <vector>
 
 #include "./WavePreview.h"
@@ -28,6 +29,8 @@ class GuiWavePreviewGrid : public juce::Component, public GuiBaseComponent
 
     // いま鳴っているスロット。読み込み・消去の対象とは別物なので分けて持つ。
     int m_active = -1;
+
+    std::function<void(int)> m_onSlotClicked;
 public:
     GuiWavePreviewGrid(const GuiContext& context) : GuiBaseComponent(context)
     {
@@ -64,6 +67,19 @@ public:
     }
 
     int getNaturalHeight() const { return getRowCount() * cellHeight; }
+
+    // スロットを押したときに呼ぶ (4.5.0)。押したスロットを TARGET にするのに使う。
+    // 渡すとクリックを受けるようになり、指の形のカーソルになる。空を渡すと元へ戻る。
+    void setOnSlotClicked(std::function<void(int)> callback);
+
+    bool isClickable() const { return (bool)m_onSlotClicked; }
+
+    int getSelected() const { return m_selected; }
+
+    // その位置にあるスロット。どれにも当たらなければ -1。
+    int slotAt(juce::Point<int> pos) const;
+
+    void mouseDown(const juce::MouseEvent& e) override;
 
     void paint(juce::Graphics& g) override;
 };

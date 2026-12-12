@@ -216,6 +216,18 @@ namespace GuiColor {
 	};
 
 	// ==========================================================
+	// 区分の中のまとまりを出し入れするボタン (4.5.0)
+	// ==========================================================
+	// 隠しているあいだの「SHOW xxx」は明るく白っぽいライトブルーに黒い文字で目に付くように、
+	// 出しているあいだの「HIDE xxx」は暗めのダークブルーに白い文字で控えめにする
+	namespace ShowHide {
+		inline Entry ShowBg{ "ShowHide.ShowBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xD8, 0xEC, 0xFF); } };
+		inline Entry ShowText{ "ShowHide.ShowText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry HideBg{ "ShowHide.HideBg", []() -> juce::Colour { return juce::Colour::fromRGB(0x0E, 0x16, 0x4A); } };
+		inline Entry HideText{ "ShowHide.HideText", []() -> juce::Colour { return Palette::OffWhite; } };
+	};
+
+	// ==========================================================
 	// 押せる見出しにマウスが乗ったとき (4.3.0)
 	// ==========================================================
 	// 区分の見出しと、畳める枠の見出しの帯を、この色へ少し寄せて描く。
@@ -507,6 +519,11 @@ namespace GuiColor {
 		inline Entry GenerateBg{ "GenWave.GenerateBg", []() -> juce::Colour { return juce::Colours::grey.darker(0.3f); } };
 		inline Entry GenerateText{ "GenWave.GenerateText", []() -> juce::Colour { return Palette::OffWhite; } };
 
+		// 窓を開け閉めするボタン (4.5.0)。3D 波形表示は暗めのダークグリーン、生成過程プレビューは暗めのダークレッド。
+		// MIDI ランプの右に置いた写し (3DV・過程) も同じ色
+		inline Entry Wave3DOpenBg{ "GenWave.Wave3DOpenBg", []() -> juce::Colour { return juce::Colour(0xff1e4a2c); } };
+		inline Entry StageOpenBg{ "GenWave.StageOpenBg", []() -> juce::Colour { return juce::Colour(0xff5a1f24); } };
+
 		// 削除。作り直せるとはいえ捨てる操作なので赤。
 		inline Entry DeleteBg{ "GenWave.DeleteBg", []() -> juce::Colour { return juce::Colours::red.darker(0.2f); } };
 		inline Entry DeleteText{ "GenWave.DeleteText", []() -> juce::Colour { return Palette::OffWhite; } };
@@ -537,6 +554,25 @@ namespace GuiColor {
 		inline Entry WindowControlText{ "GenWave.WindowControlText", []() -> juce::Colour { return Palette::OffWhite; } };
 		inline Entry WindowControlOutline{ "GenWave.WindowControlOutline", []() -> juce::Colour { return Palette::BorderGray; } };
 		inline Entry WindowControlAccent{ "GenWave.WindowControlAccent", []() -> juce::Colour { return Palette::MikuPink; } };
+	};
+
+	namespace Wave3D {
+		// 3D 波形表示 (4.5.0)。窓の地と、線を描く面
+		inline Entry WindowBg{ "Wave3D.WindowBg", []() -> juce::Colour { return juce::Colour(0xff16161d); } };
+		inline Entry PlotBg{ "Wave3D.PlotBg", []() -> juce::Colour { return juce::Colour(0xff0d0d12); } };
+		// 線。奥ほど薄くする (手前が濃い)
+		inline Entry Line{ "Wave3D.Line", []() -> juce::Colour { return juce::Colours::green.brighter(0.5f); } };
+		// ウェーブテーブルの、いま鳴らしているスロット
+		inline Entry CurrentSlot{ "Wave3D.CurrentSlot", []() -> juce::Colour { return Palette::MikuPink; } };
+		// 軸と目盛り、その字
+		inline Entry Axis{ "Wave3D.Axis", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.35f); } };
+		inline Entry AxisText{ "Wave3D.AxisText", []() -> juce::Colour { return Palette::OffWhite; } };
+
+		// 生成過程プレビューの枠・ファイルブラウザーの行を「描画」で 3D にしたときの線・床・奥行きの字。
+		// 枠の地は 2D と同じ GenWave.Bg
+		inline Entry PreviewLine{ "Wave3D.PreviewLine", []() -> juce::Colour { return juce::Colours::green.brighter(0.5f); } };
+		inline Entry PreviewAxis{ "Wave3D.PreviewAxis", []() -> juce::Colour { return juce::Colours::yellow.withAlpha(0.35f); } };
+		inline Entry PreviewText{ "Wave3D.PreviewText", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.5f); } };
 	};
 
 	namespace WaveFile {
@@ -628,6 +664,11 @@ namespace GuiColor {
 		// 大区分の見出し。小区分の色 (ハード / ソフト / その他) を上から
 		// 塗り潰さないよう、色味のないオフホワイトにする。
 		inline Entry MajorBg{ "Category.MajorBg", []() -> juce::Colour { return Palette::OffWhite; } };
+
+		// FX の効果の区分 (4.5.0)。「エフェクト」の枠へまとめた効果ごとの見出し。
+		// オフホワイトの地にオフブラックの文字
+		inline Entry FxBg{ "Category.FxBg", []() -> juce::Colour { return Palette::OffWhite; } };
+		inline Entry FxText{ "Category.FxText", []() -> juce::Colour { return Palette::OffBlack; } };
 
 		// カテゴリを開いたとき、中身の背後へ敷く色。
 		inline Entry ContentBg{ "Category.ContentBg", []() -> juce::Colour { return juce::Colours::black.withAlpha(0.5f); } };
@@ -742,6 +783,26 @@ namespace GuiColor {
 		// TARGET の複写・消去のダイアログ
 		inline Entry DialogBg{ "Edit.DialogBg", []() -> juce::Colour { return Editor::defaultBg; } };
 		inline Entry DialogBorder{ "Edit.DialogBorder", []() -> juce::Colour { return Palette::OffWhite; } };
+
+		// オペレーターの複写ダイアログの外側。押すと閉じることが分かるよう、画面を薄く暗くする
+		inline Entry DialogBackdrop{ "Edit.DialogBackdrop", []() -> juce::Colour { return juce::Colours::black.withAlpha(0.35f); } };
+	};
+	// アルゴリズムマトリックスのダイアログを開く「編集」ボタン (4.5.0)。白みの赤の地にオフブラックの文字
+	namespace AlgMatrix {
+		inline Entry EditButtonBg{ "AlgMatrix.EditButtonBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xF4, 0xB8, 0xB8); } };
+		inline Entry EditButtonText{ "AlgMatrix.EditButtonText", []() -> juce::Colour { return Palette::OffBlack; } };
+
+		// ダイアログの、行列のチェックをまとめて入切するボタン。オフホワイトの地にオフブラックの太字
+		inline Entry BulkButtonBg{ "AlgMatrix.BulkButtonBg", []() -> juce::Colour { return Palette::OffWhite; } };
+		inline Entry BulkButtonText{ "AlgMatrix.BulkButtonText", []() -> juce::Colour { return Palette::OffBlack; } };
+
+		// メイングループの「高さの自動調整」ボタン。ダークブルーの地にオフホワイトの太字
+		inline Entry AutoHeightButtonBg{ "AlgMatrix.AutoHeightButtonBg", []() -> juce::Colour { return juce::Colours::darkblue; } };
+		inline Entry AutoHeightButtonText{ "AlgMatrix.AutoHeightButtonText", []() -> juce::Colour { return Palette::OffWhite; } };
+
+		// メイングループの OP 図の、高さを変えるつまみ
+		inline Entry GraphGrip{ "AlgMatrix.GraphGrip", []() -> juce::Colour { return juce::Colours::grey; } };
+		inline Entry GraphGripHover{ "AlgMatrix.GraphGripHover", []() -> juce::Colour { return Palette::OffWhite; } };
 	};
 	namespace HyperLink {
 		inline Entry Fg{ "HyperLink.Fg", []() -> juce::Colour { return juce::Colours::lightblue; } };

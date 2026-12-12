@@ -19,9 +19,10 @@ namespace
 #include "../../../Core/Const/ConstFileValues.h"
 
 void GuiComponentAmpEnv::setupComponent(juce::Component& parent, const juce::String& code, int &tabOrder,
-    const juce::String& bypassText)
+    const juce::String& bypassText, bool withAttackLevel)
 {
     liveCode = code;
+    hasAttackLevel = withAttackLevel;
 
 	cat.setupSwAmpCategory({
         .parent = parent,
@@ -71,6 +72,21 @@ void GuiComponentAmpEnv::setupComponent(juce::Component& parent, const juce::Str
 	kor.setWantsKeyboardFocus(true);
 	kor.setExplicitFocusOrder(++tabOrder);
 
+	if (hasAttackLevel) {
+		alSeparator.setupComponent(parent);
+		alToggle.setupComponent(parent, "AL", tabOrder);
+
+		alEnable.setup({ .parent = parent, .id = code + CPK::Adsr::alEnable, .title = "USE AL", .isReset = true });
+		alEnable.setWantsKeyboardFocus(true);
+		alEnable.setExplicitFocusOrder(++tabOrder);
+
+		attackLevel.setup({ .parent = parent, .id = code + CPK::Adsr::al, .title = "AL", .isReset = true });
+		attackLevel.setWantsKeyboardFocus(true);
+		attackLevel.setExplicitFocusOrder(++tabOrder);
+
+		alEnable.watchToggle([this] { applyActive(); });
+	}
+
 	// 札の入り切りは、押したときだけでなく TARGET の切り替えや
 	// プリセットの読み込みでも変わる。どこから変わっても追えるよう、
 	// 押したときではなく状態の変化を受ける。
@@ -98,6 +114,11 @@ void GuiComponentAmpEnv::rebind(const juce::String& code)
     endLevelEnable.rebind(code + CPK::Adsr::endlEnable);
     endLevel.rebind(code + CPK::Adsr::endl);
     kor.rebind(code + CPK::Adsr::kor);
+
+    if (hasAttackLevel) {
+        alEnable.rebind(code + CPK::Adsr::alEnable);
+        attackLevel.rebind(code + CPK::Adsr::al);
+    }
 }
 
 void GuiComponentAmpEnv::layoutComponent(juce::Rectangle<int>& rect)
@@ -119,6 +140,13 @@ void GuiComponentAmpEnv::layoutComponent(juce::Rectangle<int>& rect)
 	separator2.setVisible(visible);
 	kor.setVisible(visible);
 
+	const bool alShown = visible && hasAttackLevel && alToggle.isShown();
+
+	alSeparator.setVisible(visible && hasAttackLevel);
+	alToggle.setVisible(visible && hasAttackLevel);
+	alEnable.setVisible(alShown);
+	attackLevel.setVisibleWithLabel(alShown);
+
     if (visible)
     {
 		layoutMain({ .mainRect = rect, .component = &bypass });
@@ -133,6 +161,16 @@ void GuiComponentAmpEnv::layoutComponent(juce::Rectangle<int>& rect)
 		layoutMain({ .mainRect = rect, .label = &endLevel.label, .component = &endLevel });
 		separator2.layoutComponent(rect);
 		layoutMain({ .mainRect = rect, .component = &kor });
+
+		if (hasAttackLevel) {
+			alSeparator.layoutComponent(rect);
+			alToggle.layoutComponent(rect);
+
+			if (alShown) {
+				layoutMain({ .mainRect = rect, .component = &alEnable });
+				layoutMain({ .mainRect = rect, .label = &attackLevel.label, .component = &attackLevel });
+			}
+		}
 
 		rect.removeFromTop(CoreGuiValue::Category::gapBelow);
 	}
@@ -155,6 +193,13 @@ void GuiComponentAmpEnv::layoutComponentRow(juce::Rectangle<int>& rect)
 	endLevel.setVisibleWithLabel(visible);
 	kor.setVisible(visible);
 
+	const bool alShown = visible && hasAttackLevel && alToggle.isShown();
+
+	alSeparator.setVisible(visible && hasAttackLevel);
+	alToggle.setVisible(visible && hasAttackLevel);
+	alEnable.setVisible(alShown);
+	attackLevel.setVisibleWithLabel(alShown);
+
 	if (visible)
 	{
 		layoutRow({ .rowRect = rect, .component = &bypass });
@@ -167,6 +212,16 @@ void GuiComponentAmpEnv::layoutComponentRow(juce::Rectangle<int>& rect)
 		layoutRow({ .rowRect = rect, .component = &endLevelEnable });
 		layoutRow({ .rowRect = rect, .label = &endLevel.label, .component = &endLevel });
 		layoutRow({ .rowRect = rect, .component = &kor });
+
+		if (hasAttackLevel) {
+			alSeparator.layoutComponent(rect);
+			alToggle.layoutComponentRow(rect);
+
+			if (alShown) {
+				layoutRow({ .rowRect = rect, .component = &alEnable });
+				layoutRow({ .rowRect = rect, .label = &attackLevel.label, .component = &attackLevel });
+			}
+		}
 
 		rect.removeFromTop(CoreGuiValue::Category::gapBelow);
 	}
@@ -199,6 +254,15 @@ void GuiComponentAmpEnv::applyActive() {
 	separator2.setEnabled(active);
 	kor.setEnabled(outerEnabled);
 	kor.setDimmed(!active);
+
+	// AL も ENDL と同じく、USE AL を止めずに薄くし、AL は USE AL が入っているときだけ動かせる
+	if (hasAttackLevel) {
+		alSeparator.setEnabled(active);
+		alToggle.setEnabled(outerEnabled);
+		alEnable.setEnabled(outerEnabled);
+		alEnable.setDimmed(!active);
+		attackLevel.setEnabledWithLabel(active && alEnable.getToggleState());
+	}
 }
 
 void GuiComponentAmpEnv::setupGraph(std::function<void()> repaintGraph) {
@@ -211,6 +275,11 @@ void GuiComponentAmpEnv::setupGraph(std::function<void()> repaintGraph) {
 	endLevel.onValueChange = repaintGraph;
 	endLevelEnable.onStateChange = repaintGraph;
 	kor.onStateChange = repaintGraph;
+
+	if (hasAttackLevel) {
+		alEnable.onStateChange = repaintGraph;
+		attackLevel.onValueChange = repaintGraph;
+	}
 }
 
 void GuiComponentAmpEnv::updateGraph(GuiEnvelopeGraph& graph, CurveCore* p_curveCore, bool isCurveMode, int posIdx) {
@@ -234,6 +303,9 @@ void GuiComponentAmpEnv::updateGraph(GuiEnvelopeGraph& graph, CurveCore* p_curve
 	v.kor = kor.getToggleState();
 	v.endlEnable = endLevelEnable.getToggleState();
 	v.endl = (float)endLevel.getValue();
+
+	v.alEnable = hasAttackLevel && alEnable.getToggleState();
+	v.al = hasAttackLevel ? (float)attackLevel.getValue() : 1.0f;
 
 	graph.updateAmpEnv(
 		v,
@@ -260,6 +332,8 @@ void GuiComponentAmpEnv::copyParams(CopyEnvAmpAdsr& copyObj) {
 	copyObj.endlEnable = endLevelEnable.getToggleState();
 	copyObj.stl = startLevel.getValue();
 	copyObj.kor = kor.getToggleState();
+	copyObj.alEnable = hasAttackLevel && alEnable.getToggleState();
+	copyObj.al = hasAttackLevel ? (float)attackLevel.getValue() : 1.0f;
 }
 
 void GuiComponentAmpEnv::pasteParams(CopyEnvAmpAdsr& copyObj) {
@@ -272,6 +346,11 @@ void GuiComponentAmpEnv::pasteParams(CopyEnvAmpAdsr& copyObj) {
 	endLevelEnable.setToggleState(copyObj.endlEnable, juce::sendNotification);
 	startLevel.setValue(copyObj.stl, juce::sendNotification);
 	kor.setToggleState(copyObj.kor, juce::sendNotification);
+
+	if (hasAttackLevel) {
+		alEnable.setToggleState(copyObj.alEnable, juce::sendNotification);
+		attackLevel.setValue(copyObj.al, juce::sendNotification);
+	}
 }
 
 void GuiComponentAmpEnv::importParams()
@@ -337,6 +416,12 @@ void GuiComponentAmpEnv::applyParamFile(const juce::File& file)
 	endLevel.setValue(reader->getFloat("endLevel", (float)endLevel.getValue()), juce::sendNotification);
 	endLevelEnable.setToggleState(reader->getBool("endLevelEnable", endLevelEnable.getToggleState()), juce::sendNotification);
 	kor.setToggleState(reader->getBool("kor", kor.getToggleState()), juce::sendNotification);
+
+	// AL (4.5.0)。前のファイルには無いので、今の値のまま
+	if (hasAttackLevel) {
+		alEnable.setToggleState(reader->getBool("attackLevelEnable", alEnable.getToggleState()), juce::sendNotification);
+		attackLevel.setValue(reader->getFloat("attackLevel", (float)attackLevel.getValue()), juce::sendNotification);
+	}
 }
 
 void GuiComponentAmpEnv::exportParams()
@@ -368,6 +453,11 @@ void GuiComponentAmpEnv::writeParamsFile(const juce::File& file)
 	writer.set("endLevelEnable", endLevelEnable.getToggleState());
 	writer.set("kor", kor.getToggleState());
 
+	if (hasAttackLevel) {
+		writer.set("attackLevelEnable", alEnable.getToggleState());
+		writer.set("attackLevel", (float)attackLevel.getValue());
+	}
+
 	writer.writeTo(file);
 }
 
@@ -394,6 +484,11 @@ void GuiComponentAmpEnv::readParams(const Io::ParamReader& reader, const juce::S
 	endLevel.setValue(r.getFloat("endLevel", (float)endLevel.getValue()), juce::sendNotification);
 	endLevelEnable.setToggleState(r.getBool("endLevelEnable", endLevelEnable.getToggleState()), juce::sendNotification);
 	kor.setToggleState(r.getBool("kor", kor.getToggleState()), juce::sendNotification);
+
+	if (hasAttackLevel) {
+		alEnable.setToggleState(r.getBool("attackLevelEnable", alEnable.getToggleState()), juce::sendNotification);
+		attackLevel.setValue(r.getFloat("attackLevel", (float)attackLevel.getValue()), juce::sendNotification);
+	}
 }
 
 juce::String GuiComponentAmpEnv::getExportedParams() {
@@ -423,4 +518,9 @@ void GuiComponentAmpEnv::writeParams(Io::ParamWriter& writer, const juce::String
 	w.set("endLevel", (float)endLevel.getValue());
 	w.set("endLevelEnable", endLevelEnable.getToggleState());
 	w.set("kor", kor.getToggleState());
+
+	if (hasAttackLevel) {
+		w.set("attackLevelEnable", alEnable.getToggleState());
+		w.set("attackLevel", (float)attackLevel.getValue());
+	}
 }

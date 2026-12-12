@@ -292,6 +292,9 @@ void Opzx7Core::setParameters(const SynthCoreParams& params) {
 	m_interpMode = chipParams.quality.interp;
 
     // 高速化のためのループアンローリング
+    // FM のレートと DT を実機の値にするか (SETTINGS, 4.5.0)
+    for (auto& op : m_operators) op.setHardwareValues(params.fmHwValues);
+
     m_operators[0].setParameters(chipParams.op[0], chipParams.algFb.feedback1);
     m_operators[0].setMonoMode(m_isMonoMode);
     m_operators[0].m_pitchResetOnLegato = params.pitchResetOnLegato;
@@ -421,14 +424,12 @@ void Opzx7Core::noteOff()
 
 bool Opzx7Core::isPlaying() const
 {
-    if (m_operators[0].isPlaying()) return true;
-    if (m_operators[1].isPlaying()) return true;
-    if (m_operators[2].isPlaying()) return true;
-    if (m_operators[3].isPlaying()) return true;
-    if (m_operators[4].isPlaying()) return true;
-    if (m_operators[5].isPlaying()) return true;
-    if (m_operators[6].isPlaying()) return true;
-    if (m_operators[7].isPlaying()) return true;
+    // 回していないオペレーターは止まったまま進まないので、鳴り終わりの判定に入れない
+    // (入れるとボイスが空かない。出力へ届かないので、外しても音は変わらない)
+    for (int i = 0; i < Opzx7PrValue::ops; ++i) {
+        if (m_opRun[(size_t)i] && m_operators[(size_t)i].isPlaying()) return true;
+    }
+
     if (m_ampEnvG.isPlaying()) return true;
     if (m_ssgSwEnv256g.isPlaying()) return true;
     if (m_ssgSwPEnv256g.isPlaying()) return true;
@@ -495,6 +496,7 @@ float Opzx7Core::getSample() {
         updateGlobalPitchRatio(notePhaseDelta);
 
         m_lfo.getSample();
+        updateGlobalLfoMod();
 
         currentOut[0] = 0.0f;
         currentOut[1] = 0.0f;
@@ -631,6 +633,20 @@ void Opzx7Core::clearWt2Buffer(int opIndex) {
         m_operators[opIndex].clearWt2Buffer();
     }
 }
+// ALG ENV が固定のアルゴリズムを切り替えていくときは、途中で使うかもしれないので全部残す
+bool Opzx7Core::stageOpUsed(int op) const
+{
+    if (op < 0 || op >= Opzx7PrValue::ops) return false;
+
+    return m_opRun[(size_t)op];
+}
+
+void Opzx7Core::updateRunningOps()
+{
+    if (m_algMatrix.mode != 1 && m_algEnvEnable) m_opRun.fill(true);
+    else m_opRun = reachableOps(m_activeRoutings);
+}
+
 void Opzx7Core::updateRoutingCache()
 {
     bool modeChanged = (m_algMatrix.mode != m_cachedAlgMode);
@@ -670,16 +686,17 @@ void Opzx7Core::updateRoutingCache()
         applyRoutingToCache(customRouting);
         m_cachedAlgMode = 1;
     }
-    else {
+    else if (modeChanged || algChanged) {
         // マトリックスモードから戻ってきたか、アルゴリズムが変わった場合のみ更新
-        if (!modeChanged && !algChanged) return;
-
         m_cachedAlgMode = 0;
         m_cachedAlgorithm = m_algorithm;
 
         int algIndex = std::clamp(m_algorithm, 0, Opzx7PrValue::algorithms - 1);
         applyRoutingToCache(routings[algIndex]);
     }
+
+    // ALG ENV の入り切りはつなぎ方を変えないので、毎回決め直す
+    updateRunningOps();
 }
 
 void Opzx7Core::applyRoutingToCache(const AlgRouting& r)
@@ -709,6 +726,10 @@ void Opzx7Core::applyRoutingToCache(const AlgRouting& r)
 template<size_t I>
 inline void Opzx7Core::processSingleOperator(float* currentOut, float& finalOut)
 {
+    // 出力へ届かないオペレーターは回さない (4.5.0)。届く OP はどれもこの OP を読まないので、
+    // 音は変わらない
+    if (!m_opRun[I]) return;
+
     float modulator = 0.0f;
     float fbModulator = 0.0f;
     const auto& routing = m_activeRoutings[I];
@@ -734,12 +755,34 @@ inline void Opzx7Core::processSingleOperator(float* currentOut, float& finalOut)
         fbModulator = 0.0f;
     }
 
-    m_operators[I].getSample(currentOut[I], modulator, fbModulator, m_lfo, m_modWheel);
+    m_operators[I].getSample(currentOut[I], modulator, fbModulator, m_lfo, m_glMod, m_modWheel);
 
     if (m_opMask[I]) currentOut[I] = 0.0f;
 
     // 4. そのまま FinalOutput へ加算
     finalOut += currentOut[I] * routing.outLevel;
+}
+
+// グローバル LFO の倍率。以前は 8 つのオペレーターがそれぞれ同じ式で解いていた (4.5.0)
+void Opzx7Core::updateGlobalLfoMod()
+{
+    // グローバル AM (最大 96dB の減衰)。揺れ幅が 0 のときは 1 倍なので pow を省く
+    m_glMod.amGain = 1.0f;
+
+    if (m_lfo.am.enable) {
+        const float amDb = m_lfo.value.am * m_lfo.am.depthDb;
+
+        if (amDb != 0.0f) m_glMod.amGain = std::pow(10.0f, -amDb / 20.0f);
+    }
+
+    // オペレーターの LFO の PM が切のときの音程。グローバル PM とモジュレーションホイール
+    float cents = 0.0f;
+
+    if (m_lfo.pm.enable) cents += m_lfo.value.pm * m_lfo.pm.depthCent;
+
+    cents += m_lfo.value.pm * (m_modWheel * 200.0f);
+
+    m_glMod.pitchRatio = (cents != 0.0f) ? std::pow(2.0f, cents / 1200.0f) : 1.0f;
 }
 
 // ALG ENV のいまの段の ALG。値は番号なので丸めて、ALG の範囲へ収める

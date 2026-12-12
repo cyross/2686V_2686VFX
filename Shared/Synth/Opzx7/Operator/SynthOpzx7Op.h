@@ -5,6 +5,7 @@
 #include "Shared/Effect/Envelope/Pitch/Adsr/EnvPirchAdsr.h"
 #include "Shared/Generator/Noise/Lfsr/GenNoiseLfsr.h"
 #include "Shared/Generator/Fm/Fix/FmFix.h"
+#include "Shared/Core/Synth/PcmToneTable.h"
 #include "Shared/Effect/Detune/Opzx7/DetuneOpzx7.h"
 #include "Shared/Effect/Lfo/Opzx7/LfoOpzx7.h"
 #include "Shared/Effect/Envelope/Amp/Opzx7Adddr/EnvOpzx7Adddr.h"
@@ -15,6 +16,18 @@
 #include "Shared/Effect/Envelope/Amp/SsgHw/EnvSsgHw.h"
 #include "Shared/Generator/WtMod/GenWtAmpModulator.h"
 #include "Shared/Generator/WtMod/GenWtModulator.h"
+
+// グローバル LFO の倍率 (4.5.0)。8 つのオペレーターが同じ pow をそれぞれ解いていたのを、
+// コアがサンプルごとに 1 回だけ解いて渡す。式は以前オペレーターが解いていたものと同じ
+namespace Opzx7Gpu { class Engine; }
+
+struct Opzx7GlobalLfoMod {
+	// グローバル AM の倍率
+	float amGain = 1.0f;
+
+	// オペレーターの LFO の PM が切のときの音程の倍率 (グローバル PM とモジュレーションホイール)
+	float pitchRatio = 1.0f;
+};
 
 class Opzx7Operator : public FmOperator
 {
@@ -27,6 +40,9 @@ public:
 	void prepare(int opIndex, double sampleRate);
 	void setSampleRate(double sampleRate) override;
 	void setParameters(const Opzx7OpParams& params, float feedback);
+
+	// SETTINGS の「FM のレートと DT を実機の値にする」(4.5.0)。レートを実機の値にする
+	void setHardwareValues(bool on) { m_ampAdsr.setHardwareRates(on); }
 	void noteOn(float frequency, float velocity, int noteNumber, bool isLegato = false) override;
 	void updateFrequency() override;
 	void noteOff() override;
@@ -43,7 +59,7 @@ public:
 			(m_params.ssgEnv256Enable && m_ssgSwEnv256.isPlaying());
 	}
 
-	void getSample(float& output, float modulator, float feedbackModulator, Opzx7LfoCore &glLfo, float modWheel = 0.0f);
+	void getSample(float& output, float modulator, float feedbackModulator, Opzx7LfoCore &glLfo, const Opzx7GlobalLfoMod& glMod, float modWheel = 0.0f);
 	float calcWaveform(double phase, int wave) override;
 	void setCurveCore(CurveCore* p_curveCore);
 	// PCMデータ用
@@ -64,6 +80,9 @@ public:
 	void setUnisonPhaseOffset(float offset) { m_unisonPhaseOffset = offset; }
 	void setMonoMode(bool isMono) { m_isMonoMode = isMono; }
 private:
+	// GPU で鳴らすとき (4.5.0)。位相・エンベロープの値を写す
+	friend class Opzx7Gpu::Engine;
+
 	Opzx7Detune m_detune;
 	LfsrNoiseGen m_noiseGen;
 	FixMode m_fixMode;
@@ -93,6 +112,17 @@ private:
 
 	// OPZX7 の外部 PCM データ用
 	std::vector<float>* m_pcmBuffer = nullptr;
+
+	// 音色モードのスライスで、1 周期に使う長さの再生区間に対する割合 (4.5.0)
+	double m_toneCycleFrac = 1.0;
+
+	// 音色モードで表へ作り直す端折り方 (平均値・中央値・ピーク・周期平均・倍音抽出) の表 (4.5.0)。
+	// 押したときに受け取る
+	PcmToneTable::TablePtr m_toneTable;
+	void acquireToneTable();
+
+	// 1 秒モード (4.5.0) か。音色モードが優先
+	bool isOneSec() const { return m_params.pcm.oneSec && !m_params.pcm.tone; }
 	// OPZX7 の波形データ用
 	std::vector<float>* m_wtBuffer = nullptr;
 	std::vector<float>* m_wt2Buffer = nullptr;

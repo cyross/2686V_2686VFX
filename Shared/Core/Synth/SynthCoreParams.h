@@ -19,6 +19,7 @@
 #include "../../Synth/Opl3/SynthOpl3Params.h"
 #include "../../Synth/Opm/SynthOpmParams.h"
 #include "../../Synth/Opzx7/SynthOpzx7Params.h"
+#include "../../Synth/Op24/SynthOp24Params.h"
 #include "../../Synth/Ssg/SynthSsgParams.h"
 #include "../../Synth/Wavetable/SynthWtParams.h"
 #include "../../Synth/Wt2/SynthWt2Params.h"
@@ -39,7 +40,14 @@ struct SynthCoreParams
     // MUL/DET・FIX を、鳴らしている最中にも反映する (SETTINGS)。切っていれば
     // 押したときの値のまま鳴らす (3.6.1 までと同じ)。
     bool liveDetune = false;
+
+    // FM のレート (RR 0・1 と実効レート 60 以上) と DT / DT1 を実機の値にする (SETTINGS, 4.5.0)。
+    // 切っていれば 4.4.1 までと同じ値で鳴らす。
+    bool fmHwValues = false;
     float fixedVelocity = 1.0f;
+
+    // 同時発音数の上限 (SETTINGS の軽量モード, 4.5.0)。0 は抑えない (最大同時発音数まで)
+    int polyphony = 0;
 
     OpnaParams opna;
     OpnParams opn;
@@ -47,6 +55,7 @@ struct SynthCoreParams
     Opl3Params opl3;
     OpmParams opm;
     Opzx7Params opzx7;
+    Op24Params op24;
     SsgParams ssg;
     WtParams wt;
     Wt2Params wt2;

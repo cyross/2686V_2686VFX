@@ -6,6 +6,7 @@
 #include "Shared/Core/Const/ConstGlobal.h"
 #include "Shared/Effect/Envelope/Amp/FmRgAdddr/EnvFmRgAdddrParams.h"
 #include "Shared/Effect/Envelope/Amp/Opzx7Adddr/EnvOpzx7AdddrParams.h"
+#include "Shared/Effect/Envelope/Amp/Op24Adddr/EnvOp24AdddrParams.h"
 
 struct CopyBase {
 	float level;
@@ -28,6 +29,12 @@ struct CopyOpzx7Base {
 	float feedback6;
 	float feedback7;
 	float feedback8;
+};
+
+// OP24 は ALG を持たず、フィードバックはオペレーターの数 (24) だけ (4.5.0)
+struct CopyOp24Base {
+	float level;
+	std::array<float, 24> feedback{};
 };
 
 struct CopyKSOpn {
@@ -64,6 +71,10 @@ struct CopyEnvAmpAdsr {
 
 	bool kor;
 	bool bypass;
+
+	// AL (4.5.0)
+	float al = 1.0f;
+	bool alEnable = false;
 };
 
 struct CopyEnvRgAdddr {
@@ -151,6 +162,50 @@ struct CopyEnvOpzx7Adddr {
 	bool xof;
 	bool kor;
 	bool bypass;
+
+	// AL (4.5.0)
+	float al = 1.0f;
+	bool alEnable = false;
+};
+
+struct CopyEnvOp24Adddr {
+	bool rgEnable;
+
+	float ar;
+	float d1r;
+	float d2r;
+	float d1l;
+	float rr;
+	float tl;
+
+	int rgAr;
+	int rgD1r;
+	int rgG2r;
+	int rgD1l;
+	int rgRr;
+	int rgTl;
+
+	bool ksEn;
+	Op24AdddrKeyScaleMode mode;
+	bool ksrMA7;
+	int kslMA7;
+	int ksrOPZ;
+	int kslOPZ;
+	int ksBp;
+	int ksLc;
+	int ksRc;
+	float ksLd;
+	float ksRd;
+	int ksRs;
+
+	bool sus;
+	bool xof;
+	bool kor;
+	bool bypass;
+
+	// AL (4.5.0)
+	float al = 1.0f;
+	bool alEnable = false;
 };
 
 struct CopyEnvSsgHw {
@@ -209,6 +264,14 @@ struct CopyDetuneOpn {
 };
 
 struct CopyDetuneOpzx7 {
+	int dt;
+	int dt2;
+	int dt3;
+	int mul;
+	float mulRatio;
+};
+
+struct CopyDetuneOp24 {
 	int dt;
 	int dt2;
 	int dt3;
@@ -285,6 +348,22 @@ struct CopyLfoOpzx7 {
 	float amSmoothRate;
 };
 
+struct CopyLfoOp24 {
+	int pmSyncDelay;
+	bool pmEnable;
+	float pmFreq;
+	int pmIndex;
+	float pms;
+	float pmd;
+	int amSyncDelay;
+	bool amEnable;
+	float amFreq;
+	int amIndex;
+	float ams;
+	float amd;
+	float amSmoothRate;
+};
+
 struct CopyUnison {
 	int voices;
 	int detune;
@@ -324,6 +403,16 @@ struct CopyPcm {
 	float pcmOffset;
 	float pcmRatio;
 	float speed;
+
+	// 等速・音色モード・端折り方 (4.5.0)。端折り方は選択肢の ID (1 始まり)
+	bool fixedSpeed = false;
+	bool tone = false;
+	int toneFit = 1;
+
+	// 1 秒モードと、長いとき・短いときのまとめ方 (4.5.0)。まとめ方は選択肢の ID (1 始まり)
+	bool oneSec = false;
+	int oneSecLong = 1;
+	int oneSecShort = 1;
 };
 
 struct CopyWt {
@@ -465,6 +554,14 @@ struct CopyOpzx7 {
 	CopyUnison unison;
 };
 
+struct CopyOp24 {
+	CopyOp24Base fmBase;
+	CopyPanpot panpot;
+	CopyLfoOp24 lfo;
+	CopyQuality quality;
+	CopyUnison unison;
+};
+
 struct CopyOpzx7Op {
 	CopyDetuneOpzx7 detune;
 	CopyEnvOpzx7Adddr aAdsr;
@@ -474,6 +571,21 @@ struct CopyOpzx7Op {
 	CopyWt wt;
 	CopyWt wt2;
 	CopyLfoOpzx7 lfo;
+	CopyEnvPitchAdsr pAdsr;
+	CopyMask mask;
+
+	int waveSelect;
+};
+
+struct CopyOp24Op {
+	CopyDetuneOp24 detune;
+	CopyEnvOp24Adddr aAdsr;
+	CopyFix fix;
+	CopySsgEg ssgEg;
+	CopyPcm pcm;
+	CopyWt wt;
+	CopyWt wt2;
+	CopyLfoOp24 lfo;
 	CopyEnvPitchAdsr pAdsr;
 	CopyMask mask;
 

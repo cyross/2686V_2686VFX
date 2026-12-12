@@ -1,5 +1,6 @@
 ﻿#include "./SynthOpzx7Op.h"
 #include "Shared/Core/Processor/ProcessorValues.h"
+#include "Shared/Core/Synth/PcmOneSec.h"
 
 void Opzx7Operator::prepare(int opIndex, double sampleRate) {
     m_ampAdsr.prepare(opIndex, sampleRate);
@@ -100,8 +101,29 @@ void Opzx7Operator::updateFrequency()
 
         float originalHz = (float)m_hostSampleRate / (float)playSize;
 
-        if (m_params.fix.enable) {
+        // 1 秒モード (4.5.0)。区間を 1 秒の素材にまとめるので、素材の速さでは 1 秒に 1 周
+        if (isOneSec()) originalHz = 1.0f;
+
+        m_toneCycleFrac = 1.0;
+
+        if (m_params.pcm.tone) {
+            // 音色モード (4.5.0)。再生区間を 1 周期として、ほかの波形と同じく
+            // キー (または FIX) の周波数で回す。スライスでは素材の速さのまま
+            // 1 周期に入る長さだけを頭から使う
+            baseFreq = m_fixMode.noteOn(frequency);
+
+            if (m_params.pcm.toneFit == 1 && baseFreq > 0.0f) {
+                const double cycleSize = std::clamp((double)m_hostSampleRate / (double)baseFreq, 1.0, (double)playSize);
+
+                m_toneCycleFrac = cycleSize / (double)playSize;
+            }
+        }
+        else if (m_params.fix.enable) {
             baseFreq = originalHz * m_params.fix.freq;
+        }
+        else if (m_params.pcm.fixedSpeed) {
+            // 等速 (4.5.0)。どのキーでも素材の速さのまま鳴らす。FIX が優先
+            baseFreq = originalHz;
         }
         else {
             float rootFreq = 261.625565f;
@@ -121,6 +143,28 @@ void Opzx7Operator::updateFrequency()
     m_phaseDelta = finalFreq / m_sampleRate;
 }
 
+// 音色モードで表へ作り直す端折り方の表を受け取る (4.5.0)。区間は calcWaveform と同じく切り出す
+void Opzx7Operator::acquireToneTable()
+{
+    if (!m_params.pcm.tone || !PcmToneTable::usesTable(m_params.pcm.toneFit)) return;
+
+    const std::vector<float>* buffer = m_pcmBuffer;
+    const size_t totalSize = buffer != nullptr ? buffer->size() : 0;
+
+    if (totalSize == 0) {
+        m_toneTable = PcmToneTable::acquire(m_params.pcm.toneFit, (const float*)nullptr, 0, 0, 0, [](float v) { return v; });
+        return;
+    }
+
+    size_t offsetSamples = (size_t)((m_params.pcm.offset / 1000.0f) * m_hostSampleRate);
+
+    if (offsetSamples >= totalSize) offsetSamples = totalSize - 1;
+
+    const size_t playSize = std::max<size_t>(1, (size_t)((totalSize - offsetSamples) * m_params.pcm.ratio));
+
+    m_toneTable = PcmToneTable::acquire(m_params.pcm.toneFit, buffer->data(), totalSize, offsetSamples, playSize, [](float v) { return v; });
+}
+
 void Opzx7Operator::noteOn(float frequency, float velocity, int noteNumber, bool isLegato)
 {
     m_noteNumber = noteNumber;
@@ -134,6 +178,9 @@ void Opzx7Operator::noteOn(float frequency, float velocity, int noteNumber, bool
     if (!isLegato) m_wtAmpMod.reset();
     if (!isLegato) m_ssgHwEnv.noteOn();
     if (!isLegato) m_wtMod.reset();
+
+    // 音色モードの表 (4.5.0) は押したときに受け取る
+    if (!isLegato) acquireToneTable();
 
     if (!isLegato)
     {
@@ -221,7 +268,7 @@ void Opzx7Operator::noteOff()
     }
 }
 
-void Opzx7Operator::getSample(float& output, float modulator, float feedbackModulator, Opzx7LfoCore& glLfo, float modWheel)
+void Opzx7Operator::getSample(float& output, float modulator, float feedbackModulator, Opzx7LfoCore& glLfo, const Opzx7GlobalLfoMod& glMod, float modWheel)
 {
     // 待っている間は何も出さず、位相も包絡も進めない
     if (tickDelay()) {
@@ -386,14 +433,8 @@ void Opzx7Operator::getSample(float& output, float modulator, float feedbackModu
     // ========================================================
     // 1. Amplitude Modulation (Tremolo) の連続計算
     // ========================================================
-    float totalAmpMod = 1.0f;
-
-    // ① グローバルAM (最大 96dB の減衰)
-    // 揺れ幅が 0 のときは 1 倍なので、1 サンプルごとの pow を省く
-    if (glLfo.am.enable) {
-        const float amDb = glLfo.value.am * glLfo.am.depthDb;
-        if (amDb != 0.0f) totalAmpMod *= std::pow(10.0f, -amDb / 20.0f);
-    }
+    // ① グローバルAM (最大 96dB の減衰)。倍率はコアがサンプルごとに 1 回だけ解いてある (4.5.0)
+    float totalAmpMod = glMod.amGain;
 
     if (m_lfo.am.enable) {
         const float amDb = m_lfo.value.am * m_lfo.am.depthDb;
@@ -405,24 +446,28 @@ void Opzx7Operator::getSample(float& output, float modulator, float feedbackModu
     // ========================================================
     // 2. Pitch Modulation (Vibrato) の連続計算
     // ========================================================
-    float currentPitchCent = 0.0f;
-
-    // ① グローバルPM (最大 ±1200 Cent の揺れ幅 = ±1オクターブ)
-    if (glLfo.pm.enable) {
-        currentPitchCent += glLfo.value.pm * glLfo.pm.depthCent;
-    }
+    // オペレーターの LFO の PM が切なら、グローバル PM とモジュレーションホイールだけで決まるので、
+    // コアがサンプルごとに 1 回だけ解いた倍率を使う (4.5.0)
+    float lfoPitchMod = glMod.pitchRatio;
 
     if (m_lfo.pm.enable) {
+        float currentPitchCent = 0.0f;
+
+        // ① グローバルPM (最大 ±1200 Cent の揺れ幅 = ±1オクターブ)
+        if (glLfo.pm.enable) {
+            currentPitchCent += glLfo.value.pm * glLfo.pm.depthCent;
+        }
+
         currentPitchCent += m_lfo.value.pm * m_lfo.pm.depthCent;
+
+        // ③ モジュレーションホイール (Global LFO を使用、最大200セント)
+        currentPitchCent += glLfo.value.pm * (modWheel * 200.0f);
+
+        // 蓄積した Cent を周波数倍率に変換。0 セントなら 1 倍なので pow を省く
+        lfoPitchMod = (currentPitchCent != 0.0f)
+            ? std::pow(2.0f, currentPitchCent / 1200.0f)
+            : 1.0f;
     }
-
-    // ③ モジュレーションホイール (Global LFO を使用、最大200セント)
-    currentPitchCent += glLfo.value.pm * (modWheel * 200.0f);
-
-    // 蓄積した Cent を周波数倍率に変換。0 セントなら 1 倍なので pow を省く
-    float lfoPitchMod = (currentPitchCent != 0.0f)
-        ? std::pow(2.0f, currentPitchCent / 1200.0f)
-        : 1.0f;
 
     // ========================================================
     // 3. 位相と波形の生成
@@ -457,7 +502,8 @@ void Opzx7Operator::getSample(float& output, float modulator, float feedbackModu
     // 変調指数。従来の 4π ラジアンは 2 サイクルに相当する
     float fmModIndex = 2.0f;
 
-    if (m_params.waveSelect == Opzx7PrValue::pcmIndex && m_pcmBuffer != nullptr && !m_pcmBuffer->empty())
+    // 音色モードはほかの波形と同じく回すので、抑えない (4.5.0)
+    if (m_params.waveSelect == Opzx7PrValue::pcmIndex && !m_params.pcm.tone && m_pcmBuffer != nullptr && !m_pcmBuffer->empty())
     {
         size_t totalSize = m_pcmBuffer->size();
         size_t offsetSamples = (size_t)((m_params.pcm.offset / 1000.0f) * m_hostSampleRate);
@@ -467,6 +513,9 @@ void Opzx7Operator::getSample(float& output, float modulator, float feedbackModu
         if (playSize < 1) playSize = 1;
 
         float originalHz = (float)m_hostSampleRate / (float)playSize;
+
+        // 1 秒モード (4.5.0) では 1 秒に 1 周
+        if (isOneSec()) originalHz = 1.0f;
 
         float scale = originalHz / 261.625565f;
         scale = std::max(scale, 0.005f);
@@ -490,7 +539,8 @@ void Opzx7Operator::getSample(float& output, float modulator, float feedbackModu
     // m_phase の更新とラップアラウンドもラジアンで行う
     m_phase += currentPhaseDelta * m_params.pcm.speed;
 
-    if (m_params.waveSelect == Opzx7PrValue::pcmIndex && m_loopPointEnable && !m_isReleased && !m_lpDone) {
+    // 音色モード・1 秒モードではループポイントを使わない (4.5.0)
+    if (m_params.waveSelect == Opzx7PrValue::pcmIndex && m_loopPointEnable && !m_params.pcm.tone && !isOneSec() && !m_isReleased && !m_lpDone) {
         // ループポイントは 0.0〜1.0 なので、そのままサイクル単位で扱える
         double loopStart = m_loopPointStart;
         double loopEnd = m_loopPointEnd;
@@ -545,8 +595,28 @@ float Opzx7Operator::calcWaveform(double phase, int wave)
 
             if (playSize < 1) playSize = 1;
 
+            // 音色モードで表へ作り直す端折り方 (4.5.0)。区間から作った 1 周期の表を位相で読む
+            if (m_params.pcm.tone && PcmToneTable::usesTable(m_params.pcm.toneFit)) {
+                if (m_toneTable == nullptr) acquireToneTable();
+
+                const auto& table = *m_toneTable;
+                const float pos = (normPhase - std::floor(normPhase)) * (float)PcmToneTable::size;
+                const int i0 = std::min((int)pos, PcmToneTable::size - 1);
+                const int i1 = (i0 + 1) % PcmToneTable::size;
+                const float tableFrac = pos - (float)i0;
+
+                return table[(size_t)i0] * (1.0f - tableFrac) + table[(size_t)i1] * tableFrac;
+            }
+
+            // 音色モード (4.5.0)。スライスでは 1 周期に入る長さだけを使い、ループポイントは使わない
+            // 1 秒モード (4.5.0) でもループポイントは使わない
+            const bool oneSec = isOneSec();
+            const bool loopPoint = m_loopPointEnable && !m_params.pcm.tone && !oneSec;
+
+            if (m_params.pcm.tone) playSize = std::max<size_t>(1, (size_t)((double)playSize * m_toneCycleFrac));
+
             // --- FM変調による「ループ外への逸脱」を安全にクランプ/ラップアラウンドする ---
-            if (m_loopPointEnable && !m_isReleased) {
+            if (loopPoint && !m_isReleased) {
                 float loopStartNorm = m_loopPointStart;
                 float loopEndNorm = m_loopPointEnd;
                 float loopLenNorm = loopEndNorm - loopStartNorm;
@@ -563,6 +633,23 @@ float Opzx7Operator::calcWaveform(double phase, int wave)
 
             // normPhase (0.0 ~ 1.0) を playSize にマッピングし、offsetを足す
             float floatIndex = (float)offsetSamples + normPhase * (float)playSize;
+
+            // 1 秒モード (4.5.0)。normPhase は 1 秒の素材の上の位置。元の素材の位置へ移す
+            PcmOneSec::Fit oneSecFit;
+
+            if (oneSec) {
+                const double oneSecond = (double)m_hostSampleRate;
+
+                oneSecFit = PcmOneSec::fit((double)playSize, oneSecond, m_params.pcm.oneSecLong, m_params.pcm.oneSecShort);
+
+                bool silent = false;
+                const double pos = PcmOneSec::map(oneSecFit, (double)normPhase * oneSecond, (double)playSize, silent);
+
+                // 無音: 区間の終わりから 1 秒までは鳴らさない
+                if (silent) return 0.0f;
+
+                floatIndex = (float)((double)offsetSamples + pos);
+            }
             int index1 = (int)floatIndex;
 
             if (index1 >= totalSize) index1 = totalSize - 1;
@@ -570,7 +657,7 @@ float Opzx7Operator::calcWaveform(double phase, int wave)
             int index2 = index1 + 1;
 
             // ループ境界を跨ぐ際の線形補間の安全処理
-            if (m_loopPointEnable && !m_isReleased) {
+            if (loopPoint && !m_isReleased) {
                 size_t loopStartSample = offsetSamples + (size_t)(playSize * m_loopPointStart);
                 size_t loopEndSample = offsetSamples + (size_t)(playSize * m_loopPointEnd);
 

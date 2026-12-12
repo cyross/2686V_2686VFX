@@ -11,6 +11,7 @@
 #include <JuceHeader.h>
 
 #include <cmath>
+#include <limits>
 #include <functional>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include "Shared/Gui/Components/GenWave/GenWavePlayer.h"
 #include "Shared/Gui/Components/StageWave/StageWaveRender.h"
 #include "Shared/Gui/Components/Loading/GuiLoading.h"
+#include "Shared/Gui/Components/Wallpaper/Wallpaper.h"
 #include "Shared/Gui/Components/ParamBrowser/ParamBrowser.h"
 #include "Shared/Core/Editor/EditorStageWaveText.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
@@ -100,13 +102,86 @@ namespace
 
 	bool isFmName(const juce::String& name)
 	{
-		return name == "OPNA" || name == "OPN" || name == "OPL" || name == "OPL3" || name == "OPM" || name == "OPZX7";
+		return name == "OPNA" || name == "OPN" || name == "OPL" || name == "OPL3" || name == "OPM" || name == "OPZX7" || name == "OP24";
 	}
 
 	// 既定では素材 (PCM・波形メモリ) が空で、鳴らないチャンネル
 	bool isSilentByDefault(const juce::String& name)
 	{
 		return name == "RHYTHM" || name == "ADPCM" || name == "ADPCM+" || name == "WAVETABLE" || name == "WTPLUS";
+	}
+
+	// 素材を読ませなくても鳴るチャンネルへ切り替える。どれも素材が要る本 (PCMV) では、
+	// ADPCM に正弦波を読ませて鳴らす。鳴らせなければ false
+	template <typename P>
+	bool selectSoundingChannel(P& plugin)
+	{
+		for (int m = 0; m < (int)OscMode::Count; ++m)
+		{
+			const juce::String name = getModeName((OscMode)m);
+
+			if (GuiTestChips::byModeName(name) == nullptr || isSilentByDefault(name)) continue;
+
+			setParam(plugin, "MODE", m);
+
+			return true;
+		}
+
+		if constexpr (requires(const juce::File& f) { plugin.loadAdpcmFile(f); })
+		{
+			for (int m = 0; m < (int)OscMode::Count; ++m)
+			{
+				if (getModeName((OscMode)m) != "ADPCM") continue;
+
+				const auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("StageWaveTest");
+
+				dir.createDirectory();
+
+				const auto file = dir.getChildFile("sine440.wav");
+
+				{
+					constexpr int rate = 44100;
+
+					juce::AudioBuffer<float> sine(1, rate);
+
+					for (int i = 0; i < rate; ++i)
+						sine.setSample(0, i, 0.5f * (float)std::sin(juce::MathConstants<double>::twoPi * 440.0 * i / rate));
+
+					file.deleteFile();
+
+					juce::WavAudioFormat format;
+					auto stream = file.createOutputStream();
+
+					if (stream == nullptr) return false;
+
+					std::unique_ptr<juce::AudioFormatWriter> writer(format.createWriterFor(stream.get(), rate, 1, 16, {}, 0));
+
+					if (writer == nullptr) return false;
+
+					stream.release();
+					writer->writeFromAudioSampleBuffer(sine, 0, rate);
+				}
+
+				plugin.loadAdpcmFile(file);
+
+				setParam(plugin, "MODE", m);
+
+				// 符号化の質は 1 ブロック回して決まる。回してから溜まった作り直しを済ませ、
+				// もう 1 ブロック回して出来上がった素材を受け取らせる (プレビューはそれを指す)
+				juce::AudioBuffer<float> buffer(2, 512);
+				juce::MidiBuffer midi;
+
+				plugin.processBlock(buffer, midi);
+
+				if constexpr (requires { plugin.handleUpdateNowIfNeeded(); }) plugin.handleUpdateNowIfNeeded();
+
+				plugin.processBlock(buffer, midi);
+
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	// テストを軽くするための短い並び (240 BPM・1 小節・4 分音符ごとに 8 分音符)
@@ -449,6 +524,13 @@ TEST_CASE("生成中の波形: どのチャンネルでも段ごとの波形が�
 
 				for (int i = 0; i < info.opCount; ++i)
 				{
+					// アルゴリズムで出力へ届かない OP は作らない (4.5.0)
+					if (info.opUnused[(size_t)i]) {
+						CHECK(result.row1[(size_t)i].isEmpty());
+						CHECK(result.row2[(size_t)i].isEmpty());
+						continue;
+					}
+
 					CHECK_FALSE(result.row1[(size_t)i].isEmpty());
 					CHECK_FALSE(result.row2[(size_t)i].isEmpty());
 
@@ -470,6 +552,52 @@ TEST_CASE("生成中の波形: どのチャンネルでも段ごとの波形が�
 	}
 
 	CHECK(checked > 0);
+}
+
+TEST_CASE("生成中の波形: HEADROOM を切ると、SETTINGS のヘッドルームを掛けずに作る (4.5.0)")
+{
+	auto holder = std::make_unique<AudioPlugin2686V>();
+	auto& plugin = *holder;
+
+	plugin.prepareToPlay(48000.0, 512);
+
+	// 既定のチャンネルは素材が無いと鳴らない本がある (PCMV・WTV)。鳴るチャンネルで比べる
+	REQUIRE(selectSoundingChannel(plugin));
+
+	const auto headroomBit = StageSwitch::bit(StageSwitch::headroom);
+
+	// ヘッドルームを使っていなければ、入れ切りに出さない
+	plugin.useHeadroom = false;
+
+	CHECK((StageWaveRender::inspect(plugin).modules & headroomBit) == 0);
+
+	plugin.useHeadroom = true;
+	plugin.headroomGain = 0.5f;
+
+	CHECK((StageWaveRender::inspect(plugin).modules & headroomBit) != 0);
+
+	const auto peakWith = [&](StageSwitch::Mask off) {
+		auto options = shortOptions();
+		options.off = off;
+
+		auto job = StageWaveRender::prepare(plugin, options);
+
+		REQUIRE(job != nullptr);
+
+		const auto result = StageWaveRender::run(*job);
+
+		REQUIRE_FALSE(result.isEmpty());
+
+		return peakOf(result.stages[StageWaveRender::stageFx].left);
+	};
+
+	const float withHeadroom = peakWith(0);
+	const float withoutHeadroom = peakWith(headroomBit);
+
+	REQUIRE(withHeadroom > 1.0e-3f);
+
+	// 切ると 0.5 倍が掛からない
+	CHECK(withoutHeadroom / withHeadroom == doctest::Approx(2.0).epsilon(0.05));
 }
 
 TEST_CASE("生成中の波形: エディタのボタンから別の窓を開け閉めする")
@@ -725,12 +853,8 @@ TEST_CASE("SETTINGS: 生成過程プレビューの自動生成は入り切り�
 	REQUIRE(toggles.size() == 1);
 
 	auto* toggle = toggles[0];
-	auto* page = toggle->getParentComponent();
-	auto* settings = dynamic_cast<GuiBase*>(page);
-
-	REQUIRE(settings != nullptr);
-
-	settings->layout(page->getLocalBounds());
+	// 大区分を開いて並べ直す。部品はスクロールする欄に載っている (4.5.0)
+	auto* page = &EditorTestAccess::openSettings(*toggle);
 
 	// 同じ行の右に待ち時間
 	auto sliders = findAll<GuiSlider>(*page, [toggle](GuiSlider& s) { return s.isVisible() && s.getY() == toggle->getY() && s.getX() >= toggle->getRight(); });
@@ -974,7 +1098,7 @@ TEST_CASE("ファイルブラウザー: 作り方・見せ方の行は「フォ�
 
 	// 行の部品: テンポ・DAW 同期・小節・キーオン周期・音符長・キー・生成周期・表示倍率・FPS
 	auto zooms = findAll<juce::ComboBox>(browser, [](juce::ComboBox& b) { return b.getNumItems() == (int)GuiZoom::choices.size() && b.getItemText(0) == "x0.1"; });
-	auto fpss = findAll<juce::ComboBox>(browser, [](juce::ComboBox& b) { return b.getNumItems() == 4 && b.getItemText(0) == "15" && b.getItemText(3) == "120"; });
+	auto fpss = findAll<juce::ComboBox>(browser, [](juce::ComboBox& b) { return b.getNumItems() == 5 && b.getItemText(0) == "15" && b.getItemText(3) == "120" && b.getItemText(4) == "240"; });
 	auto cycles = findAll<juce::ComboBox>(browser, [](juce::ComboBox& b) { return b.getNumItems() == 4 && b.getItemText(0) == "1" && b.getItemText(3) == "10"; });
 	auto folders = findAll<juce::TextButton>(browser, [](juce::TextButton& b) { return b.getButtonText() == EditorGuiText::ParamBrowser::folder.get(); });
 
@@ -1152,7 +1276,8 @@ TEST_CASE("ファイルブラウザー: 「すべて停止」は ■ / ▶ の�
 TEST_CASE("生成過程プレビュー: 開くボタンの見出しの上に横の区切り線の余裕がある (4.4.1)")
 {
 	CHECK(GuiGenWave::separatorGap == GuiGenWave::separatorPad * 2 + GuiGenWave::separatorHeight);
-	CHECK(GuiGenWave::totalHeight == GuiGenWave::separatorGap + GuiGenWave::labelHeight + GuiGenWave::gap + GuiGenWave::buttonHeight);
+	// 4.5.0 で、その下に 3D 波形表示のボタンが 1 つ増えた
+	CHECK(GuiGenWave::totalHeight == GuiGenWave::separatorGap + GuiGenWave::labelHeight + (GuiGenWave::gap + GuiGenWave::buttonHeight) * 2);
 
 	auto processor = std::make_unique<AudioPlugin2686V>();
 
@@ -1328,4 +1453,420 @@ TEST_CASE("打鍵の並び: 長い音符を遅いテンポで押しても、並�
 
 	// 全音符 × 8 は 4 分音符 32 個ぶん (20 BPM なら 96 秒) だが、30 秒で離す
 	CHECK(events[1].at == (int)std::lround(StageWaveRender::maxPatternSeconds * rate));
+}
+
+
+TEST_CASE("生成過程プレビュー: 作り終えたらすぐに再生するかを SETTINGS で切り替える (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	host.stageAutoGenerate = false;
+
+	// 既定は入 (これまでどおり)
+	CHECK(host.stageAutoPlay);
+
+	processor->prepareToPlay(48000.0, 512);
+
+	host.stageBpm = 240.0f;
+	host.stageBars = 1;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	EditorTestAccess::materializeAll(*static_cast<AudioPlugin2686VEditor*>(editor.get()));
+
+	auto* launcher = findFirst<GuiGenWave>(*editor);
+
+	REQUIRE(launcher != nullptr);
+
+	launcher->setWindowOpen(true);
+
+	auto& stage = *launcher->stageWave();
+
+	auto build = [&] {
+		auto job = StageWaveRender::prepare(host, stage.currentOptions());
+
+		REQUIRE(job != nullptr);
+
+		return StageWaveRender::run(*job);
+	};
+
+	const auto result = build();
+
+	REQUIRE_FALSE(result.isEmpty());
+
+	// 入: 作り終えたら流れ出す
+	stage.finishGenerate(result);
+
+	CHECK_FALSE(stage.isPlayerPaused());
+
+	// SETTINGS のトグルで切ると、作り終えたところで頭のコマに止めておく
+	auto toggles = findAll<GuiToggleButton>(*editor, [](GuiToggleButton& t) { return t.getButtonText() == SettingsGuiText::stageAutoPlay.get(); });
+
+	REQUIRE(toggles.size() == 1);
+	CHECK(toggles[0]->getToggleState());
+
+	toggles[0]->setToggleState(false, juce::dontSendNotification);
+	toggles[0]->onClick();
+
+	CHECK_FALSE(host.stageAutoPlay);
+
+	stage.finishGenerate(result);
+
+	CHECK(stage.isPlayerPaused());
+
+	launcher->setWindowOpen(false);
+
+	editor.reset();
+}
+
+TEST_CASE("生成過程プレビュー: 窓の壁紙を SETTINGS で選べ、画像を読んで描く (4.5.0)")
+{
+	// 壁紙そのもの: 読めない・空なら描かない。同じ場所なら読み直さない
+	{
+		GuiWallpaper wallpaper;
+
+		CHECK(wallpaper.load({}));
+		CHECK_FALSE(wallpaper.isValid());
+		CHECK_FALSE(wallpaper.load({}));
+
+		const auto file = juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile("stage_wallpaper", ".png");
+
+		{
+			juce::Image image(juce::Image::RGB, 32, 16, true);
+			juce::Graphics(image).fillAll(juce::Colours::red);
+
+			juce::FileOutputStream out(file);
+			REQUIRE(out.openedOk());
+			juce::PNGImageFormat().writeImageToStream(image, out);
+		}
+
+		CHECK(wallpaper.load(file.getFullPathName()));
+		CHECK(wallpaper.isValid());
+		CHECK_FALSE(wallpaper.load(file.getFullPathName()));
+
+		for (int mode = 0; mode < 4; ++mode)
+		{
+			juce::Image canvas(juce::Image::ARGB, 100, 60, true);
+			juce::Graphics g(canvas);
+
+			CHECK(wallpaper.draw(g, canvas.getBounds().toFloat(), mode));
+		}
+
+		file.deleteFile();
+	}
+
+	// SETTINGS: 壁紙の行と並べ方の選択。並べ方はプラグインの画面の壁紙と同じ 4 つ
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	EditorTestAccess::materializeAll(*static_cast<AudioPlugin2686VEditor*>(editor.get()));
+
+	CHECK(processor->stageWallpaperPath.isEmpty());
+	CHECK(processor->stageWallpaperMode == 0);
+
+	// 「壁紙ファイル:」「表示スケール:」は大区分ごとに同じ文字なので、[[生成過程プレビュー設定]] の下で探す (4.5.0)
+	auto cats = findAll<GuiCategoryLabel>(*editor, [](GuiCategoryLabel& c) { return c.getCaption() == SettingsGuiText::Major::stage.get(); });
+
+	REQUIRE(cats.size() == 1);
+
+	auto* page = &EditorTestAccess::openSettings(*cats[0]);
+
+	auto* label = EditorTestAccess::firstBelow<GuiLabel>(*page, *cats[0], [](GuiLabel& l) { return l.getText() == SettingsGuiText::stageWallpaper.get(); });
+	auto* mode = EditorTestAccess::firstBelow<GuiComboBox>(*page, *cats[0], [](GuiComboBox& b) { return b.label.getText() == SettingsGuiText::stageWallpaperMode.get(); });
+
+	REQUIRE(label != nullptr);
+	REQUIRE(mode != nullptr);
+
+	std::vector<GuiLabel*> labels{ label };
+	std::vector<GuiComboBox*> modes{ mode };
+
+	CHECK(modes[0]->getNumItems() == 4);
+
+	// 「すぐに再生する」の行の下に、壁紙の行、並べ方の行の順に並ぶ
+	auto toggles = findAll<GuiToggleButton>(*page, [](GuiToggleButton& t) { return t.getButtonText() == SettingsGuiText::stageAutoPlay.get(); });
+
+	REQUIRE(toggles.size() == 1);
+	CHECK(toggles[0]->getBottom() <= labels[0]->getY());
+	CHECK(labels[0]->getBottom() <= modes[0]->getY());
+	CHECK(modes[0]->getBottom() <= page->getHeight());
+
+	modes[0]->setSelectedId(3, juce::sendNotificationSync);
+
+	CHECK(processor->stageWallpaperMode == 2);
+
+	editor.reset();
+}
+
+TEST_CASE("生成中の波形の窓: 拾った値は ±1 で切らず、数でないものだけを弾く (4.5.0)")
+{
+	// FM の搬送波を足した和は 1 を超える。切ると倍率を下げても頭打ちに見える
+	CHECK(StageWaveRender::storedValue(1.8f) == doctest::Approx(1.8f));
+	CHECK(StageWaveRender::storedValue(-2.5f) == doctest::Approx(-2.5f));
+	CHECK(StageWaveRender::storedValue(0.25f) == doctest::Approx(0.25f));
+
+	// 線が飛び過ぎないところで収める
+	CHECK(StageWaveRender::storedValue(1000.0f) == doctest::Approx(StageWaveRender::valueLimit));
+	CHECK(StageWaveRender::storedValue(-1000.0f) == doctest::Approx(-StageWaveRender::valueLimit));
+
+	CHECK(StageWaveRender::storedValue(std::numeric_limits<float>::quiet_NaN()) == 0.0f);
+	CHECK(StageWaveRender::storedValue(std::numeric_limits<float>::infinity()) == 0.0f);
+}
+
+TEST_CASE("ファイルブラウザー: 書き出す名前の欄は名前の部分だけを出し、拡張子は 1 回だけ付く (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	juce::TemporaryFile tempDir;
+	const auto root = tempDir.getFile();
+
+	root.createDirectory();
+
+	GuiParamBrowser browser(context);
+	browser.setSize(1200, 800);
+
+	juce::File chosen;
+
+	GuiParamBrowser::Request request;
+
+	request.root = root;
+	request.limit = root;
+	request.mode = GuiParamBrowser::Mode::save;
+	request.allowed = { "OPZX7" };
+	request.extension = ".param.opzx7s.json";
+	request.defaultName = "default.param.opzx7s.json";
+	request.onChoose = [&chosen](const juce::File& file) { chosen = file; };
+
+	const auto openSave = [&] {
+		chosen = juce::File();
+		browser.open(*editor, request);
+	};
+
+	const auto nameField = [&]() -> juce::TextEditor* {
+		auto found = findAll<juce::TextEditor>(browser, [](juce::TextEditor& e) { return e.isVisible() && e.getText() == "default"; });
+
+		return found.size() == 1 ? found[0] : nullptr;
+	};
+
+	const auto save = [&] {
+		auto buttons = findAll<juce::TextButton>(browser, [](juce::TextButton& b) { return b.getButtonText() == EditorGuiText::ParamBrowser::save.get(); });
+
+		REQUIRE(buttons.size() == 1);
+		REQUIRE(buttons[0]->onClick != nullptr);
+
+		buttons[0]->onClick();
+	};
+
+	// 既定の名前は拡張子を外して出す
+	openSave();
+
+	auto* field = nameField();
+
+	REQUIRE(field != nullptr);
+
+	// 欄の右に拡張子を添える幅を空けてある
+	auto saves = findAll<juce::TextButton>(browser, [](juce::TextButton& b) { return b.getButtonText() == EditorGuiText::ParamBrowser::save.get(); });
+
+	REQUIRE(saves.size() == 1);
+	CHECK(field->getRight() < saves[0]->getX() - 40);
+
+	// 名前だけを打てば、拡張子が付く
+	field->setText("test0001", juce::dontSendNotification);
+	save();
+
+	CHECK(chosen.getFileName() == "test0001.param.opzx7s.json");
+
+	// 拡張子まで打っても、二重には付かない
+	openSave();
+	field = nameField();
+
+	REQUIRE(field != nullptr);
+
+	field->setText("test0002.param.opzx7s.json", juce::dontSendNotification);
+	save();
+
+	CHECK(chosen.getFileName() == "test0002.param.opzx7s.json");
+
+	editor.reset();
+}
+
+TEST_CASE("ファイルブラウザー: 貯めた波形は 1 を超える値もそのまま読み戻せる (4.5.0)")
+{
+	GenWaveRender::Wave wave;
+
+	wave.noteHz = 261.6;
+	wave.left = { 0.0f, 0.5f, 1.8f, -2.4f, 0.0f };
+	wave.right = { 0.0f, -0.25f, 1.0f, -1.0f, 0.1f };
+
+	juce::TemporaryFile temp(".genwave");
+
+	REQUIRE(GenWaveRender::write(temp.getFile(), wave));
+
+	const auto back = GenWaveRender::read(temp.getFile());
+
+	REQUIRE(back.size() == wave.size());
+
+	// 8 ビットに詰めるので、いちばん大きい値 (2.4) の 1/127 ほどはずれる
+	const double tolerance = 2.4 / 127.0;
+
+	for (size_t i = 0; i < wave.size(); ++i)
+	{
+		CHECK(std::abs(back.left[i] - wave.left[i]) <= tolerance);
+		CHECK(std::abs(back.right[i] - wave.right[i]) <= tolerance);
+	}
+
+	// ±1 に収まる音は、これまでどおり 1/127 の細かさで持つ
+	GenWaveRender::Wave quiet;
+
+	quiet.left = { 0.0f, 0.5f, -0.75f };
+	quiet.right = quiet.left;
+
+	REQUIRE(GenWaveRender::write(temp.getFile(), quiet));
+
+	const auto quietBack = GenWaveRender::read(temp.getFile());
+
+	REQUIRE(quietBack.size() == 3);
+	CHECK(quietBack.left[2] == doctest::Approx(-0.75f).epsilon(1.0 / 127.0));
+}
+
+TEST_CASE("生成過程プレビュー: ファイルブラウザーがプレビューを作っているあいだは作らない (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	processor->prepareToPlay(48000.0, 512);
+
+	host.stageBpm = 240.0f;
+	host.stageBars = 1;
+	host.browserBpm = 240.0f;
+	host.browserBars = 1;
+	host.browserAutoGenerate = false;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+	auto* launcher = findFirst<GuiGenWave>(*editor);
+
+	REQUIRE(editorHost != nullptr);
+	REQUIRE(launcher != nullptr);
+	REQUIRE(host.stageAutoGenerate);
+	CHECK(host.stagePreviewHold == 0);
+
+	// 止めているあいだに最初に開いても作らず、「最初に開いた」も使わずに残す
+	host.stagePreviewHold = 1;
+
+	launcher->setWindowOpen(true);
+
+	REQUIRE(launcher->stageWave() != nullptr);
+	CHECK_FALSE(launcher->stageWave()->isBusy());
+	CHECK_FALSE(host.stageOpenedOnce);
+
+	launcher->setWindowOpen(false);
+
+	host.stagePreviewHold = 0;
+	host.stageOpenedOnce = true;
+
+	launcher->setWindowOpen(true);
+
+	REQUIRE(launcher->stageWave() != nullptr);
+
+	auto& stage = *launcher->stageWave();
+
+	CHECK_FALSE(stage.isBusy());
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	// パラメータファイルを 1 件置いたフォルダ
+	juce::TemporaryFile tempDir;
+	const auto root = tempDir.getFile();
+
+	root.createDirectory();
+	root.getChildFile("tone.param.opna.json").replaceWithText("{}");
+
+	{
+		GuiParamBrowser browser(context);
+
+		GuiParamBrowser::Request request;
+
+		request.root = root;
+
+		browser.open(*editor, request);
+
+		auto bulks = findAll<juce::TextButton>(browser, [](juce::TextButton& b) { return b.getButtonText() == EditorGuiText::ParamBrowser::bulkGenerate.get(); });
+
+		REQUIRE(bulks.size() == 1);
+		REQUIRE(bulks[0]->onClick != nullptr);
+
+		bulks[0]->onClick();
+
+		REQUIRE(browser.isBusy());
+
+		// ファイルを当てているあいだは、触っても作らない。「生成」を押しても作らない
+		CHECK(host.stagePreviewHold == 1);
+
+		nudgeParam(host);
+
+		CHECK_FALSE(stage.autoGenerateDue(host.paramTouches.lastMs() + 10000.0, false));
+		CHECK_FALSE(stage.autoGenerateDue(host.paramTouches.lastMs(), true));
+
+		stage.requestGenerate();
+
+		CHECK_FALSE(stage.isBusy());
+
+		browser.close();
+	}
+
+	// 作っている途中でブラウザーが壊れても、止めたままにしない。当てた・触ったぶんで作り直す
+	CHECK(host.stagePreviewHold == 0);
+	CHECK(stage.autoGenerateDue(host.paramTouches.lastMs() + 10000.0, false));
+
+	launcher->setWindowOpen(false);
+
+	root.deleteRecursively();
+
+	editor.reset();
+}
+
+TEST_CASE("ファイルブラウザー: 貯めるのは 1 件につき今の並びのぶんだけで、前の並びのものは消す (4.5.0)")
+{
+	juce::TemporaryFile tempDir;
+	const auto dir = tempDir.getFile();
+
+	dir.createDirectory();
+
+	const auto source = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("a").getChildFile("tone.param.opna.json");
+	const auto other = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("b").getChildFile("tone.param.opna.json");
+
+	const auto current = GenWaveRender::cacheFileFor(dir, source, "1111");
+	const auto older = GenWaveRender::cacheFileFor(dir, source, "2222");
+
+	// 4.4.0 までの名前 (並びの符号が付かない)
+	const auto stemmed = current.getFileName().dropLastCharacters((".1111" + GenWaveRender::fileExtension).length());
+	const auto legacy = dir.getChildFile(stemmed + GenWaveRender::fileExtension);
+
+	// 同じ名前で別のフォルダのもの。消してはいけない
+	const auto otherFile = GenWaveRender::cacheFileFor(dir, other, "2222");
+
+	for (const auto& f : { current, older, legacy, otherFile }) REQUIRE(f.replaceWithText("x"));
+
+	CHECK(GenWaveRender::cacheFilesFor(dir, source).size() == 3);
+	CHECK(GenWaveRender::cacheFilesFor(dir, other).size() == 1);
+
+	GenWaveRender::deleteOtherCacheFiles(dir, source, current);
+
+	CHECK(current.existsAsFile());
+	CHECK_FALSE(older.existsAsFile());
+	CHECK_FALSE(legacy.existsAsFile());
+	CHECK(otherFile.existsAsFile());
+
+	dir.deleteRecursively();
 }

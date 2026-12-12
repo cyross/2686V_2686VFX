@@ -157,6 +157,54 @@ void GuiAdpcmPlus::setup()
     pcmRatioSlider.setWantsKeyboardFocus(true);
     pcmRatioSlider.setExplicitFocusOrder(++tabOrder);
 
+    pcmToneButton.setup({ .parent = pcmGroup.contentCanvas, .id = slot0 + CPK::pcmTone, .title = AdpcmPlusGuiText::Adpcm::pcmTone, .isReset = true });
+    pcmToneButton.setWantsKeyboardFocus(true);
+    pcmToneButton.setExplicitFocusOrder(++tabOrder);
+    pcmToneButton.onStateChange = [this] { updatePcmToneEnabled(); };
+
+    {
+        // 値は CPV::Pcm::ToneFit の並び
+        std::vector<SelectItem> fitItems = {
+            {.name = I18n::pick(u8"間引き", u8"Decimate"), .value = 1 },
+            {.name = I18n::pick(u8"スライス", u8"Slice"), .value = 2 },
+            {.name = I18n::pick(u8"圧縮(平均値)", u8"Compress (mean)"), .value = 3 },
+            {.name = I18n::pick(u8"圧縮(中央値)", u8"Compress (median)"), .value = 4 },
+            {.name = I18n::pick(u8"ピーク", u8"Peak"), .value = 5 },
+            {.name = I18n::pick(u8"周期平均", u8"Cycle average"), .value = 6 },
+            {.name = I18n::pick(u8"倍音抽出", u8"Harmonics"), .value = 7 }
+        };
+
+        pcmToneFitSelector.setup(GuiComboBox::Config{ .parent = pcmGroup.contentCanvas, .id = slot0 + CPK::pcmToneFit, .title = AdpcmPlusGuiText::Adpcm::pcmToneFit, .items = fitItems, .isReset = true });
+    }
+    pcmToneFitSelector.setWantsKeyboardFocus(true);
+    pcmToneFitSelector.setExplicitFocusOrder(++tabOrder);
+
+    // 1 秒モードと、長いとき・短いときのまとめ方 (4.5.0)
+    pcmOneSecButton.setup({ .parent = pcmGroup.contentCanvas, .id = slot0 + CPK::pcmOneSec, .title = AdpcmPlusGuiText::Adpcm::pcmOneSec, .isReset = true });
+    pcmOneSecButton.setWantsKeyboardFocus(true);
+    pcmOneSecButton.setExplicitFocusOrder(++tabOrder);
+    pcmOneSecButton.onStateChange = [this] { updatePcmToneEnabled(); };
+
+    {
+        // 値は CPV::Pcm::OneSecLong / OneSecShort の並び
+        std::vector<SelectItem> longItems = {
+            {.name = I18n::pick(u8"間引き", u8"Decimate"), .value = 1 },
+            {.name = I18n::pick(u8"スライス", u8"Slice"), .value = 2 }
+        };
+        std::vector<SelectItem> shortItems = {
+            {.name = I18n::pick(u8"拡張", u8"Stretch"), .value = 1 },
+            {.name = I18n::pick(u8"繰り返し", u8"Repeat"), .value = 2 },
+            {.name = I18n::pick(u8"無音", u8"Silence"), .value = 3 }
+        };
+
+        pcmOneSecLongSelector.setup(GuiComboBox::Config{ .parent = pcmGroup.contentCanvas, .id = slot0 + CPK::pcmOneSecLong, .title = AdpcmPlusGuiText::Adpcm::pcmOneSecLong, .items = longItems, .isReset = true });
+        pcmOneSecShortSelector.setup(GuiComboBox::Config{ .parent = pcmGroup.contentCanvas, .id = slot0 + CPK::pcmOneSecShort, .title = AdpcmPlusGuiText::Adpcm::pcmOneSecShort, .items = shortItems, .isReset = true });
+    }
+    pcmOneSecLongSelector.setWantsKeyboardFocus(true);
+    pcmOneSecLongSelector.setExplicitFocusOrder(++tabOrder);
+    pcmOneSecShortSelector.setWantsKeyboardFocus(true);
+    pcmOneSecShortSelector.setExplicitFocusOrder(++tabOrder);
+
     // 切り出しとループの設定が変わったら、プレビューも合わせる。
     // 各コンポーネントの setup() より後に付けること。setup() は APVTS との
     // 束縛を張り直すので、先に付けると束縛が壊れて操作できなくなる。
@@ -169,6 +217,7 @@ void GuiAdpcmPlus::setup()
     loopPointEnableButton.onStateChange = refreshSamplePreview;
 
     updateSamplePreview();
+    updatePcmToneEnabled();
 
     // パンポット設定
     panCat.setupHwCategory({ .parent = pcmGroup.contentCanvas, .title = AdpcmPlusGuiText::Category::pan, .detailVisible = true, .enableChangeDetailVisible = true });
@@ -238,6 +287,11 @@ void GuiAdpcmPlus::setup()
     // 32 個あるので 1 行 3 個では縦に伸びすぎる。8 個ずつ 4 行に収める。
     slotPreviews.setup(pcmGroup.contentCanvas, GuiColor::WavePreview::AudioFile,
         Global::AdpcmPlus::slots, 8);
+
+    // プレビューのスロットを押すと、そのスロットを TARGET にする (4.5.0)
+    slotPreviews.setOnSlotClicked([this](int slot) {
+        if (slotTarget.isEnabled()) slotTarget.setValue(slot, juce::sendNotificationSync);
+    });
     fileNameLabel.setJustificationType(juce::Justification::centredLeft);
     fileNameLabel.setColour(juce::Label::outlineColourId, GuiColor::FileLabel::Outline);
 
@@ -256,6 +310,8 @@ void GuiAdpcmPlus::setup()
 
     formSeparator.setupComponent(pcmGroup.contentCanvas);
     optLoopSepTop.setupComponent(pcmGroup.contentCanvas);
+    optToneSeparator.setupComponent(pcmGroup.contentCanvas);
+    optOneSecSeparator.setupComponent(pcmGroup.contentCanvas);
     optLoopSepBottom.setupComponent(pcmGroup.contentCanvas);
 
     updateAllSlotPreviews();
@@ -305,6 +361,7 @@ void GuiAdpcmPlus::setup()
     paramEnv.category().onExport = [this] { paramEnv.exportParams(); };
 
     utilityCat.setupOtherCategory({ .parent = mainGroup.contentCanvas, .title = AdpcmPlusGuiText::Category::util, .enableChangeDetailVisible = true });
+    chIeToggle.setupComponent(mainGroup.contentCanvas, "CH IM/EX", tabOrder);
 
     // 音声・波形ファイルの場所をどこからの相対で書くか (環境設定)
     pathRoot.setupComponent(mainGroup.contentCanvas, tabOrder);
@@ -389,7 +446,7 @@ void GuiAdpcmPlus::layout(juce::Rectangle<int> content)
     mainGroup.setViewportCustomBounds(mmRect.translated(-mainArea.getX(), -mainArea.getY()));
 
     // キャンバスの中身のレイアウトは常に Y=0 からスタートさせる
-    juce::Rectangle<int> mRect(0, 0, mainGroup.getContentWidth(), 2000);
+    juce::Rectangle<int> mRect(0, 0, mainGroup.getContentWidth(), CoreGuiValue::Canvas::layoutHeight);
 
 	levelComponent.layoutComponent(mRect);
 
@@ -470,7 +527,7 @@ void GuiAdpcmPlus::layout(juce::Rectangle<int> content)
 
     layoutUtilityCat(mRect);
 
-    int usedHeight = 2000 - mRect.getHeight();
+    int usedHeight = CoreGuiValue::Canvas::layoutHeight - mRect.getHeight();
 
     // 下部の余白を足して、キャンバスの最終的な高さをセット
     mainGroup.setContentHeight(usedHeight + 20);
@@ -498,7 +555,7 @@ void GuiAdpcmPlus::layout(juce::Rectangle<int> content)
 
     pcmGroup.setViewportCustomBounds(pgRect.translated(-pcmArea.getX(), -pcmArea.getY()));
 
-    juce::Rectangle<int> pRect(0, 0, pcmGroup.getContentWidth(), 2000);
+    juce::Rectangle<int> pRect(0, 0, pcmGroup.getContentWidth(), CoreGuiValue::Canvas::layoutHeight);
 
     // SLOT と TARGET は畳めない場所へ置く。下の区分をすべて束ねるつまみなので、
     // 隠れてしまうと選び直せなくなる。
@@ -513,7 +570,7 @@ void GuiAdpcmPlus::layout(juce::Rectangle<int> content)
 
     layoutPanCat(pRect);
 
-    int pcmUsedHeight = 2000 - pRect.getHeight();
+    int pcmUsedHeight = CoreGuiValue::Canvas::layoutHeight - pRect.getHeight();
 
     pcmGroup.setContentHeight(pcmUsedHeight + 20);
 }
@@ -535,12 +592,19 @@ void GuiAdpcmPlus::rebindSlot()
     loopCountSlider.getSlider().rebind(prefix + CPK::lpCount);
     pcmOffsetSlider.rebind(prefix + CPK::pcmOffset);
     pcmRatioSlider.rebind(prefix + CPK::pcmRatio);
+    pcmToneButton.rebind(prefix + CPK::pcmTone);
+    pcmToneFitSelector.rebind(prefix + CPK::pcmToneFit);
+    pcmOneSecButton.rebind(prefix + CPK::pcmOneSec);
+    pcmOneSecLongSelector.rebind(prefix + CPK::pcmOneSecLong);
+    pcmOneSecShortSelector.rebind(prefix + CPK::pcmOneSecShort);
     loopButton.rebind(prefix + CPK::loop);
     loopPointEnableButton.rebind(prefix + CPK::lpEnable);
     loopPointStartSlider.rebind(prefix + CPK::lpStart);
     loopPointEndSlider.rebind(prefix + CPK::lpEnd);
 
     panSlider.rebind(prefix + CPK::pan);
+
+    updatePcmToneEnabled();
 }
 
 
@@ -685,56 +749,65 @@ void GuiAdpcmPlus::layoutUtilityCat(juce::Rectangle<int>& rect)
 
     bool visible = utilityCat.isDetailVisible();
 
+    // IM/EX のまとまりの出し入れ (4.5.0)。隠しても、まとまりの上の区切り線は残す
+    const bool chIeShown = visible && chIeToggle.isShown();
+    chIeToggle.setVisible(visible);
+
     pathRoot.setVisible(visible);
 
-    ieToneNoise.setVisible(visible);
-    ieLfo.setVisible(visible);
-    ieDetune.setVisible(visible);
-    ieAmpEnv.setVisible(visible);
-    iePitchEnv.setVisible(visible);
-    ieSsgHwEnv.setVisible(visible);
-    ieSsgHwPEnv.setVisible(visible);
-    ieWtMod.setVisible(visible);
-    ieWtAmpMod.setVisible(visible);
-    ieSsgSwEnv256.setVisible(visible);
-    ieSsgSwPEnv256.setVisible(visible);
-    ieUnison.setVisible(visible);
-    ieQuality.setVisible(visible);
-    iePcmPlay.setVisible(visible);
-	ieChParam.setVisible(visible);
+    ieToneNoise.setVisible(chIeShown);
+    ieLfo.setVisible(chIeShown);
+    ieDetune.setVisible(chIeShown);
+    ieAmpEnv.setVisible(chIeShown);
+    iePitchEnv.setVisible(chIeShown);
+    ieSsgHwEnv.setVisible(chIeShown);
+    ieSsgHwPEnv.setVisible(chIeShown);
+    ieWtMod.setVisible(chIeShown);
+    ieWtAmpMod.setVisible(chIeShown);
+    ieSsgSwEnv256.setVisible(chIeShown);
+    ieSsgSwPEnv256.setVisible(chIeShown);
+    ieUnison.setVisible(chIeShown);
+    ieQuality.setVisible(chIeShown);
+    iePcmPlay.setVisible(chIeShown);
+	ieChParam.setVisible(chIeShown);
 
     if (visible)
     {
         pathRoot.layoutComponent(rect);
 
 
-        ieToneNoise.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieLfo.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieAmpEnv.layoutComponent(rect);
-        rect.removeFromTop(4);
-        iePitchEnv.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieSsgHwEnv.layoutComponent(rect);
-        ieSsgHwPEnv.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieWtMod.layoutComponent(rect);
-        ieWtAmpMod.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieSsgSwEnv256.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieSsgSwPEnv256.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieDetune.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieUnison.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieQuality.layoutComponent(rect);
-        rect.removeFromTop(4);
-        iePcmPlay.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieChParam.layoutComponent(rect);
+        // 出し入れのボタンは中身の上
+        chIeToggle.layoutComponent(rect);
+
+        if (chIeShown) {
+            ieToneNoise.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieLfo.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieAmpEnv.layoutComponent(rect);
+            rect.removeFromTop(4);
+            iePitchEnv.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieSsgHwEnv.layoutComponent(rect);
+            ieSsgHwPEnv.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieWtMod.layoutComponent(rect);
+            ieWtAmpMod.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieSsgSwEnv256.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieSsgSwPEnv256.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieDetune.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieUnison.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieQuality.layoutComponent(rect);
+            rect.removeFromTop(4);
+            iePcmPlay.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieChParam.layoutComponent(rect);
+        }
 
         rect.removeFromTop(CoreGuiValue::Category::gapBelow);
     }
@@ -829,6 +902,13 @@ void GuiAdpcmPlus::layoutOptionalCat(juce::Rectangle<int>& rect) {
     optCountSeparator.setVisible(visible);
     pcmOffsetSlider.setVisibleWithLabel(visible);
     pcmRatioSlider.setVisibleWithLabel(visible);
+    optToneSeparator.setVisible(visible);
+    pcmToneButton.setVisible(visible);
+    pcmToneFitSelector.setVisibleWithLabel(visible);
+    optOneSecSeparator.setVisible(visible);
+    pcmOneSecButton.setVisible(visible);
+    pcmOneSecLongSelector.setVisibleWithLabel(visible);
+    pcmOneSecShortSelector.setVisibleWithLabel(visible);
     loopButton.setVisible(visible);
     optLoopSepTop.setVisible(visible);
     optLoopSepBottom.setVisible(visible);
@@ -844,6 +924,13 @@ void GuiAdpcmPlus::layoutOptionalCat(juce::Rectangle<int>& rect) {
         optCountSeparator.layoutComponent(rect);
         layoutMain({ .mainRect = rect, .label = &pcmOffsetSlider.label, .component = &pcmOffsetSlider });
         layoutMain({ .mainRect = rect, .label = &pcmRatioSlider.label, .component = &pcmRatioSlider, });
+        optToneSeparator.layoutComponent(rect);
+        layoutMain({ .mainRect = rect, .component = &pcmToneButton });
+        layoutMain({ .mainRect = rect, .label = &pcmToneFitSelector.label, .component = &pcmToneFitSelector });
+        optOneSecSeparator.layoutComponent(rect);
+        layoutMain({ .mainRect = rect, .component = &pcmOneSecButton });
+        layoutMain({ .mainRect = rect, .label = &pcmOneSecLongSelector.label, .component = &pcmOneSecLongSelector });
+        layoutMain({ .mainRect = rect, .label = &pcmOneSecShortSelector.label, .component = &pcmOneSecShortSelector });
         optLoopSepTop.layoutComponent(rect);
 
         layoutMain({ .mainRect = rect, .component = &loopButton });
@@ -1208,6 +1295,11 @@ void GuiAdpcmPlus::applyPcmPlayParamFile(const juce::File& file)
     pcmOffsetSlider.setValue(reader->getFloat("pcmOffset", (float)pcmOffsetSlider.getValue()), juce::sendNotification);
     speedSlider.setValue(reader->getFloat("speed", (float)speedSlider.getValue()), juce::sendNotification);
     pcmRatioSlider.setValue(reader->getFloat("pcmRatio", (float)pcmRatioSlider.getValue()), juce::sendNotification);
+    pcmToneButton.setToggleState(reader->getBool("pcmTone", pcmToneButton.getToggleState()), juce::sendNotification);
+    pcmToneFitSelector.setSelectedId(reader->getInt("pcmToneFit", pcmToneFitSelector.getSelectedId() - 1) + 1, juce::sendNotification);
+    pcmOneSecButton.setToggleState(reader->getBool("pcmOneSec", pcmOneSecButton.getToggleState()), juce::sendNotification);
+    pcmOneSecLongSelector.setSelectedId(reader->getInt("pcmOneSecLong", pcmOneSecLongSelector.getSelectedId() - 1) + 1, juce::sendNotification);
+    pcmOneSecShortSelector.setSelectedId(reader->getInt("pcmOneSecShort", pcmOneSecShortSelector.getSelectedId() - 1) + 1, juce::sendNotification);
     loopPointEnableButton.setToggleState(reader->getBool("loopPointEnable", loopPointEnableButton.getToggleState()), juce::sendNotification);
     loopPointStartSlider.setValue(reader->getFloat("loopPointStart", (float)loopPointStartSlider.getValue()), juce::sendNotification);
     loopPointEndSlider.setValue(reader->getFloat("loopPointEnd", (float)loopPointEndSlider.getValue()), juce::sendNotification);
@@ -1319,6 +1411,16 @@ void GuiAdpcmPlus::applyChParamFile(const juce::File& file) {
             r.getFloat("pcmOffset", getParamValue(slotPrefix + CPK::pcmOffset)));
         setParamValue(slotPrefix + CPK::pcmRatio,
             r.getFloat("pcmRatio", getParamValue(slotPrefix + CPK::pcmRatio)));
+        setParamValue(slotPrefix + CPK::pcmTone,
+            r.getBool("pcmTone", getParamValue(slotPrefix + CPK::pcmTone) > CPV::boolThread) ? 1.0f : 0.0f);
+        setParamValue(slotPrefix + CPK::pcmToneFit,
+            (float)r.getInt("pcmToneFit", (int)getParamValue(slotPrefix + CPK::pcmToneFit)));
+        setParamValue(slotPrefix + CPK::pcmOneSec,
+            r.getBool("pcmOneSec", getParamValue(slotPrefix + CPK::pcmOneSec) > CPV::boolThread) ? 1.0f : 0.0f);
+        setParamValue(slotPrefix + CPK::pcmOneSecLong,
+            (float)r.getInt("pcmOneSecLong", (int)getParamValue(slotPrefix + CPK::pcmOneSecLong)));
+        setParamValue(slotPrefix + CPK::pcmOneSecShort,
+            (float)r.getInt("pcmOneSecShort", (int)getParamValue(slotPrefix + CPK::pcmOneSecShort)));
         setParamValue(slotPrefix + CPK::loop,
             r.getBool("loop", getParamValue(slotPrefix + CPK::loop) > CPV::boolThread) ? 1.0f : 0.0f);
         setParamValue(slotPrefix + CPK::lpEnable,
@@ -1413,6 +1515,11 @@ void GuiAdpcmPlus::writeChParams(Io::ParamWriter& writer) {
         w.set("speed", getParamValue(slotPrefix + CPK::speed));
         w.set("pcmOffset", getParamValue(slotPrefix + CPK::pcmOffset));
         w.set("pcmRatio", getParamValue(slotPrefix + CPK::pcmRatio));
+        w.set("pcmTone", getParamValue(slotPrefix + CPK::pcmTone) > CPV::boolThread);
+        w.set("pcmToneFit", (int)getParamValue(slotPrefix + CPK::pcmToneFit));
+        w.set("pcmOneSec", getParamValue(slotPrefix + CPK::pcmOneSec) > CPV::boolThread);
+        w.set("pcmOneSecLong", (int)getParamValue(slotPrefix + CPK::pcmOneSecLong));
+        w.set("pcmOneSecShort", (int)getParamValue(slotPrefix + CPK::pcmOneSecShort));
         w.set("loop", getParamValue(slotPrefix + CPK::loop) > CPV::boolThread);
         w.set("loopPointEnable", getParamValue(slotPrefix + CPK::lpEnable) > CPV::boolThread);
         w.set("loopPointStart", getParamValue(slotPrefix + CPK::lpStart));
@@ -1516,6 +1623,11 @@ void GuiAdpcmPlus::writePcmPlayParams(Io::ParamWriter& writer) {
 	writer.set("pcmOffset", (float)pcmOffsetSlider.getValue());
 	writer.set("speed", (float)speedSlider.getValue());
 	writer.set("pcmRatio", (float)pcmRatioSlider.getValue());
+	writer.set("pcmTone", pcmToneButton.getToggleState());
+	writer.set("pcmToneFit", pcmToneFitSelector.getSelectedId() - 1);
+	writer.set("pcmOneSec", pcmOneSecButton.getToggleState());
+	writer.set("pcmOneSecLong", pcmOneSecLongSelector.getSelectedId() - 1);
+	writer.set("pcmOneSecShort", pcmOneSecShortSelector.getSelectedId() - 1);
 	writer.set("loopPointEnable", loopPointEnableButton.getToggleState());
 	writer.set("loopPointStart", (float)loopPointStartSlider.getValue());
 	writer.set("loopPointEnd", (float)loopPointEndSlider.getValue());
@@ -1654,4 +1766,26 @@ void GuiAdpcmPlus::openTargetsDialog(GuiTargetsDialog::Mode mode)
     };
 
     targetsDialog.open(*this, targetsDialogArea, config);
+}
+
+// 音色モード (4.5.0) では、ループ・ループポイント・ループカウンターが効かない。
+// 端折り方は音色モードのときだけ使える。
+// 1 秒モード (4.5.0) では、ループポイントとループカウンターが効かない (ループは 1 秒ごと)。
+// 音色モードが優先するので、音色モードのあいだは 1 秒モードも使えない
+void GuiAdpcmPlus::updatePcmToneEnabled()
+{
+    const bool tone = pcmToneButton.getToggleState();
+    const bool oneSec = !tone && pcmOneSecButton.getToggleState();
+    const bool loopPoint = !tone && !oneSec;
+
+    pcmToneFitSelector.setEnabledWithLabel(tone);
+    pcmOneSecButton.setEnabled(!tone);
+    pcmOneSecLongSelector.setEnabledWithLabel(oneSec);
+    pcmOneSecShortSelector.setEnabledWithLabel(oneSec);
+    loopButton.setEnabled(!tone);
+    loopPointEnableButton.setEnabled(loopPoint);
+    loopPointStartSlider.setEnabledWithLabel(loopPoint);
+    loopPointEndSlider.setEnabledWithLabel(loopPoint);
+    loopCountSlider.setEnabledWithLabel(loopPoint);
+    loopCountButtons.setEnables(loopPoint);
 }

@@ -37,6 +37,7 @@ void RhythmProcessor::createLayout(juce::AudioProcessorValueTreeState::Parameter
         PrHelper::addLPParameters(layout, padPrefix, padPrefixName);
         PrHelper::addEnvBypassParameters(layout, padPrefix, padPrefixName);
         PrHelper::addOpEnvParameters(layout, padPrefix, padPrefixName);
+        PrHelper::addAttackLevelParameters(layout, padPrefix, padPrefixName);
         PrHelper::addOpPitchEnvParameters(layout, padPrefix, padPrefixName);
         PrHelper::addSsgSwEnv256Parameters(layout, padPrefix, padPrefixName);
         PrHelper::addSsgSwPEnv256Parameters(layout, padPrefix, padPrefixName);

@@ -67,7 +67,10 @@ void SynthVoice::startNote(int midiNote, float velocity, juce::SynthesiserSound*
     beginParamMod(false);
 
     core->noteOn(cyclesPerSecond, velocity, midiNote);
+
 }
+
+
 
 void SynthVoice::beginParamMod(bool isLegato)
 {
@@ -127,6 +130,7 @@ void SynthVoice::stopNote(float, bool allowTailOff)
     {
         activeCore()->m_paramMod.noteOff();
 
+
         m_ssgCore.noteOff();
         m_beepCore.noteOff();
     }
@@ -168,6 +172,7 @@ float SynthVoice::getArpGain() const
 void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples)
 {
     if (!isVoiceActive()) return;
+
 
     float* outL = outputBuffer.getWritePointer(0);
     float* outR = outputBuffer.getWritePointer(1);

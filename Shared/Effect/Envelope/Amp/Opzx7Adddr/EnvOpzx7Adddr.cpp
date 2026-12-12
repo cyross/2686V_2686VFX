@@ -6,8 +6,8 @@
 
 Opzx7Adddr::Opzx7Adddr()
 {
-    auto calcTimeInSecond = [&](int effectiveRate, bool isAttack) -> float {
-        if (effectiveRate >= 60) {
+    auto calcTimeInSecond = [&](int effectiveRate, bool isAttack, bool hw) -> float {
+        if (effectiveRate >= 60 && !hw) {
             // Rate 60以上はほぼ瞬時（1ミリ秒）
             return 0.001f;
         }
@@ -26,9 +26,20 @@ Opzx7Adddr::Opzx7Adddr()
         };
 
     for (int i = 0; i < 64; i++) {
-		timeInSecondsLut[i] = calcTimeInSecond(i, false);
-        attcckTimeInSecondsLut[i] = calcTimeInSecond(i, true);
+		timeInSecondsLut[i] = calcTimeInSecond(i, false, false);
+        attcckTimeInSecondsLut[i] = calcTimeInSecond(i, true, false);
+        timeInSecondsLutHw[i] = calcTimeInSecond(i, false, true);
+        attcckTimeInSecondsLutHw[i] = calcTimeInSecond(i, true, true);
     }
+}
+
+void Opzx7Adddr::setHardwareRates(bool on)
+{
+    if (m_hwRates == on) return;
+
+    m_hwRates = on;
+
+    this->updateIncrements(m_noteNumber);
 }
 
 void Opzx7Adddr::prepare(int posIndex, double sampleRate) {
@@ -75,6 +86,9 @@ void Opzx7Adddr::setParameters(const Opzx7AdddrParams& params) {
     this->m_kor = params.kor;
 
     this->m_bypass = params.bypass;
+
+    this->m_al = std::clamp(params.al, 0.0f, 1.0f);
+    this->m_alEnable = params.alEnable;
 
     if (this->m_curveCore == nullptr) {
         if (this->m_rgEnable)
@@ -272,7 +286,7 @@ void Opzx7Adddr::updateIncrements(int noteNumber)
 
                 // DAW向け安全装置: RRが0（baseRateが1）の場合でも、永遠に鳴り止まないのを防ぐため
                 // ゆっくり（約5秒）減衰して消えるようにする。
-                if (regVal <= 1 && isRR) {
+                if (regVal <= 1 && isRR && !m_hwRates) {
                     return 1.0f / (Global::RateMaxSeconds::reg * (float)m_sampleRate);
                 }
 
@@ -281,7 +295,7 @@ void Opzx7Adddr::updateIncrements(int noteNumber)
                 int effectiveRate = (int)((float)regVal * 63.0 / (float)regMax) + ksrValue;
                 if (effectiveRate > 63) effectiveRate = 63;
 
-                float timeInSeconds = isAttack ? attcckTimeInSecondsLut[effectiveRate] : timeInSecondsLut[effectiveRate];
+                float timeInSeconds = rateSeconds(effectiveRate, isAttack);
 
                 // 最終的なデクリック保証
                 if (isRR) {
@@ -357,14 +371,14 @@ void Opzx7Adddr::updateIncrements(int noteNumber)
             auto calcRegRate = [&](int regVal, int regMax, int prmIdx, bool isRR, bool isAttack) -> float {
                 if (regVal == 0 && !isRR) return 0.0f;
 
-                if (regVal <= 1 && isRR) {
+                if (regVal <= 1 && isRR && !m_hwRates) {
                     return 1.0f / (Global::RateMaxSeconds::reg * (float)m_sampleRate);
                 }
 
                 int effectiveRate = (int)((float)regVal * 63.0 / (float)regMax) + ksrValue;
                 if (effectiveRate > 63) effectiveRate = 63;
 
-                float timeInSeconds = isAttack ? attcckTimeInSecondsLut[effectiveRate] : timeInSecondsLut[effectiveRate];
+                float timeInSeconds = rateSeconds(effectiveRate, isAttack);
                 float normRate = (float)effectiveRate / 63.0f;
                 float curveFactor = m_curveCore->processAudio(m_positionIndex, (int)CurveParams::Target::RegValue, prmIdx, normRate);
 
@@ -451,8 +465,9 @@ float Opzx7Adddr::advanceEnvelope(float currentLevel)
         case State::Attack:
             currentLevel += m_attackInc;
 
-            if (currentLevel >= 1.0f) {
-                currentLevel = 1.0f;
+            // AL (4.5.0) を使うときは、1.0 ではなく AL で登り終える。登る速さ (AR) は変えない
+            if (currentLevel >= peakLevel()) {
+                currentLevel = peakLevel();
                 m_state = State::Decay;
             }
 
@@ -463,8 +478,18 @@ float Opzx7Adddr::advanceEnvelope(float currentLevel)
             // DR(Decay Rate)が0の時は、減衰せずに1.0を永遠に維持する
             if (m_zeroDecay)
             {
-                currentLevel = 1.0;
+                currentLevel = m_alEnable ? m_al : 1.0f;
                 m_state = State::Sustain;
+            }
+            // AL (4.5.0) が D1L より低いときは、D1R の速さで D1L まで上がる
+            else if (m_alEnable && currentLevel < limitLevel) {
+                if (m_decayDec > 0.0f) {
+                    currentLevel += m_decayDec;
+                    if (currentLevel >= limitLevel) {
+                        currentLevel = limitLevel;
+                        m_state = State::Sustain;
+                    }
+                }
             }
             else if (currentLevel > limitLevel) {
                 if (m_decayDec > 0.0f) {
@@ -543,12 +568,12 @@ float Opzx7Adddr::advanceEnvelope(float currentLevel)
                 (int)CurveParams::TargetAmpEnv::Ar,
                 this->m_phaseProgress);
 
-            outLevel = this->m_attackStartLevel + (1.0f - this->m_attackStartLevel) * y;
+            outLevel = this->m_attackStartLevel + (peakLevel() - this->m_attackStartLevel) * y;
 
             if (this->m_phaseProgress >= 1.0f) {
                 this->m_phaseProgress = 0.0f; // Decayに向けて確実に進行度を0にリセット！
                 this->m_state = State::Decay;
-                outLevel = 1.0f;
+                outLevel = peakLevel();
             }
 
             return outLevel;
@@ -559,12 +584,13 @@ float Opzx7Adddr::advanceEnvelope(float currentLevel)
                 this->m_state = State::Sustain;
                 this->m_phaseProgress = 0.0f;
 
-                return 1.0f;
+                return peakLevel();
             }
 
-            totalDecayRange = 1.0f - limitLevel;
+            // AL (4.5.0) を使うときは AL から D1L へ。AL が低ければ範囲は負になり、上がっていく
+            totalDecayRange = peakLevel() - limitLevel;
 
-            if (totalDecayRange <= 0.001f) {
+            if (this->m_alEnable ? std::abs(totalDecayRange) <= 0.001f : totalDecayRange <= 0.001f) {
                 this->m_state = State::Sustain;
                 this->m_phaseProgress = 0.0f;
 
@@ -588,7 +614,7 @@ float Opzx7Adddr::advanceEnvelope(float currentLevel)
                 (int)CurveParams::TargetAmpEnv::Dr,
                 this->m_phaseProgress);
 
-            return 1.0f - (y * totalDecayRange); // 1.0 から SL へ向かって減衰
+            return peakLevel() - (y * totalDecayRange); // 1.0 (AL) から SL へ向かって減衰
         case State::Sustain:
             if (this->m_sustainRateDec <= 0.0f || m_sustain <= 0.0001f) {
                 return currentLevel; // 減衰しない場合はそのまま維持

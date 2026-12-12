@@ -97,6 +97,10 @@ public:
     // サスティン (鍵を押しているあいだ保つ区間) の幅。時間ではなく、決まった長さで描く
     static constexpr float sustainWidthPx = 60.0f;
 
+    // AL (4.5.0) を使っているときの、アタックとディケイのいちばん狭い幅。
+    // AR・DR がいちばん速いと幅が 0 になり、AL の角が縦の線に埋もれて見えなくなる
+    static constexpr float attackLevelMinWidthPx = 12.0f;
+
 
     // つまみではなく値で受け取るための束。
     //
@@ -114,6 +118,10 @@ public:
         // リリースを走り終えたあとに保つ値 (Use Endl)
         bool endlEnable = false;
         float endl = 0.0f;
+
+        // アタックが登り着くレベル (USE AL。4.5.0)
+        bool alEnable = false;
+        float al = 1.0f;
     };
 
     struct PitchEnvValues {
@@ -207,6 +215,9 @@ public:
 
     // 絵の中身を変えるたびに進む番号。写す側 (TARGET の大きな枠) が、変わったときだけ写すのに使う
     std::uint32_t revision() const { return m_revision; }
+
+    // いま描いている段の並び (テストが中身を確かめる)
+    const std::vector<PhaseDef>& phases() const { return currentPhases; }
 
     // ほかの絵と同じものを描く (TARGET の大きな枠が、指している小さな枠を写す)
     void copyFrom(const GuiEnvelopeGraph& other)

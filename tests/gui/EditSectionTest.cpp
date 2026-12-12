@@ -15,6 +15,7 @@
 #include "Shared/Core/Gui/GuiColor.h"
 #include "Shared/Gui/Components/Edit/Edit.h"
 #include "Shared/Gui/Components/Edit/TargetsDialog.h"
+#include "Shared/Gui/Components/Edit/OpCopyDialog.h"
 #include "Shared/Gui/Components/Edit/CopyHistory.h"
 #include "./EditorTestAccess.h"
 
@@ -825,4 +826,266 @@ TEST_CASE("RHYTHM: With Note を切っているあいだは、PASTE / CUT / CLEA
 
 	toggle->setToggleState(false, juce::dontSendNotification);
 	if (toggle->onClick) toggle->onClick();
+}
+
+namespace
+{
+	// 窓に出ている複写ダイアログ
+	GuiOpCopyDialog* openCopyDialog(juce::Component& top)
+	{
+		auto found = findAll<GuiOpCopyDialog>(&top, [](GuiOpCopyDialog& d) { return d.isVisible(); });
+
+		return found.empty() ? nullptr : found.back();
+	}
+
+	// 値の幅を持つ (トグルでない) パラメータ。単位 (OP0 など) の頭のもの
+	std::vector<juce::String> unitParams(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix)
+	{
+		std::vector<juce::String> out;
+
+		for (auto* raw : apvts.processor.getParameters())
+		{
+			auto* p = dynamic_cast<juce::RangedAudioParameter*>(raw);
+
+			if (p == nullptr || !p->getParameterID().startsWith(prefix + "_")) continue;
+			if (p->getNumSteps() < 3) continue;
+
+			out.push_back(p->getParameterID());
+		}
+
+		return out;
+	}
+
+	juce::String swapUnit(const juce::String& id, const juce::String& from, const juce::String& to)
+	{
+		auto tokens = juce::StringArray::fromTokens(id, "_", "");
+
+		for (auto& t : tokens) if (t == from) t = to;
+
+		return tokens.joinIntoString("_");
+	}
+
+	void setNorm(juce::AudioProcessorValueTreeState& apvts, const juce::String& id, float v)
+	{
+		apvts.getParameter(id)->setValueNotifyingHost(v);
+	}
+
+	float norm(juce::AudioProcessorValueTreeState& apvts, const juce::String& id)
+	{
+		return apvts.getParameter(id)->getValue();
+	}
+
+	// 外側 (暗くしたところ) を押したことにする
+	void clickOutside(GuiOpCopyDialog& d)
+	{
+		auto src = juce::Desktop::getInstance().getMainMouseSource();
+		const juce::Point<float> pos(2.0f, 2.0f);
+		const auto now = juce::Time::getCurrentTime();
+
+		juce::MouseEvent e(src, pos, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &d, &d, now, pos, now, 1, false);
+
+		d.mouseDown(e);
+	}
+}
+
+TEST_CASE("複写ダイアログ: FM のチャンネルの EDIT から開き、選んだ組でオペレーターを写し、閉じずに知らせる")
+{
+	Env env;
+
+	auto& apvts = env.processor->apvts;
+	int checked = 0;
+
+	for (int i = 0; i < env.tabs().getNumTabs(); ++i)
+	{
+		auto* root = env.openTab(i);
+
+		if (root == nullptr) continue;
+
+		openCategories(env, root, "EDIT");
+
+		auto* btn = findButton(root, GuiOpCopyDialog::showText());
+
+		if (btn == nullptr) continue;
+
+		INFO(env.tabs().getTabNames()[i].toStdString());
+
+		click(*btn);
+
+		auto* dialog = openCopyDialog(env.ed());
+
+		REQUIRE(dialog != nullptr);
+
+		const auto channel = dialog->sourceTarget().channel;
+		const auto numbers = ParamEdit::unitNumbers(dialog->context(), channel, "OP");
+
+		REQUIRE(numbers.size() >= 2);
+
+		// 行はオペレーターの数 - 1。板は窓の中に収まる
+		CHECK(dialog->rowCount() == (int)numbers.size() - 1);
+		CHECK(env.ed().getLocalBounds().contains(dialog->panelBounds()));
+
+		// 何も選ばずに実行しても何も写さない
+		CHECK(dialog->run() == 0);
+
+		const auto first = "OP" + juce::String(numbers[0]);
+		const auto second = "OP" + juce::String(numbers[1]);
+		const auto params = unitParams(apvts, channel + "_" + first);
+
+		REQUIRE_FALSE(params.empty());
+
+		for (const auto& id : params) setNorm(apvts, id, 0.75f);
+		for (const auto& id : params) setNorm(apvts, swapUnit(id, first, second), 0.1f);
+
+		// 1 行目: 1 番目 → 2 番目 (値 2 から順に並ぶ。1 は「-」)
+		dialog->fromBox(0).setSelectedId(2, juce::dontSendNotification);
+		dialog->toBox(0).setSelectedId(3, juce::dontSendNotification);
+
+		click(dialog->runButton());
+
+		for (const auto& id : params)
+		{
+			INFO(id.toStdString());
+			CHECK(norm(apvts, swapUnit(id, first, second)) == doctest::Approx(norm(apvts, id)).epsilon(0.02));
+		}
+
+		// 閉じずに、写し終えたことを知らせる
+		CHECK(dialog->isVisible());
+		CHECK(dialog->message() == I18n::pick(u8"複写が完了しました", u8"Copy completed"));
+
+		click(dialog->closeButton());
+		CHECK_FALSE(dialog->isVisible());
+		CHECK(openCopyDialog(env.ed()) == nullptr);
+
+		++checked;
+	}
+
+	// OPNA / OPN / OPL / OPL3 / OPM / OPZX7
+	if (kRequireAll) CHECK(checked == 6);
+	MESSAGE("複写ダイアログ (EDIT): " << checked << " タブ");
+}
+
+TEST_CASE("複写ダイアログ: 区分の右クリックから開くと、その区分のパラメータだけを写す。外を押すと閉じる")
+{
+	Env env;
+
+	auto& apvts = env.processor->apvts;
+	int checked = 0;
+
+	for (int i = 0; i < env.tabs().getNumTabs(); ++i)
+	{
+		auto* root = env.openTab(i);
+
+		if (root == nullptr) continue;
+
+		// オペレーターの区分を 1 つ選ぶ (中身が 1 つ以上あり、同じオペレーターに区分の外のパラメータもあるもの)
+		for (auto* label : findAll<GuiCategoryLabel>(root))
+		{
+			auto t = ParamEdit::categoryTarget(*label);
+
+			if (!t.unit.startsWith("OP") || t.ids.empty()) continue;
+			if (!GuiOpCopyDialog::available(label->context(), t.channel)) continue;
+
+			const auto numbers = ParamEdit::unitNumbers(label->context(), t.channel, "OP");
+			const auto other = "OP" + juce::String(numbers[0]) == t.unit ? "OP" + juce::String(numbers[1]) : "OP" + juce::String(numbers[0]);
+
+			// 区分の外のパラメータ
+			juce::String outside;
+
+			for (const auto& id : unitParams(apvts, t.prefix()))
+			{
+				if (std::find(t.ids.begin(), t.ids.end(), id) == t.ids.end() && apvts.getParameter(swapUnit(id, t.unit, other)) != nullptr) { outside = id; break; }
+			}
+
+			juce::String inside;
+
+			for (const auto& id : t.ids)
+			{
+				auto* p = dynamic_cast<juce::RangedAudioParameter*>(apvts.getParameter(id));
+
+				if (p != nullptr && p->getNumSteps() >= 3 && apvts.getParameter(swapUnit(id, t.unit, other)) != nullptr) { inside = id; break; }
+			}
+
+			if (outside.isEmpty() || inside.isEmpty()) continue;
+
+			INFO(env.tabs().getTabNames()[i].toStdString() << " / " << t.category.toStdString() << " / " << t.unit.toStdString());
+
+			auto* dialog = GuiOpCopyDialog::open(label->context(), *label, t);
+
+			REQUIRE(dialog != nullptr);
+
+			// 区分を開いたオペレーターが、1 行目の送信元に入っている
+			CHECK(dialog->fromBox(0).getSelectedId() >= 2);
+
+			setNorm(apvts, inside, 0.8f);
+			setNorm(apvts, outside, 0.8f);
+			setNorm(apvts, swapUnit(inside, t.unit, other), 0.05f);
+			setNorm(apvts, swapUnit(outside, t.unit, other), 0.05f);
+
+			for (int id = 2; id < 2 + (int)numbers.size(); ++id)
+			{
+				if (dialog->fromBox(0).getItemText(id - 1) == "OP" + juce::String(other.substring(2).getIntValue() + 1))
+					dialog->toBox(0).setSelectedId(id, juce::dontSendNotification);
+			}
+
+			REQUIRE(dialog->run() == 1);
+
+			CHECK(norm(apvts, swapUnit(inside, t.unit, other)) == doctest::Approx(norm(apvts, inside)).epsilon(0.02));
+			CHECK(norm(apvts, swapUnit(outside, t.unit, other)) == doctest::Approx(0.05f).epsilon(0.02));
+
+			CHECK(dialog->isVisible());
+
+			clickOutside(*dialog);
+			CHECK_FALSE(dialog->isVisible());
+
+			++checked;
+			break;
+		}
+	}
+
+	if (kRequireAll) CHECK(checked == 6);
+	MESSAGE("複写ダイアログ (区分): " << checked << " タブ");
+}
+
+TEST_CASE("複写ダイアログ: ある組の写し先がほかの組の写し元でも、写す前の値が写る")
+{
+	Env env;
+
+	auto& apvts = env.processor->apvts;
+	auto labels = findAll<GuiCategoryLabel>(&env.ed());
+
+	REQUIRE_FALSE(labels.empty());
+
+	const auto& ctx = labels.front()->context();
+
+	// 4 オペレーター以上のチャンネルを 1 つ
+	juce::String channel;
+
+	for (auto* c : { "OPNA", "OPM", "OPN", "OPZX7", "OP24" })
+	{
+		if (ParamEdit::unitNumbers(ctx, c, "OP").size() >= 3) { channel = c; break; }
+	}
+
+	if (channel.isEmpty()) return;
+
+	const auto params = unitParams(apvts, channel + "_OP0");
+
+	REQUIRE_FALSE(params.empty());
+
+	const auto id = params.front();
+
+	setNorm(apvts, id, 0.9f);
+	setNorm(apvts, swapUnit(id, "OP0", "OP1"), 0.5f);
+	setNorm(apvts, swapUnit(id, "OP0", "OP2"), 0.1f);
+
+	ParamEdit::Target t;
+
+	t.scope = ParamEdit::Scope::Unit;
+	t.channel = channel;
+	t.unit = "OP0";
+
+	// OP1 → OP2 と OP0 → OP1。OP2 には OP1 の写す前の値が入る
+	CHECK(ParamEdit::duplicatePairs(ctx, t, { { "OP0", "OP1" }, { "OP1", "OP2" }, { "OP0", "OP0" } }) == 2);
+
+	CHECK(norm(apvts, swapUnit(id, "OP0", "OP1")) == doctest::Approx(norm(apvts, id)).epsilon(0.02));
+	CHECK(norm(apvts, swapUnit(id, "OP0", "OP2")) == doctest::Approx(0.5f).epsilon(0.05));
 }

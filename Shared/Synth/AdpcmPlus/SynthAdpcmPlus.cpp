@@ -9,6 +9,7 @@
 #include "Shared/Generator/Pcm/Adpcm/GenAdpcm.h"
 #include "Shared/Generator/Pcm/Dpcm/GenDpcm.h"
 #include "Shared/Generator/Pcm/Helper/GenPcmHelper.h"
+#include "Shared/Core/Synth/PcmOneSec.h"
 
 void AdpcmPlusCore::prepare(double sampleRate)
 {
@@ -77,6 +78,11 @@ void AdpcmPlusCore::setParameters(const SynthCoreParams& params)
     m_pcmOffset = chipParams.pcm.offset;
     m_pcmRatio = chipParams.pcm.ratio;
     m_speed = chipParams.pcm.speed;
+    m_toneMode = chipParams.pcm.tone;
+    m_toneFit = chipParams.pcm.toneFit;
+    m_oneSec = chipParams.pcm.oneSec;
+    m_oneSecLong = chipParams.pcm.oneSecLong;
+    m_oneSecShort = chipParams.pcm.oneSecShort;
     m_loopPointEnable = chipParams.lp.enable;
     m_lpCount = chipParams.lp.count;
     m_loopPointStart = std::clamp(chipParams.lp.start, 0.0f, 0.999999f);
@@ -153,17 +159,61 @@ void AdpcmPlusCore::followBufferRate(double rate)
 {
     if (rate <= 0.0) return;
 
-    if (m_playRate > 0.0 && rate != m_playRate) {
+    // 音色モードの表を回しているあいだは、位置も進む量も表の上で数えるので直さない
+    if (m_playRate > 0.0 && rate != m_playRate && !usesToneTable()) {
         const double scale = rate / m_playRate;
 
         m_position *= scale;
         m_pitchRatio = (float)(m_pitchRatio * scale);
 
         // 高域カットの上端も進む量で決まる
-        m_noiseReducer.setup(m_sampleRate, m_pitchRatio, m_nrGate, m_nrGateDb, m_nrLpf);
+        m_noiseReducer.setup(m_sampleRate, (float)(m_pitchRatio * m_oneSecScale), m_nrGate, m_nrGateDb, m_nrLpf);
     }
 
     m_playRate = rate;
+}
+
+// 音色モードの表を受け取る (4.5.0)。表は P.OFFSET・P.RATIO で切り出した区間から作る
+void AdpcmPlusCore::acquireToneTable(bool isEncodedMode)
+{
+    if (m_pcm == nullptr) return;
+
+    const double rate = isEncodedMode ? m_pcm->encodedRate : m_pcm->sourceRate;
+    const size_t total = isEncodedMode ? m_pcm->encoded.size() : m_pcm->raw.size();
+
+    if (total == 0) return;
+
+    const size_t start = std::min((size_t)std::max(0.0, (m_pcmOffset / 1000.0) * rate), total - 1);
+    const size_t length = (size_t)std::max(1.0, (double)(total - start) * m_pcmRatio);
+
+    m_toneTable = isEncodedMode
+        ? PcmToneTable::acquire(m_toneFit, m_pcm->encoded.data(), total, start, length, [](int16_t v) { return v / 32768.0f; })
+        : PcmToneTable::acquire(m_toneFit, m_pcm->raw.data(), total, start, length, [](float v) { return v; });
+}
+
+// 音色モードの表を読む (4.5.0)。補間は INTERP のとおり
+float AdpcmPlusCore::readToneTable(bool isEncodedMode)
+{
+    // 押したときにまだ素材が無かった (レガートで音色モードに入ったなど)
+    if (m_toneTable == nullptr) acquireToneTable(isEncodedMode);
+    if (m_toneTable == nullptr) return 0.0f;
+
+    const std::vector<float>& table = *m_toneTable;
+    const double n = (double)PcmToneTable::size;
+
+    m_position = std::fmod(m_position, n);
+
+    if (m_position < 0.0) m_position += n;
+
+    const int i0 = (int)m_position;
+    const auto at = [&table](int i) { return table[(size_t)((i + PcmToneTable::size) % PcmToneTable::size)]; };
+
+    float output = SynthInterp::process(m_interpolationMode, at(i0 - 1), at(i0), at(i0 + 1), at(i0 + 2), (float)(m_position - i0));
+
+    // Raw/BitCrusher のビットリダクションは、素材をそのまま読むときと同じく掛ける
+    if (!isEncodedMode) output = GenPcmHelper::bitReduction(output, m_qualityMode);
+
+    return output;
 }
 
 // MUL/DET・FIX から周波数を決める
@@ -178,9 +228,60 @@ void AdpcmPlusCore::updateFrequency()
     // いま読んでいる素材の標本化周波数)。
     m_pitchRatio = (float)((m_currentFrequency / m_keyRootFreq) * (m_playRate / m_sampleRate));
 
+    // 音色モード (4.5.0)。再生区間を 1 周期として、1 秒に周波数の回数だけ回す。
+    // 間引きは区間全体を 1 周期へ縮め (速さを変えるのと同じ)、スライスは素材の
+    // 速さのまま 1 周期に入る長さだけを頭から使う。区間が 1 周期より短ければ
+    // どちらも引き伸ばす。
+    m_toneCycleFrac = 1.0;
+
+    // 表へ作り直す端折り方では、表を 1 秒に周波数の回数だけ回す
+    if (usesToneTable()) {
+        if (m_currentFrequency > 0.0f) m_pitchRatio = (float)(PcmToneTable::size * m_currentFrequency / m_sampleRate);
+    }
+    else if (m_toneMode && m_pcm != nullptr && m_currentFrequency > 0.0f && m_playRate > 0.0) {
+        const bool encoded = GenPcmHelper::isEncodedMode(m_qualityMode);
+        const double totalSize = (double)(encoded ? m_pcm->encoded.size() : m_pcm->raw.size());
+
+        if (totalSize > 0.0) {
+            double offsetSamples = (m_pcmOffset / 1000.0) * m_playRate;
+
+            if (offsetSamples >= totalSize) offsetSamples = totalSize - 1;
+
+            const double playSize = std::max(1.0, (totalSize - offsetSamples) * m_pcmRatio);
+
+            double cycleSize = playSize;
+
+            if (m_toneFit == 1) cycleSize = std::min(playSize, m_playRate / m_currentFrequency);
+
+            cycleSize = std::max(1.0, cycleSize);
+
+            m_toneCycleFrac = cycleSize / playSize;
+            m_pitchRatio = (float)(cycleSize * m_currentFrequency / m_sampleRate);
+        }
+    }
+
+    // 1 秒モード (4.5.0)。間引き・拡張では、素材を読む量がまとめた分だけ増え・減る。
+    // 音色モードが優先
+    m_oneSecScale = 1.0;
+
+    if (m_oneSec && !m_toneMode && m_pcm != nullptr && m_playRate > 0.0) {
+        const bool encoded = GenPcmHelper::isEncodedMode(m_qualityMode);
+        const double totalSize = (double)(encoded ? m_pcm->encoded.size() : m_pcm->raw.size());
+
+        if (totalSize > 0.0) {
+            double offsetSamples = (m_pcmOffset / 1000.0) * m_playRate;
+
+            if (offsetSamples >= totalSize) offsetSamples = totalSize - 1;
+
+            const double playSize = std::max(1.0, (totalSize - offsetSamples) * m_pcmRatio);
+
+            m_oneSecScale = PcmOneSec::fit(playSize, m_playRate, m_oneSecLong, m_oneSecShort).scale;
+        }
+    }
+
     // QUALITY のノイズリダクション (再生側)。高域カットの上端は、素材が
-    // 出力の 1 標本あたりに進む量 (m_pitchRatio) で決まる。
-    m_noiseReducer.setup(m_sampleRate, m_pitchRatio, m_nrGate, m_nrGateDb, m_nrLpf);
+    // 出力の 1 標本あたりに進む量 (m_pitchRatio。1 秒モードではまとめた分も) で決まる。
+    m_noiseReducer.setup(m_sampleRate, (float)(m_pitchRatio * m_oneSecScale), m_nrGate, m_nrGateDb, m_nrLpf);
 }
 
 void AdpcmPlusCore::noteOn(float freq, float velocity, int midiNote, bool isLegato)
@@ -221,6 +322,12 @@ void AdpcmPlusCore::noteOn(float freq, float velocity, int midiNote, bool isLega
     if (!isLegato) {
         // 再生位置を先頭(オフセット位置)に戻す
         m_position = (m_pcmOffset / 1000.0) * currentBufferRate;
+
+        // 音色モードの表は押したときに受け取り、頭から回す
+        if (usesToneTable()) {
+            acquireToneTable(isEncodedMode);
+            m_position = 0.0;
+        }
         m_hasFinished = false;
         m_isReleased = false;
         m_lpCounter = 0;
@@ -384,7 +491,11 @@ float AdpcmPlusCore::getSample()
     followBufferRate(isEncodedMode ? m_pcm->encodedRate : m_pcm->sourceRate);
 
     // ノイズを出すために、バッファが空でも最後まで通す
-    if (isEncodedMode && !m_pcm->encoded.empty()) {
+    // 音色モードで表へ作り直す端折り方 (4.5.0)。素材の代わりに表を読む
+    if (usesToneTable() && !(isEncodedMode ? m_pcm->encoded.empty() : m_pcm->raw.empty())) {
+        output = readToneTable(isEncodedMode);
+    }
+    else if (isEncodedMode && !m_pcm->encoded.empty()) {
         if (m_hasFinished) return 0.0f;
 
         size_t totalSize = m_pcm->encoded.size();
@@ -401,6 +512,17 @@ float AdpcmPlusCore::getSample()
 
         if (playSize < 1.0) playSize = 1.0;
 
+        // 音色モード (4.5.0)。スライスでは 1 周期に入る長さだけを頭から使う
+        if (m_toneMode) playSize = std::max(1.0, playSize * m_toneCycleFrac);
+
+        // 1 秒モード (4.5.0)。区間を 1 秒の素材にまとめ、その上を進む。
+        // 終わり・ループはこの 1 秒で数え、ループポイントは使わない。音色モードが優先
+        const bool oneSec = m_oneSec && !m_toneMode;
+        const double regionSize = playSize;
+        const PcmOneSec::Fit oneSecFit = PcmOneSec::fit(regionSize, currentBufferRate, m_oneSecLong, m_oneSecShort);
+
+        if (oneSec) playSize = std::max(1.0, currentBufferRate);
+
         double endPosition = offsetSamples + playSize;
         double loopStartPos = offsetSamples + playSize * m_loopPointStart;
         double loopEndPos = offsetSamples + playSize * m_loopPointEnd;
@@ -408,7 +530,7 @@ float AdpcmPlusCore::getSample()
         // =========================================================
         // ループ・終了判定
         // =========================================================
-        if (m_loopPointEnable) {
+        if (m_loopPointEnable && !m_toneMode && !oneSec) {
             if (!m_isReleased && !m_lpDone) {
                 // リリース前：ループポイント間をループ
                 if (m_position >= loopEndPos) {
@@ -427,7 +549,7 @@ float AdpcmPlusCore::getSample()
             else {
                 // リリース後：最後まで再生
                 if (m_position >= endPosition) {
-                    if (m_isLooping) {
+                    if (m_isLooping || m_toneMode) {
                         m_position = offsetSamples + std::fmod(m_position - endPosition, playSize);
                     }
                     else {
@@ -440,7 +562,7 @@ float AdpcmPlusCore::getSample()
         else {
             // 従来の処理
             if (m_position >= endPosition) {
-                if (m_isLooping) {
+                if (m_isLooping || m_toneMode) {
                     m_position = offsetSamples + std::fmod(m_position - endPosition, playSize);
                 }
                 else {
@@ -453,16 +575,25 @@ float AdpcmPlusCore::getSample()
         // =========================================================
         // 補間用の4点インデックス (過去1、現在、未来2) を計算
         // =========================================================
-        int idx_0 = (int)m_position;
+        // 1 秒モードでは、1 秒の素材の上の位置を元の素材の位置へ移して読む
+        bool oneSecSilent = false;
+        const double readPos = oneSec
+            ? offsetSamples + PcmOneSec::map(oneSecFit, m_position - offsetSamples, regionSize, oneSecSilent)
+            : m_position;
+        const bool wrapRead = oneSec ? oneSecFit.repeat : (m_isLooping || m_toneMode);
+        const double readEnd = oneSec ? offsetSamples + regionSize : endPosition;
+        const double readSize = oneSec ? regionSize : playSize;
+
+        int idx_0 = (int)readPos;
         int idx_1 = idx_0 + 1;
         int idx_2 = idx_0 + 2;
         int idx_m1 = idx_0 - 1;
 
         // ループ端の処理 (はみ出した場合はループ先頭/末尾に戻すか、クランプする)
-        if (m_isLooping) {
-            if (idx_m1 < (int)offsetSamples) idx_m1 += (int)playSize;
-            if (idx_1 >= (int)endPosition) idx_1 -= (int)playSize;
-            if (idx_2 >= (int)endPosition) idx_2 -= (int)playSize;
+        if (wrapRead) {
+            if (idx_m1 < (int)offsetSamples) idx_m1 += (int)readSize;
+            if (idx_1 >= (int)readEnd) idx_1 -= (int)readSize;
+            if (idx_2 >= (int)readEnd) idx_2 -= (int)readSize;
         }
         else {
             if (idx_m1 < 0) idx_m1 = 0;
@@ -490,7 +621,7 @@ float AdpcmPlusCore::getSample()
         // =========================================================
         // 補間処理 (Interpolation)
         // =========================================================
-        float frac = (float)(m_position - idx_0);
+        float frac = (float)(readPos - idx_0);
 
         switch (m_interpolationMode) {
         case 0: // 0: Nearest (補間なし・エイリアスノイズが出るオールドスクール)
@@ -537,6 +668,9 @@ float AdpcmPlusCore::getSample()
             break;
         }
         }
+
+        // 1 秒モードの無音: 区間の終わりから 1 秒までは鳴らさない
+        if (oneSecSilent) output = 0.0f;
     }
     else if (!isEncodedMode && !m_pcm->raw.empty()) {
         if (m_hasFinished) return 0.0f;
@@ -555,6 +689,17 @@ float AdpcmPlusCore::getSample()
 
         if (playSize < 1.0) playSize = 1.0;
 
+        // 音色モード (4.5.0)。スライスでは 1 周期に入る長さだけを頭から使う
+        if (m_toneMode) playSize = std::max(1.0, playSize * m_toneCycleFrac);
+
+        // 1 秒モード (4.5.0)。区間を 1 秒の素材にまとめ、その上を進む。
+        // 終わり・ループはこの 1 秒で数え、ループポイントは使わない。音色モードが優先
+        const bool oneSec = m_oneSec && !m_toneMode;
+        const double regionSize = playSize;
+        const PcmOneSec::Fit oneSecFit = PcmOneSec::fit(regionSize, currentBufferRate, m_oneSecLong, m_oneSecShort);
+
+        if (oneSec) playSize = std::max(1.0, currentBufferRate);
+
         double endPosition = offsetSamples + playSize;
         double loopStartPos = offsetSamples + playSize * m_loopPointStart;
         double loopEndPos = offsetSamples + playSize * m_loopPointEnd;
@@ -562,7 +707,7 @@ float AdpcmPlusCore::getSample()
         // =========================================================
         // ループ・終了判定
         // =========================================================
-        if (m_loopPointEnable) {
+        if (m_loopPointEnable && !m_toneMode && !oneSec) {
             if (!m_isReleased && !m_lpDone) {
                 // リリース前：ループポイント間をループ
                 if (m_position >= loopEndPos) {
@@ -581,7 +726,7 @@ float AdpcmPlusCore::getSample()
             else {
                 // リリース後：最後まで再生
                 if (m_position >= endPosition) {
-                    if (m_isLooping) {
+                    if (m_isLooping || m_toneMode) {
                         m_position = offsetSamples + std::fmod(m_position - endPosition, playSize);
                     }
                     else {
@@ -594,7 +739,7 @@ float AdpcmPlusCore::getSample()
         else {
             // 従来の処理
             if (m_position >= endPosition) {
-                if (m_isLooping) {
+                if (m_isLooping || m_toneMode) {
                     m_position = offsetSamples + std::fmod(m_position - endPosition, playSize);
                 }
                 else {
@@ -607,16 +752,25 @@ float AdpcmPlusCore::getSample()
         // =========================================================
         // 補間用の4点インデックス (過去1、現在、未来2) を計算
         // =========================================================
-        int idx_0 = (int)m_position;
+        // 1 秒モードでは、1 秒の素材の上の位置を元の素材の位置へ移して読む
+        bool oneSecSilent = false;
+        const double readPos = oneSec
+            ? offsetSamples + PcmOneSec::map(oneSecFit, m_position - offsetSamples, regionSize, oneSecSilent)
+            : m_position;
+        const bool wrapRead = oneSec ? oneSecFit.repeat : (m_isLooping || m_toneMode);
+        const double readEnd = oneSec ? offsetSamples + regionSize : endPosition;
+        const double readSize = oneSec ? regionSize : playSize;
+
+        int idx_0 = (int)readPos;
         int idx_1 = idx_0 + 1;
         int idx_2 = idx_0 + 2;
         int idx_m1 = idx_0 - 1;
 
         // ループ端の処理 (はみ出した場合はループ先頭/末尾に戻すか、クランプする)
-        if (m_isLooping) {
-            if (idx_m1 < (int)offsetSamples) idx_m1 += (int)playSize;
-            if (idx_1 >= (int)endPosition) idx_1 -= (int)playSize;
-            if (idx_2 >= (int)endPosition) idx_2 -= (int)playSize;
+        if (wrapRead) {
+            if (idx_m1 < (int)offsetSamples) idx_m1 += (int)readSize;
+            if (idx_1 >= (int)readEnd) idx_1 -= (int)readSize;
+            if (idx_2 >= (int)readEnd) idx_2 -= (int)readSize;
         }
         else {
             if (idx_m1 < 0) idx_m1 = 0;
@@ -644,7 +798,7 @@ float AdpcmPlusCore::getSample()
         // =========================================================
         // 補間処理 (Interpolation)
         // =========================================================
-        float frac = (float)(m_position - idx_0);
+        float frac = (float)(readPos - idx_0);
 
         switch (m_interpolationMode) {
         case 0: // 0: Nearest (補間なし・エイリアスノイズが出るオールドスクール)
@@ -691,6 +845,9 @@ float AdpcmPlusCore::getSample()
             break;
         }
         }
+
+        // 1 秒モードの無音: 区間の終わりから 1 秒までは鳴らさない
+        if (oneSecSilent) output = 0.0f;
 
         // Raw/BitCrusher モード時のビットリダクション
         output = GenPcmHelper::bitReduction(output, m_qualityMode);

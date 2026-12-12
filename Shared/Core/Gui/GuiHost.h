@@ -6,13 +6,16 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 
 #include "./GuiToggleAlign.h"
 #include "./GuiLiveGraph.h"
 #include "./GuiParamTouch.h"
 #include "../Synth/WtModWave.h"
+#include "../Synth/WtPlusWave.h"
 #include "../Synth/StepTable.h"
 #include "../Synth/StepTableUndo.h"
+#include "../Processor/ProcessorPattern.h"
 #include "../Synth/LevelMeterFeed.h"
 #include "../Synth/StageProbe.h"
 #include "../Io/IoPathRoot.h"
@@ -58,6 +61,9 @@ struct GuiStageInfo
 
     // 鳴らしている音源が持っている、入れ切りできるまとまり (StageSwitch::Module)
     StageSwitch::Mask modules = 0;
+
+    // アルゴリズムで出力へ届かない FM のオペレーター (4.5.0)。窓では作らない
+    std::array<bool, StageProbe::maxOps> opUnused{};
 
     // RHYTHM のパッドの鍵
     std::array<int, StageProbe::maxOps> padNotes{};
@@ -110,6 +116,7 @@ public:
     juce::String defaultSsgSwEnvParamDir;
     juce::String defaultDetuneParamDir;
     juce::String defaultUnisonParamDir;
+    juce::String defaultAlgMatrixParamDir; // ALG/FB (アルゴリズムマトリックス) のファイル
 
     // 読み込める音声ファイルの形式
     juce::AudioFormatManager formatManager;
@@ -132,12 +139,20 @@ public:
     // 持つと数が膨大になるため、ここが持って state へ書く。
     StepTableStore stepTables;
 
+    // エンベロープ・シーケンサーのパターン (4.5.0)。区分の組ごとの値と、組の切り替え。
+    // 段の表 (stepTables) を指すので、そのあとに置く (先に壊れる)
+    PatternStore patterns;
+
     // 段の表の書き換えを Undo に載せるための、最後に載せた中身 (GuiStepTableUndo)
     StepTableUndo::History stepTableHistory;
 
-    // トグルボタンの並べ方。ToggleAlign::Centred で従来どおり行の真ん中、
-    // ToggleAlign::Left で左端へ寄せる。見た目だけの話で、音には影響しない。
-    int toggleAlign = ToggleAlign::Centred;
+    // トグルボタンの並べ方。ToggleAlign::Centred で行の真ん中、
+    // ToggleAlign::Left で左端へ寄せる (4.5.0 から既定)。見た目だけの話で、音には影響しない。
+    int toggleAlign = ToggleAlign::Left;
+
+    // SETTINGS の大区分のうち、開いているものの名前 (4.5.0)。言語を切り替えると SETTINGS は
+    // 作り直されるので、開閉はここに持って引き継ぐ。設定ファイルには書かない
+    std::set<juce::String> settingsOpenCategories;
 
     // FM のレジスタの AR / DR / SR / RR / SL / TL を、98 の N88-BASIC(86) と
     // 同じ向き (大小を逆にした値) で見せるか。見た目だけの話で、パラメータの
@@ -192,7 +207,7 @@ public:
     bool stageLengthDotted = false;
     int stageMidiNote = 60;           // C3
     int stageCycles = 1;              // 枠の幅 (周期の数の選択肢の番号)
-    int stageFps = 30;                // 再生の 1 秒あたりのコマ数 (15 / 30 / 60 / 120)
+    int stageFps = 30;                // 再生の 1 秒あたりのコマ数 (15 / 30 / 60 / 120 / 240。240 は 4.5.0)
     bool stageLoop = true;            // 再生を最後まで行ったら頭へ戻るか
     bool stageReleaseTail = true;     // 最後に離したあとの余韻 (リリース) まで作るか。切ると打鍵の並びの長さで切る
     int stageBeatDiv = 4;             // 1 小節の拍の音符 (4 = 4 分音符, 8 = 8 分音符)
@@ -208,8 +223,33 @@ public:
     // 生成過程プレビューの窓を必ず最前面にする (SETTINGS。4.4.1。既定は切)
     bool stageAlwaysOnTop = false;
 
+    // 生成過程プレビューを作り終えたら、すぐに再生する (SETTINGS。4.5.0。既定は入 = これまでどおり)。
+    // 切ると、作り終えたところで頭のコマに止めておく
+    bool stageAutoPlay = true;
+
+    // 生成過程プレビューの窓の壁紙 (SETTINGS。4.5.0)。並べ方はプラグインの画面の壁紙と同じ
+    // (0=Stretch, 1=Fill, 2=Fit, 3=Original)。空なら壁紙を出さない
+    juce::String stageWallpaperPath;
+    int stageWallpaperMode = 0;
+
+    // 3D 波形表示の窓の壁紙 (SETTINGS。4.5.0)。並べ方はプラグインの画面の壁紙と同じ。空なら出さない
+    juce::String wave3dWallpaperPath;
+    int wave3dWallpaperMode = 0;
+
+    // 生成過程プレビューの枠の描画 (4.5.0。Wave3DStyle の番号。0=2D, 1=ウォーターフォール, 2=3D オシロ)
+    int stageDrawStyle = 0;
+
+    // 非表示にした枠 (4.5.0。GuiGroupFolds)。タブ (GuiGroupFoldKey) ごとに、隠した枠の
+    // 名前を | でつないで持つ。設定ファイルへ保存する
+    std::map<juce::String, juce::String> hiddenGroups;
+
     // パラメータを触った履歴。自動生成が見る (ParamTouchWatch が書く)
     ParamTouchLog paramTouches;
+
+    // 0 より大きいあいだは、生成過程プレビューを作らない (4.5.0)。ファイルブラウザーが
+    // パラメータファイルを 1 件ずつ当ててプレビューを作っているあいだ、プロセッサの状態は
+    // 当てたファイルのもので、ユーザーの音ではないため。メッセージスレッドだけが触る
+    int stagePreviewHold = 0;
 
     // 起動してから、生成過程プレビューの窓を自動生成で開いたか。保存しない。
     // 起動して最初に開いたときは、触った履歴が無くても (初期値のままでも) 作る
@@ -229,7 +269,9 @@ public:
     int browserMidiNote = 60;         // C3
     int browserCycles = 1;            // 生成周期 (枠に何周期ぶんを出すか。GuiStageWave::cycleChoices の番号)
     float browserZoom = 1.0f;         // 表示倍率 (x0.1〜x32。GuiZoom::choices の値)
-    int browserFps = 30;              // 再生の 1 秒あたりのコマ数 (15 / 30 / 60 / 120)
+    int browserFps = 30;              // 再生の 1 秒あたりのコマ数 (15 / 30 / 60 / 120 / 240。240 は 4.5.0)
+    int browserDrawStyle = 0;         // 行のプレビューの描画 (4.5.0。Wave3DStyle の番号。0=2D)
+    int browserRowHeight = 85;        // 行の高さ (4.5.0。ピクセル。85 が「中」= GuiParamBrowser::rowHeightMedium)
 
     // フォルダを開いたとき、プレビューが揃っていなければ全部を作る (SETTINGS)。既定は切
     bool browserAutoGenerate = false;
@@ -305,6 +347,14 @@ public:
     // メッセージスレッドから呼ぶこと。音源を持たないプラグインは nullptr を返す。
     virtual std::unique_ptr<GuiStageRig> createStageRig(double sampleRate, StageSwitch::Mask off,
         bool noModulation, int voices) = 0;
+
+    // 3D 波形表示 (4.5.0) のウェーブテーブルが読む、WT+ の 32 スロット。
+    // WT+ を持たないプラグインは nullptr のまま。メッセージスレッドから読むこと
+    virtual const WtPlusWaveSlots* wtPlusWaveSlotsForView() const { return nullptr; }
+
+    // 同じくウェーブテーブルが読む、ADPCM+ のスロットの素材 (読み込んだままのもの)。
+    // rate は素材の標本化周波数。ADPCM+ を持たないプラグインは nullptr のまま
+    virtual const std::vector<float>* adpcmPlusSampleForView(int slot, double& rate) const { (void)slot; rate = 0.0; return nullptr; }
 };
 
 // プリセット / チャンネルパラメータを読み書きするあいだ置いておく。

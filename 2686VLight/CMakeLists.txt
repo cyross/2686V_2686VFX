@@ -151,6 +151,8 @@ set(OPZX7_GUI_FILES
     "Source/Gui/Opzx7/GuiOpzx7Values.h"
     "Source/Gui/Opzx7/GuiOpzx7.h"
     "Source/Gui/Opzx7/GuiOpzx7.cpp"
+    "Source/Gui/Opzx7/GuiOpzx7Load.h"
+    "Source/Gui/Opzx7/GuiOpzx7Load.cpp"
 )
 
 set(SSG_GUI_FILES

@@ -14,6 +14,9 @@ private:
 	std::array<float, 17> mulScales;
 
 	int detune;
+
+	// SETTINGS の「FM のレートと DT を実機の値にする」(4.5.0)。入っていれば DT1 を実機の向きと Hz で足す
+	bool hardwareDt = false;
 	float realDetune;
 	int detune2;
 	float realDetune2;
@@ -23,5 +26,6 @@ public:
 	OpmDetune();
 
 	void setParameters(const OpmDetuneParams& params);
+	void setHardwareDt(bool on) { hardwareDt = on; }
 	float noteOn(float baseFreq) const;
 };

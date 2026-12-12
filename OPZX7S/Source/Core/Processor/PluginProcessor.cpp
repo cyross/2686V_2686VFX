@@ -101,7 +101,11 @@ AudioPlugin2686V::AudioPlugin2686V()
     pPitchResetOnLegato = apvts.getRawParameterValue(CPK::Midi::pitchResetOnLegato);
     pFixedVelocity = apvts.getRawParameterValue(CPK::Midi::fixedVelocity);
 
+    // パターン (4.5.0)。音源の init (パラメータのポインタを引く) より前に、区分を集めておく
+    patterns.attach(apvts, stepTables);
+
     prOpzx7.init(apvts, modWaveSlots, stepTables);
+    prOpzx7.setCpuLoad(&opzx7Load);
     prFx.init(apvts);
     prCurve.init(apvts);
     m_curveCore.setParameters(prCurve.m_curveParams);
@@ -111,6 +115,7 @@ AudioPlugin2686V::AudioPlugin2686V()
         auto voice = new SynthVoice();
 
         voice->prepare(44100.0);
+        voice->setGpu(&m_opzx7Gpu, i);
         voice->setCurveCore(&m_curveCore);
         m_synth.addVoice(voice);
     }
@@ -120,6 +125,9 @@ AudioPlugin2686V::AudioPlugin2686V()
     m_curveCore.bakeCurves();
 
     formatManager.registerBasicFormats();
+    // 声を CPU スレッドで分けて鳴らす (4.5.0)。働き手は prepareToPlay で用意する
+    m_synth.voiceThreads = &m_voiceThreads;
+
     loadStartupSettings();
 }
 
@@ -191,6 +199,39 @@ void AudioPlugin2686V::prepareToPlay(double sampleRate, int samplesPerBlock)
     }
 
     prFx.prepare(sampleRate);
+
+    // 声を CPU スレッドで分けて鳴らす (4.5.0)。入れているときだけ、働き手のスレッドを用意する
+    m_voiceThreads.reserveVoices(m_synth.getNumVoices());
+    m_voiceThreads.setThreads(voiceThreadsSetting.threads(VoiceThreads::hardwareThreads()), samplesPerBlock);
+
+    // GPU (4.5.0)。入れているときだけ用意し、出力の遅れをホストへ知らせる。
+    // 切っているときは GPU のメモリーを取らない (プラグインをいくつ立てても GPU を食わない)
+    if (opzx7Load.useGpu())
+        m_opzx7Gpu.prepare(sampleRate, samplesPerBlock, m_synth.getNumVoices());
+    else
+        m_opzx7Gpu.release();
+
+    setLatencySamples(opzx7Load.useGpu() && m_opzx7Gpu.ready() ? m_opzx7Gpu.latencySamples() : 0);
+}
+
+void AudioPlugin2686V::syncVoiceThreads()
+{
+    // まだ prepareToPlay が来ていなければ、そこでそろえる
+    if (getBlockSize() <= 0) return;
+
+    m_voiceThreads.reserveVoices(m_synth.getNumVoices());
+    m_voiceThreads.setThreads(voiceThreadsSetting.threads(VoiceThreads::hardwareThreads()), getBlockSize());
+}
+
+void AudioPlugin2686V::syncOpzx7Gpu()
+{
+    // 鳴らしながら入れたときは、オーディオを止めているあいだに用意する。
+    // 切ったときは、次のブロックで GPU の声を止めて遅れを 0 に戻す (用意したものは次の prepareToPlay で放す)
+    if (!opzx7Load.useGpu() || m_opzx7Gpu.ready() || getSampleRate() <= 0.0 || getBlockSize() <= 0) return;
+
+    suspendProcessing(true);
+    m_opzx7Gpu.prepare(getSampleRate(), getBlockSize(), m_synth.getNumVoices());
+    suspendProcessing(false);
 }
 
 // ============================================================================
@@ -214,6 +255,11 @@ void AudioPlugin2686V::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
 
     // DAW の再生を止めたら、TAP SEQUENCER を開始前へ戻す。鍵を見る前に
     stepTables.followTransport(getPlayHead());
+
+    // パターン (4.5.0)。使う組の値を音の側へ写す。組を切り替えて RESET TO CHANGE が
+    // 入っていれば、鳴っている音の UNISON の ARP を頭から始め直す
+    patterns.process();
+    m_synth.restartArps(patterns.restartSum(EnvPattern::unison));
     auto totalNumInputChannels  = getTotalNumInputChannels();
     auto totalNumOutputChannels = getTotalNumOutputChannels();
 
@@ -292,6 +338,8 @@ void AudioPlugin2686V::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     m_currentParams.pitchResetOnLegato = ptResetOnLegato;
 
     m_currentParams.liveDetune = liveDetune;
+    m_currentParams.fmHwValues = fmHwValues;
+    m_currentParams.polyphony = opzx7Load.polyphonyMax();
 
     float fixedVelocity = PrHelper::getFloat(pFixedVelocity);
 
@@ -310,8 +358,23 @@ void AudioPlugin2686V::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     // 画面から新しい枠が出ていたら持ち替える。中身のコピーはしない。
     m_curveCore.acquireForAudio();
 
+    // GPU で鳴らすか (4.5.0)。入り切りしたら鳴っている音を止め、出力の遅れをホストへ知らせ直す
+    const bool useGpu = opzx7Load.useGpu() && m_currentParams.mode == OscMode::OPZX7;
+
+    if (m_opzx7Gpu.beginBlock(useGpu, buffer.getNumSamples()))
+    {
+        for (int i = 0; i < m_synth.getNumVoices(); ++i) {
+            if (auto* voice = m_synth.getVoice(i)) voice->stopNote(0.0f, false);
+        }
+
+        setLatencySamples(m_opzx7Gpu.active() ? m_opzx7Gpu.latencySamples() : 0);
+    }
+
     // シンセの発音
     m_synth.renderNextBlock(buffer, midiMessages, 0, buffer.getNumSamples());
+
+    // GPU で鳴らした声を足す。入れているあいだは、CPU の声も同じだけ遅らせて揃える
+    m_opzx7Gpu.endBlock(buffer);
 
     // 再生ランプ用に、音が出ているかを見る。FX を通す前の、音源そのものの音。
     {
@@ -566,6 +629,9 @@ void AudioPlugin2686V::setPresetToXml(std::unique_ptr<juce::XmlElement>& xml)
 
     // 段の表 (SSG SW AMP / PITCH ENV[256] など)
     StepTableIo::write(stepTables, *xml);
+
+    // パターン (4.5.0)。組ごとの値
+    patterns.write(*xml);
 };
 
 void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlState)
@@ -574,7 +640,10 @@ void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlSt
     {
         // 段の表 (SSG SW AMP / PITCH ENV[256] など)。3.6.3 までの [11] と 6 段は [256] へ写す。
         // 表はパラメータではないので、APVTS へ渡す前に読んで外しておく。
+        // パターン (4.5.0)。組の表を作ってから表を読み、組の写しを読む
+        patterns.prepareTables(*xmlState);
         StepTableIo::read(stepTables, *xmlState);
+        patterns.read(*xmlState);
         StepEnvLegacy::convertState(*xmlState, stepTables, StepEnvLegacy::ssgSwEnv);
         StepEnvLegacy::convertState(*xmlState, stepTables, StepEnvLegacy::ssgSwPEnv);
         StepEnvLegacy::convertSixStep(*xmlState, stepTables);
@@ -583,11 +652,15 @@ void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlSt
         ParamEnvLegacy::convertState(*xmlState, stepTables);
 
         while (auto* tables = xmlState->getChildByName(StepTableIo::xmlTag)) xmlState->removeChildElement(tables, true);
+        while (auto* pats = xmlState->getChildByName(PatternStore::xmlTag)) xmlState->removeChildElement(pats, true);
 
         // パラメータ復帰 (書かれていないものは初期値へ戻す)
         fillMissingParamsWithDefaults(*xmlState);
 
         apvts.replaceState(juce::ValueTree::fromXml(*xmlState));
+
+        // パターン (4.5.0)。戻した APVTS (いま選んでいる組) を組の写しへ
+        patterns.settle();
         stateLoads.fetch_add(1, std::memory_order_release); // 画面が畳み具合などを当て直す (GuiGroupFolds)
 
         // メタデータ復帰
@@ -860,6 +933,7 @@ bool AudioPlugin2686V::loadEnvironment(const juce::File& file, bool tellIfLegacy
     EnvironmentReader visit{ *reader };
 
     visitEnvironment(visit);
+    opzx7Load.clamp(); // OPZX7 の処理の重さの設定。選べない値は既定へ戻す
 
     // ファイルから来た値は画面の制限を通っていない。音に直に掛かるものと
     // 表を引くものだけ、ここで妥当な範囲へ丸める。
@@ -877,6 +951,10 @@ bool AudioPlugin2686V::loadEnvironment(const juce::File& file, bool tellIfLegacy
 
     // 読んだ言語を画面へ映す
     applyLanguage();
+
+    // 声を CPU スレッドで分けて鳴らす (4.5.0)。選べない数は寄せてから映す
+    voiceThreadsSetting.clamp(VoiceThreads::hardwareThreads());
+    syncVoiceThreads();
 
     // 内部変数の更新
     if (juce::File(defaultSampleDir).isDirectory()) {
@@ -1134,6 +1212,19 @@ void AudioPlugin2686V::loadStartupSettings()
         defaultWtModParamDir = newWtModParamDir.getFullPathName();
     }
 
+    // ALG/FB (アルゴリズムマトリックス) のファイル (4.5.0)
+    if (defaultAlgMatrixParamDir.isEmpty() || !juce::File(defaultAlgMatrixParamDir).isDirectory())
+    {
+        auto newAlgMatrixParamDir = pluginDir.getChildFile(Io::Folder::algMatrixParam);
+
+        // 存在していなければ作成
+        if (!newAlgMatrixParamDir.exists()) {
+            newAlgMatrixParamDir.createDirectory();
+        }
+
+        defaultAlgMatrixParamDir = newAlgMatrixParamDir.getFullPathName();
+    }
+
     if (defaultColorSettingDir.isEmpty() || !juce::File(defaultColorSettingDir).isDirectory())
     {
         auto newColorSettingDir = pluginDir.getChildFile(Io::Folder::colorSetting);
@@ -1279,6 +1370,9 @@ void AudioPlugin2686V::initPreset()
     // 段の表 (SSG SW AMP / PITCH ENV[256] など) も初期の値へ
     stepTables.resetAll();
 
+    // パターン (4.5.0) の組も初期値へ
+    patterns.reset();
+
     // 2. メタデータのリセット
     presetName = PresetValue::MetaData::Initial::name;
     presetAuthor = PresetValue::MetaData::Initial::author;
@@ -1311,6 +1405,9 @@ void AudioPlugin2686V::initParams(const juce::String& code)
     stepTables.forEach([&code](const juce::String& key, StepTable& table) {
         if (key.startsWith(code)) table.reset();
     });
+
+    // パターン (4.5.0) の組も、このチャンネルのぶんを初期値へ
+    patterns.reset(code);
 
     if (code == "OPZX7_") {
         for (int i = 0; i < Opzx7PrValue::ops; i++) {
@@ -1842,7 +1939,7 @@ std::unique_ptr<GuiStageRig> AudioPlugin2686V::createStageRig(double sampleRate,
     rig->prepareSynth(voices, sampleRate, noModulation, [this, sampleRate](SynthVoice& voice) { prepareRenderVoice(voice, sampleRate); });
 
     rig->dac = nullptr;
-    rig->headroom = useHeadroom ? headroomGain : 1.0f;
+    rig->setHeadroom(useHeadroom, headroomGain, off);
     rig->apvts = &apvts;
 
     rig->fx.init(apvts);

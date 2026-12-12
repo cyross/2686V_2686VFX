@@ -30,8 +30,13 @@ struct Opzx7RgAdssr
 	int tl = 0;
 };
 
+namespace Opzx7Gpu { class Engine; }
+
 class Opzx7Adddr
 {
+	// GPU で鳴らすとき (4.5.0)。増分と状態を写す。State の並び (Idle = 0 ...) を GPU の側も使う
+	friend class Opzx7Gpu::Engine;
+
 	enum class State { Idle, Attack, Decay, Sustain, Release, Size };
 	State m_state = State::Idle;
 
@@ -48,6 +53,21 @@ class Opzx7Adddr
 	std::array<float, 64> timeInSecondsLut;
 	std::array<float, 64> attcckTimeInSecondsLut;
 
+	// SETTINGS の「FM のレートと DT を実機の値にする」を入れたときの表 (4.5.0)。
+	// 実効レート 60 以上も同じ式を続ける (従来は 0.001 秒で打ち切り、56〜59 より遅くなっていた)。
+	std::array<float, 64> timeInSecondsLutHw;
+	std::array<float, 64> attcckTimeInSecondsLutHw;
+
+	// 入っていれば、上の表を使い、RR 0・1 の 5 秒の決め打ちもやめて式どおりにする
+	bool m_hwRates = false;
+
+	float rateSeconds(int effectiveRate, bool isAttack) const
+	{
+		if (m_hwRates) return isAttack ? attcckTimeInSecondsLutHw[(size_t)effectiveRate] : timeInSecondsLutHw[(size_t)effectiveRate];
+
+		return isAttack ? attcckTimeInSecondsLut[(size_t)effectiveRate] : timeInSecondsLut[(size_t)effectiveRate];
+	}
+
 	bool m_ksEn = false;
 	Opzx7AdddrKeyScaleMode m_ksMode = Opzx7AdddrKeyScaleMode::MA7;
 	KSMa7 m_ksMA7;
@@ -58,6 +78,12 @@ class Opzx7Adddr
 	bool m_xof = false;
 	bool m_kor = false;
 	bool m_bypass = false;
+
+	// アタックが登り着くレベル (AL。4.5.0)。USE AL が切のあいだは 1.0
+	float m_al = 1.0f;
+	bool m_alEnable = false;
+
+	float peakLevel() const { return m_alEnable ? m_al : 1.0f; }
 
 	double m_sampleRate = 44100.0; // DAW Host Sample Rate
 
@@ -123,12 +149,15 @@ class Opzx7Adddr
 	float liveTarget() const
 	{
 		switch (m_state) {
-		case State::Attack: return 1.0f;
+		case State::Attack: return peakLevel();
 		case State::Decay: return m_sustain;
 		default: return 0.0f;
 		}
 	}
 public:
+	// SETTINGS の「FM のレートと DT を実機の値にする」(4.5.0)。変わったら増減量を作り直す
+	void setHardwareRates(bool on);
+
 
 	// 押したときに TL で下げた量 (dB)。KSL は含まない。TL ENV がこれを
 	// 段の TL に置き換えるのに使う。バイパスのあいだは 0。

@@ -117,6 +117,14 @@ namespace Opzx7GuiText
 			static inline const juce::String PcmOffset = u8"P.OFFSET";
 			static inline const juce::String PcmRatio = u8"P.RATIO";
 			static inline const juce::String loopPointEnable = u8"Loop Point Enable";
+
+			// PCM の等速・音色モード (4.5.0)
+			static inline const I18n::Text pcmFixedSpeed{ u8"等速", u8"Fixed speed" };
+			static inline const I18n::Text pcmTone{ u8"音色モード", u8"Tone mode" };
+			static inline const I18n::Text pcmToneFit{ u8"端折り方", u8"Fit" };
+			static inline const I18n::Text pcmOneSec{ u8"1秒モード", u8"1 sec mode" };
+			static inline const I18n::Text pcmOneSecLong{ u8"長いとき", u8"If longer" };
+			static inline const I18n::Text pcmOneSecShort{ u8"短いとき", u8"If shorter" };
 			static inline const juce::String loopPointStart = u8"LP.START";
 			static inline const juce::String loopPointEnd = u8"LP.END";
 			static inline const juce::String RgEn = u8"Register Mode";
@@ -125,11 +133,18 @@ namespace Opzx7GuiText
 			static inline const juce::String xof = u8"XOF";
 			static inline const juce::String kor = u8"KOR";
 			static inline const juce::String bypass = u8"Bypass";
+
+			// アタックが登り着くレベル (4.5.0)
+			static inline const juce::String alParts = u8"AL";
+			static inline const juce::String useAl = u8"USE AL";
+			static inline const juce::String al = u8"AL";
 		}
 	}
 
 	namespace Utility
 	{
+		// アルゴリズムマトリックスのダイアログを開く (4.5.0)
+		static inline const I18n::Text algMatrixEdit{ u8"編集", u8"Edit" };
 		static inline const juce::String bcLevel = u8"Level -> All Ch";
 		static inline const juce::String opLfoFileImport = u8"[IM]OP LFO";
 		static inline const juce::String opLfoFileExport = u8"[EX]OP LFO";

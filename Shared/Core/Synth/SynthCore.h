@@ -140,6 +140,9 @@ public:
     virtual int stageOpCount() const { return 0; }
     virtual StageSwitch::Mask stageModules() const { return 0; }
 
+    // そのオペレーターが出力へ届くか (4.5.0)。届かないものは窓で作らない
+    virtual bool stageOpUsed(int /*op*/) const { return true; }
+
     // 1 サンプルぶん書く。ユニゾンは 1 本目だけ
     void probeWrite(float coreValue)
     {

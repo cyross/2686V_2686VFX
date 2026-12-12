@@ -15,7 +15,8 @@ class GuiSettings : public GuiBase
 {
     juce::Font toggleFont = juce::Font(juce::FontOptions(16.0f));
 
-    GuiGroup mainGroup;
+    // 縦にスクロールする (4.5.0)。中身は contentCanvas に載せる
+    GuiScrollGroup mainGroup;
 
     // 画面に出す文字列の言語
     GuiComboBox languageSelector;
@@ -24,7 +25,22 @@ class GuiSettings : public GuiBase
     GuiComboBox uiScaleSelector;
     GuiComboBox fileFormatSelector;
 
+    // 大区分をすべて開く「<>」・閉じる「><」(4.5.0)。出力ファイル形式の右に置く
+    GuiTextButton openAllMajorsBtn;
+    GuiTextButton closeAllMajorsBtn;
+    void setAllMajorsOpen(bool open);
+
     NormalSeparator separator1;
+
+    // 大区分 (4.5.0)。閉じた状態で始める
+    GuiCategoryLabel wallpaperMajorCat;
+    GuiCategoryLabel displayMajorCat;
+    GuiCategoryLabel headroomMajorCat;
+    GuiCategoryLabel fmMajorCat;
+    GuiCategoryLabel fpsMajorCat;
+    GuiCategoryLabel browserMajorCat;
+    GuiCategoryLabel stageMajorCat;
+    GuiCategoryLabel wave3dMajorCat;
 
     // 壁紙のファイルパス
     GuiLabel wallpaperLabel;
@@ -39,11 +55,9 @@ class GuiSettings : public GuiBase
     // 3: Original
     GuiComboBox wallpaperModeSelector;
 
-    NormalSeparator separator2;
-
     // Directories
     // 17 行あって画面を占めるので、まとめて畳めるようにしている。
-    // 見出しはカテゴリラベルを流用するが、板は敷かない。
+    // 見出しはほかと同じ大区分 (4.5.0)
     GuiCategoryLabel dirCat;
     GuiLabel sampleDirLabel;
     GuiLabel sampleDirPathLabel;
@@ -113,8 +127,6 @@ class GuiSettings : public GuiBase
     GuiLabel colorSettingDirPathLabel;
     GuiTextButton colorSettingDirBrowseBtn;
 
-    NormalSeparator separator3;
-
     // ---------------- 簡易表示モード ----------------
     // 区分の一部を隠して画面を短くする。カスタマイズは、隠す対象のうち
     // 「これは出したままにする」ものを選ぶためのもの。
@@ -123,36 +135,31 @@ class GuiSettings : public GuiBase
     GuiCategoryLabel simpleViewCat;
     std::array<GuiToggleButton, SimpleView::Size> simpleViewShowToggles;
 
-    NormalSeparator separatorSimple;
-
     // トグルボタンの並べ方。中央寄せ (従来) か左寄せかを選ぶ。
     GuiComboBox toggleAlignSelector;
 
     // 相対パスの基準。チャンネルの UTILITY と同じ部品で、値もそろう
     GuiComponentPathRoot pathRoot;
 
-    NormalSeparator separatorToggleAlign;
-
     // Tooltip Visible Switch
     GuiToggleButton tooltipToggle;
-
-    NormalSeparator separator4;
 
     // For Headroom
     GuiToggleButton useHeadroomToggle;
     GuiSlider headroomGainSlider;
 
-    NormalSeparator separatorLiveDetune;
-
     // MUL/DET・FIX を鳴らしている最中にも反映するか
     GuiToggleButton liveDetuneToggle;
 
-    NormalSeparator separatorFmN88;
+    // 声を CPU スレッドで分けて鳴らすか (4.5.0) と、そのスレッド数。MUL/DET・FIX と同じ行に置く
+    GuiToggleButton voiceThreadsToggle;
+    GuiComboBox voiceThreadsSelector;
 
     // FM の AR / DR / SR / RR / SL / TL を N88-BASIC(86) の向きで見せるか
     GuiToggleButton fmN88Toggle;
 
-    NormalSeparator separatorLiveGraph;
+    // FM のレートと DT を実機の値にするか (4.5.0)
+    GuiToggleButton fmHwToggle;
 
     // グラフの、鳴っている位置を動かして見せるか (TAP SEQUENCER / PARAM ENV[256] / エンベロープ) と、その速さ
     GuiToggleButton tapLiveToggle;
@@ -162,16 +169,12 @@ class GuiSettings : public GuiBase
     GuiToggleButton envLiveToggle;
     GuiComboBox envLiveFpsSelector;
 
-    NormalSeparator separatorLevelMeter;
-
     // レベルメーター (4.4.0)。出すか・速さ・描き方・帯の数・ピークホールド
     GuiToggleButton levelMeterToggle;
     GuiComboBox levelMeterFpsSelector;
     GuiComboBox levelMeterStyleSelector;
     GuiComboBox levelMeterBandsSelector;
     GuiToggleButton levelMeterPeakHoldToggle;
-
-    NormalSeparator separatorStageAuto;
 
     // 生成過程プレビューの自動生成 (4.4.1)。入り切りと、触り終えてから作るまでの待ち時間
     GuiToggleButton stageAutoToggle;
@@ -183,7 +186,22 @@ class GuiSettings : public GuiBase
     // 生成過程プレビューの窓を必ず最前面にする (4.4.1)。既定は切
     GuiToggleButton stageOnTopToggle;
 
-    NormalSeparator separator5;
+    // 生成過程プレビューを作り終えたらすぐに再生するか (4.5.0)。既定は入
+    GuiToggleButton stageAutoPlayToggle;
+
+    // 生成過程プレビューの窓の壁紙と、その並べ方 (4.5.0)。プラグインの画面の壁紙と同じ造り
+    GuiLabel stageWallpaperLabel;
+    GuiLabel stageWallpaperPathLabel;
+    GuiTextButton stageWallpaperBrowseBtn;
+    GuiTextButton stageWallpaperClearBtn;
+    GuiComboBox stageWallpaperModeSelector;
+
+    // 3D 波形表示の窓の壁紙と、その並べ方 (4.5.0)。生成過程プレビューの壁紙と同じ造り
+    GuiLabel wave3dWallpaperLabel;
+    GuiLabel wave3dWallpaperPathLabel;
+    GuiTextButton wave3dWallpaperBrowseBtn;
+    GuiTextButton wave3dWallpaperClearBtn;
+    GuiComboBox wave3dWallpaperModeSelector;
 
     // 仮想MIDIキーボード表示制御
     GuiToggleButton virtualMidiKeyboardToggle;
@@ -214,13 +232,22 @@ public:
         languageSelector(context),
         uiScaleSelector(context),
         fileFormatSelector(context),
+        openAllMajorsBtn(context),
+        closeAllMajorsBtn(context),
         separator1(context),
+        wallpaperMajorCat(context),
+        displayMajorCat(context),
+        headroomMajorCat(context),
+        fmMajorCat(context),
+        fpsMajorCat(context),
+        browserMajorCat(context),
+        stageMajorCat(context),
+        wave3dMajorCat(context),
         wallpaperLabel(context),
         wallpaperPathLabel(context),
         wallpaperBrowseBtn(context),
         wallpaperClearBtn(context),
         wallpaperModeSelector(context),
-        separator2(context),
         dirCat(context),
         sampleDirLabel(context),
         sampleDirPathLabel(context),
@@ -273,42 +300,46 @@ public:
         colorSettingDirLabel(context),
         colorSettingDirPathLabel(context),
         colorSettingDirBrowseBtn(context),
-        separator3(context),
         tooltipToggle(context),
         simpleViewToggle(context),
         bypassHiddenBtn(context),
         simpleViewCat(context),
         simpleViewShowToggles{ GuiToggleButton(context), GuiToggleButton(context), GuiToggleButton(context), GuiToggleButton(context), GuiToggleButton(context), GuiToggleButton(context), GuiToggleButton(context), GuiToggleButton(context), GuiToggleButton(context), GuiToggleButton(context), GuiToggleButton(context), GuiToggleButton(context), GuiToggleButton(context), GuiToggleButton(context), GuiToggleButton(context) },
-        separatorSimple(context),
         toggleAlignSelector(context),
         pathRoot(context),
-        separatorToggleAlign(context),
-        separator4(context),
         useHeadroomToggle(context),
         headroomGainSlider(context),
-        separatorLiveDetune(context),
         liveDetuneToggle(context),
-        separatorFmN88(context),
+        voiceThreadsToggle(context),
+        voiceThreadsSelector(context),
         fmN88Toggle(context),
-        separatorLiveGraph(context),
+        fmHwToggle(context),
         tapLiveToggle(context),
         tapLiveFpsSelector(context),
         paramEnvLiveToggle(context),
         paramEnvLiveFpsSelector(context),
         envLiveToggle(context),
         envLiveFpsSelector(context),
-        separatorLevelMeter(context),
         levelMeterToggle(context),
         levelMeterFpsSelector(context),
         levelMeterStyleSelector(context),
         levelMeterBandsSelector(context),
         levelMeterPeakHoldToggle(context),
-        separatorStageAuto(context),
         stageAutoToggle(context),
         stageAutoIntervalSlider(context),
         browserAutoToggle(context),
         stageOnTopToggle(context),
-        separator5(context),
+        stageAutoPlayToggle(context),
+        stageWallpaperLabel(context),
+        stageWallpaperPathLabel(context),
+        stageWallpaperBrowseBtn(context),
+        stageWallpaperClearBtn(context),
+        stageWallpaperModeSelector(context),
+        wave3dWallpaperLabel(context),
+        wave3dWallpaperPathLabel(context),
+        wave3dWallpaperBrowseBtn(context),
+        wave3dWallpaperClearBtn(context),
+        wave3dWallpaperModeSelector(context),
         virtualMidiKeyboardToggle(context),
         separator6(context),
         saveSettingsBtn(context),

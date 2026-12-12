@@ -28,13 +28,17 @@ public:
 	// 画面がメーターを出しているか。切っているあいだは書かない
 	std::atomic<bool> active{ false };
 
+	// 3D 波形表示 (4.5.0) の窓が開いているか。メーターを切っていても、
+	// 窓が読むあいだは輪のバッファへ書く
+	std::atomic<bool> wave3d{ false };
+
 	// 書いた音のサンプリングレート (スペクトラムの周波数を決めるのに使う)
 	std::atomic<double> sampleRate{ 44100.0 };
 
 	// 出し終えた音を書く。right が無ければ (モノラル) left を両方に使う
 	void push(const float* left, const float* right, int numSamples, double rate)
 	{
-		if (!active.load(std::memory_order_relaxed) || left == nullptr || numSamples <= 0) return;
+		if (!(active.load(std::memory_order_relaxed) || wave3d.load(std::memory_order_relaxed)) || left == nullptr || numSamples <= 0) return;
 
 		if (right == nullptr) right = left;
 

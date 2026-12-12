@@ -142,3 +142,53 @@ if(MSVC)
 endif()
 
 cy_register_tool(ParamDumpFx)
+
+# ------------------------------------------------------------------------------
+# マニュアルに貼るスクリーンショットを撮る
+# ------------------------------------------------------------------------------
+# 本物のプロセッサと画面を立ち上げ、部品の木をたどって PNG を書き出す。
+# 画面のテスト (tests/gui) と同じく、プラグインの本体 (静的ライブラリ) を
+# そのままつなぐので、プラグインごとに 1 つ作る (Screenshots_2686V など)。
+# まとめて組んで回すのは tools/screenshots.py (スキル /screenshots から呼ぶ)。
+#
+# 全部ではなく名指しで組む。AllTools には入れない (13 本ぶんで重いため)。
+set(CY_SCREENSHOT_PLUGINS 2686V 2686VLight 2686VOrigin 26V OPZX7S OP24V 2686VFX OPNV OPLV OPMV WTV PCMV PULSEV)
+
+add_custom_target(AllScreenshots)
+
+foreach(CY_PLUGIN IN LISTS CY_SCREENSHOT_PLUGINS)
+    if(NOT TARGET ${CY_PLUGIN})
+        continue()
+    endif()
+
+    set(CY_SHOT Screenshots_${CY_PLUGIN})
+
+    add_executable(${CY_SHOT} "${CMAKE_CURRENT_SOURCE_DIR}/Screenshots/Screenshots.cpp")
+
+    # 長いパスへ書けるようにする (ディレクトリを深く掘るため)
+    if(WIN32)
+        target_sources(${CY_SHOT} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Screenshots/LongPath.manifest")
+    endif()
+
+    target_include_directories(${CY_SHOT} PRIVATE
+        $<TARGET_PROPERTY:${CY_PLUGIN},INCLUDE_DIRECTORIES>
+        "${CMAKE_SOURCE_DIR}/${CY_PLUGIN}/Source"
+        "${CMAKE_SOURCE_DIR}/tests/gui"        # EditorTestAccess.h (画面の中を触る口)
+    )
+
+    target_compile_definitions(${CY_SHOT} PRIVATE
+        $<TARGET_PROPERTY:${CY_PLUGIN},COMPILE_DEFINITIONS>
+    )
+
+    target_link_libraries(${CY_SHOT} PRIVATE ${CY_PLUGIN})
+
+    target_compile_features(${CY_SHOT} PRIVATE cxx_std_20)
+
+    set_target_properties(${CY_SHOT} PROPERTIES EXCLUDE_FROM_ALL TRUE)
+
+    add_dependencies(AllScreenshots ${CY_SHOT})
+
+    if(MSVC)
+        target_compile_options(${CY_SHOT} PRIVATE /utf-8 /FS)
+    endif()
+endforeach()

@@ -1087,6 +1087,9 @@ void GuiEnvelopeGraph::updateAmpEnv(
 
     bool isKor = v.kor;
 
+    // アタックが登り着くレベル (AL。4.5.0)。使わなければ 1.0
+    const float peak = v.alEnable ? juce::jlimit(0.0f, 1.0f, v.al) : 1.0f;
+
     std::vector<GuiEnvelopeGraph::PhaseDef> phases;
     juce::Colour color = GuiColor::EnvelopeGraph::AmpLine;
     int targetIdx = (int)CurveParams::Target::AmpEnv; // または RegValue
@@ -1095,8 +1098,10 @@ void GuiEnvelopeGraph::updateAmpEnv(
 
     // 1. Attack
     float attackWidth = rateToWidth(arVal, arMax);
+
+    if (v.alEnable) attackWidth = std::max(attackWidth, attackLevelMinWidthPx);
     phases.push_back({
-        .widthPx = attackWidth, .startLevel = stlVal / stlMax, .endLevel = 1.0f, .color = color,
+        .widthPx = attackWidth, .startLevel = stlVal / stlMax, .endLevel = peak, .color = color,
         .curveFunc = getCurveFunc(posIdx, targetIdx, (int)CurveParams::TargetAmpEnv::Ar),
         .phaseLineColor = GuiColor::EnvelopeGraph::PhaseLine,
         .liveStep = LivePosition::attack
@@ -1105,8 +1110,10 @@ void GuiEnvelopeGraph::updateAmpEnv(
 
     // 2. Decay 1
     float decayWidth = rateToWidth(drVal, drMax);
+
+    if (v.alEnable) decayWidth = std::max(decayWidth, attackLevelMinWidthPx);
     phases.push_back({
-        .widthPx = decayWidth, .startLevel = 1.0f, .endLevel = sl, .color = color,
+        .widthPx = decayWidth, .startLevel = peak, .endLevel = sl, .color = color,
         .curveFunc = getCurveFunc(posIdx, targetIdx, (int)CurveParams::TargetAmpEnv::Dr),
         .phaseLineColor = GuiColor::EnvelopeGraph::PhaseLine,
         .liveStep = LivePosition::decay

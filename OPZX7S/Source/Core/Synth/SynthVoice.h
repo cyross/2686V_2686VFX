@@ -7,6 +7,7 @@
 #include "Shared/Core/Synth/SynthCore.h"
 
 #include "Shared/Synth/Opzx7/SynthOpzx7.h"
+#include "Shared/Synth/Opzx7/Gpu/Opzx7GpuEngine.h"
 #include "Shared/Advanced/Curve/AdvancedCurve.h"
 
 class SynthSound : public juce::SynthesiserSound
@@ -104,6 +105,19 @@ public:
     // 鳴り残っているコアを直に叩くとき (レガート) に呼ぶ
     void beginParamMod(bool isLegato);
 
+    // パターンを切り替えて RESET TO CHANGE が入っていたら (4.5.0)、ARP を頭のボイスから
+    void restartArp() { m_arpPhase = 0.0; }
+
+    // GPU で鳴らしているか (4.5.0)。声を CPU スレッドで分けるときに、この声は分けない
+    bool isOnGpu() const { return m_onGpu; }
+
+    // GPU で鳴らすとき (4.5.0)。鳴らす音のシンセの声だけに渡す (生成過程プレビューなどの声は CPU のまま)
+    void setGpu(Opzx7Gpu::Engine* engine, int slot)
+    {
+        m_gpu = engine;
+        m_gpuSlot = slot;
+    }
+
     void setArpParams(bool enable, int freq, bool smooth)
     {
         m_arpEnable = enable;
@@ -149,4 +163,13 @@ private:
     std::vector<float> m_tapKeepL;
     std::vector<float> m_tapKeepR;
     Opzx7Core m_opzx7Core;
+
+    // GPU (4.5.0)。m_onGpu のあいだは、この声の音を GPU が作る (renderNextBlock は区切りを渡すだけ)
+    Opzx7Gpu::Engine* m_gpu = nullptr;
+    int m_gpuSlot = -1;
+    bool m_onGpu = false;
+
+    // 押したときに、GPU で鳴らせるなら GPU へ渡す
+    void startOnGpu();
+    void stopOnGpu();
 };

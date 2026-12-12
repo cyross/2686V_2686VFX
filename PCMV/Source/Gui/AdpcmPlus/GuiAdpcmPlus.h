@@ -5,6 +5,7 @@
 #include "Shared/Gui/Components/RatioEnv/RatioEnv.h"
 #include "Shared/Gui/Components/ToneNoiseValue/ToneNoiseValue.h"
 #include <JuceHeader.h>
+#include "Shared/Gui/Components/ShowHide/ShowHide.h"
 #include <array>
 
 #include "Shared/Gui/Components/PathRoot/PathRoot.h"
@@ -73,6 +74,10 @@ class GuiAdpcmPlus : public GuiBase
     // OPTIONAL の「Loop」を挟む区切り線。
     // 上は再生位置・倍率、下はループの話で、まとまりが変わる。
     NormalSeparator optLoopSepTop;
+
+    // 音色モード・1 秒モードの上の区切り線 (4.5.0)
+    NormalSeparator optToneSeparator;
+    NormalSeparator optOneSecSeparator;
     NormalSeparator optLoopSepBottom;
 
     GuiCategoryLabel optionalCat;
@@ -96,6 +101,16 @@ class GuiAdpcmPlus : public GuiBase
 
     GuiSlider pcmOffsetSlider;
     GuiSlider pcmRatioSlider;
+
+    // 音色モードと、その端折り方 (4.5.0)
+    GuiToggleButton pcmToneButton;
+    GuiComboBox pcmToneFitSelector;
+    GuiToggleButton pcmOneSecButton;
+    GuiComboBox pcmOneSecLongSelector;
+    GuiComboBox pcmOneSecShortSelector;
+
+    // 音色モードではループとループポイントが効かないので、使えない表示にする
+    void updatePcmToneEnabled();
 
 	GuiComponentLevel levelComponent;
 
@@ -163,6 +178,9 @@ class GuiAdpcmPlus : public GuiBase
     void openTargetsDialog(GuiTargetsDialog::Mode mode);
 
     GuiCategoryLabel utilityCat;
+
+    // UTILITY の IM/EX のまとまりを出し入れするボタン (4.5.0)
+    GuiShowHideButton chIeToggle;
     GuiComponentPathRoot pathRoot;
 
     // 大区分。[[AMP ENV]] と [[PITCH ENV]]
@@ -237,6 +255,8 @@ public:
         fileNameLabel(context),
         formSeparator(context),
         optLoopSepTop(context),
+        optToneSeparator(context),
+        optOneSecSeparator(context),
         optLoopSepBottom(context),
         optionalCat(context),
         samplePreview(context),
@@ -248,6 +268,11 @@ public:
         optCountSeparator(context),
         pcmOffsetSlider(context),
         pcmRatioSlider(context),
+        pcmToneButton(context),
+        pcmToneFitSelector(context),
+        pcmOneSecButton(context),
+        pcmOneSecLongSelector(context),
+        pcmOneSecShortSelector(context),
         levelComponent(context),
         toneSlider(context),
         noiseSlider(context),
@@ -282,6 +307,7 @@ public:
         editComponent(context),
         targetsDialog(context),
         utilityCat(context),
+        chIeToggle(context),
         pathRoot(context),
         ampMajorCat(context),
         pitchMajorCat(context),

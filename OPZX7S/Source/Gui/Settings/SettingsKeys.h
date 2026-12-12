@@ -28,6 +28,7 @@ namespace SettingsKey
 	static inline const juce::String defaultPcmPlayParamDir = "defaultPcmPlayParamDir";
 	static inline const juce::String defaultToneNoiseParamDir = "defaultToneNoiseParamDir";
 	static inline const juce::String defaultWtModParamDir = "defaultWtModParamDir";
+	static inline const juce::String defaultAlgMatrixParamDir = "defaultAlgMatrixParamDir";
 	static inline const juce::String defaultColorSettingDir = "defaultColorSettingDir";
 	static inline const juce::String showTooltips = "showTooltips";
 	static inline const juce::String simpleView = "simpleView";
@@ -38,7 +39,12 @@ namespace SettingsKey
 	static inline const juce::String useHeadroom = "useHeadRoom";
 	static inline const juce::String headroomGain = "headRoomGain";
 	static inline const juce::String liveDetune = "liveDetune";
+
+	// 声を CPU スレッドで分けて鳴らす (4.5.0)
+	static inline const juce::String voiceThreadsUse = "voiceThreadsUse";
+	static inline const juce::String voiceThreadsCount = "voiceThreadsCount";
 	static inline const juce::String fmN88Display = "fmN88Display";
+	static inline const juce::String fmHwValues = "fmHwValues";
 	static inline const juce::String tapLiveGraph = "tapLiveGraph";
 	static inline const juce::String tapLiveFps = "tapLiveFps";
 	static inline const juce::String paramEnvLiveGraph = "paramEnvLiveGraph";
@@ -78,6 +84,20 @@ namespace SettingsKey
 	static inline const juce::String stageAutoGenerate = "stageAutoGenerate";
 	static inline const juce::String stageAutoInterval = "stageAutoInterval";
 	static inline const juce::String stageAlwaysOnTop = "stageAlwaysOnTop";
+
+	// 生成過程プレビューを作り終えたらすぐに再生するか・窓の壁紙 (4.5.0)
+	static inline const juce::String stageAutoPlay = "stageAutoPlay";
+	static inline const juce::String stageWallpaperPath = "stageWallpaperPath";
+	static inline const juce::String stageWallpaperMode = "stageWallpaperMode";
+
+	// 3D 波形表示の窓の壁紙 (4.5.0)
+	static inline const juce::String wave3dWallpaperPath = "wave3dWallpaperPath";
+	static inline const juce::String wave3dWallpaperMode = "wave3dWallpaperMode";
+
+	// 生成過程プレビュー・ファイルブラウザーの行のプレビューの描画 (2D / 3D。4.5.0)
+	static inline const juce::String stageDrawStyle = "stageDrawStyle";
+	static inline const juce::String browserDrawStyle = "browserDrawStyle";
+	static inline const juce::String browserRowHeight = "browserRowHeight";
 
 	// ファイルブラウザーの行のプレビューの作り方・見せ方と自動生成 (4.4.1)。全フォルダ共通
 	static inline const juce::String browserBpm = "browserBpm";

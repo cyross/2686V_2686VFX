@@ -23,6 +23,8 @@
 #include "./Operator/SynthOpzx7Op.h"
 #include "../../Core/Synth/SynthInterp.h"
 
+namespace Opzx7Gpu { class Engine; }
+
 // ==========================================================
 // OPZX7 Core
 // Base: OPZ (YM2414)
@@ -55,6 +57,9 @@ public:
     StageProbe::Kind stageKind() const override { return StageProbe::Kind::fm; }
     int stageOpCount() const override { return Opzx7PrValue::ops; }
     StageSwitch::Mask stageModules() const override { return StageSwitch::present<Opzx7Params>(); }
+
+    // アルゴリズム (マトリックスを含む) で、キャリアにもモジュレーターにもなっていない OP は外す (4.5.0)
+    bool stageOpUsed(int op) const override;
     void setPcmBuffer(int opIndex, std::vector<float>* pcmData);
     void setWtBuffer(int opIndex, std::vector<float>* wtData);
     void setWt2Buffer(int opIndex, std::vector<float>* wtData);
@@ -108,7 +113,42 @@ public:
 
     static const std::array<AlgRouting, Opzx7PrValue::algorithms> routings;
     std::array<OpRoutingConfig, Opzx7PrValue::ops> m_activeRoutings;
+
+    // 出力へ届くオペレーター (4.5.0)。キャリアから、変調 (フィードバックを含む) をさかのぼって探す
+    static std::array<bool, Opzx7PrValue::ops> reachableOps(const std::array<OpRoutingConfig, Opzx7PrValue::ops>& routes)
+    {
+        std::array<bool, Opzx7PrValue::ops> used{};
+
+        for (int i = 0; i < Opzx7PrValue::ops; ++i) used[(size_t)i] = routes[(size_t)i].outLevel > 0.0f;
+
+        bool changed = true;
+
+        while (changed) {
+            changed = false;
+
+            for (int dest = 0; dest < Opzx7PrValue::ops; ++dest) {
+                if (!used[(size_t)dest]) continue;
+
+                const auto& r = routes[(size_t)dest];
+
+                auto mark = [&](int src) {
+                    if (src >= 0 && src < Opzx7PrValue::ops && !used[(size_t)src]) {
+                        used[(size_t)src] = true;
+                        changed = true;
+                    }
+                };
+
+                for (int m = 0; m < r.modCount; ++m) mark(r.mods[(size_t)m].srcOp);
+                for (int f = 0; f < r.fbModCount; ++f) mark(r.fbMods[(size_t)f].srcOp);
+            }
+        }
+
+        return used;
+    }
 private:
+    // GPU で鳴らすとき (4.5.0)。押したときの状態と、ブロックごとの値をここから写す
+    friend class Opzx7Gpu::Engine;
+
     std::array<Opzx7Operator, Opzx7PrValue::ops> m_operators;
     std::array<bool, Opzx7PrValue::ops> m_opMask{ false };
     std::array<float, Opzx7PrValue::ops> m_history1 = { 0.0f };
@@ -157,6 +197,11 @@ private:
     int m_cachedAlgMode = -1;
     void updateRoutingCache();
     void applyRoutingToCache(const AlgRouting& r);
+
+    // 回すオペレーター (4.5.0)。出力へ届かないものは回さない。
+    // ALG ENV が固定のアルゴリズムを切り替えていくときは、途中で使うかもしれないので全部回す
+    std::array<bool, Opzx7PrValue::ops> m_opRun = [] { std::array<bool, Opzx7PrValue::ops> all; all.fill(true); return all; }();
+    void updateRunningOps();
 
     double m_hostSampleRate = 44100.0;
     int m_algorithm = 0;
@@ -209,6 +254,10 @@ private:
     float m_amSmoothRate = 0.005f;
 
     float m_modWheel = 0.0f;
+
+    // グローバル LFO の倍率 (4.5.0)。サンプルごとに 1 回解いて、オペレーターへ渡す
+    Opzx7GlobalLfoMod m_glMod;
+    void updateGlobalLfoMod();
 
     // LFO Sync Delay とカウンター
     float m_lfoSyncDelay = 0.0f;

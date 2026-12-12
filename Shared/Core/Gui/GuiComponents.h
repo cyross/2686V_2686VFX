@@ -5,6 +5,7 @@
 #include <functional>
 #include <span>
 #include <vector>
+#include <set>
 #include <atomic>
 
 #include "./GuiColor.h"
@@ -12,6 +13,7 @@
 #include "./GuiContext.h"
 #include "./GuiValues.h"
 #include "./GuiText.h"
+#include "./GuiChecklistMenu.h"
 
 
 using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
@@ -106,6 +108,17 @@ public:
     // 見出しが押されたとき。畳むかどうかは受け取った側が決める
     std::function<void()> onTitleClick;
 
+    // ---------------- 非表示 (4.5.0) ----------------
+    // 見出しを右クリックしたとき。何を出すかは受け取った側が決める。GuiScrollGroup は
+    // 区分の開閉のチェックリストを出し、畳める枠 (GuiGroupFolds) はその上に
+    // 「グループを非表示」を足す
+    std::function<void()> onTitleMenu;
+
+    // 枠を丸ごと隠すか。並べる側 (タブ) がこれを見て、列ごと出さない。
+    // 状態を覚えるのは GuiGroupFolds
+    void setGroupHidden(bool hidden) { groupHidden = hidden; }
+    bool isGroupHidden() const { return groupHidden; }
+
     void paint(juce::Graphics& g) override;
     bool hitTest(int x, int y) override;
     void mouseDown(const juce::MouseEvent& e) override;
@@ -124,6 +137,7 @@ protected:
 private:
     bool foldable = false;
     bool folded = false;
+    bool groupHidden = false;
 
     // 畳める見出しの上にマウスが乗っているか
     bool titleHovered = false;
@@ -298,7 +312,63 @@ public:
         viewport.setScrollBarThickness(CoreGuiValue::ScrollBar::vertical);
         applyScrollBarColour();
         viewport.setViewedComponent(&contentCanvas, false); // キャンバスをセット(所有権は持たせない)
+
+        // 区分の無いところを右クリックすると、区分の開閉のチェックリストを出す (4.5.0)
+        contentCanvas.addMouseListener(&canvasClicks, false);
+
+        // 見出しを右クリックしても、同じチェックリストを出す (4.5.0)
+        onTitleMenu = [this] { showCategoryMenu(); };
+
+        // 区分を閉じてキャンバスが縮むと、その下は送り台だけになる。送り台は既定では
+        // 押下を受けず親へ抜けてしまうので、自分で受けて同じチェックリストを出す
+        viewport.setInterceptsMouseClicks(true, true);
+        viewport.addMouseListener(&canvasClicks, false);
     }
+
+    ~GuiScrollGroup() override
+    {
+        viewport.removeMouseListener(&canvasClicks);
+        contentCanvas.removeMouseListener(&canvasClicks);
+    }
+
+    // 枠の中の区分を並べ、押すと開閉するチェックリストを出す (4.5.0)。
+    // 「すべての区分を開く」「すべての区分を閉じる」も並べる。区分が 1 つも無ければ出さない。
+    // leading を渡すと、それをいちばん上に置き、区切り線の下へチェックリストを並べる
+    // (見出しの右クリックの「グループを非表示」)。このときは区分が無くても leading だけ出す
+    void showCategoryMenu(std::vector<GuiChecklistMenu::Action> leading = {});
+
+    // キャンバスの上のこの点が、区分 (見出しと開いた中身) の外か
+    bool isOutsideCategories(juce::Point<int> canvasPoint) const;
+
+private:
+    struct CanvasClicks : public juce::MouseListener
+    {
+        GuiScrollGroup& owner;
+
+        explicit CanvasClicks(GuiScrollGroup& g) : owner(g) {}
+
+        void mouseDown(const juce::MouseEvent& e) override
+        {
+            if (!e.mods.isPopupMenu()) return;
+
+            // キャンバスより下の空いたところ (送り台そのもの) は、区分の外
+            if (e.originalComponent == &owner.viewport) {
+                owner.showCategoryMenu();
+                return;
+            }
+
+            // キャンバスそのもの (部品の無いところ) を右クリックしたときだけ
+            if (e.originalComponent != &owner.contentCanvas) return;
+
+            if (!owner.isOutsideCategories(e.getPosition())) return;
+
+            owner.showCategoryMenu();
+        }
+    };
+
+    CanvasClicks canvasClicks{ *this };
+
+public:
 
     // つまみの色は部品へ写すので、色が変わったら写し直す
     void applyScrollBarColour()
@@ -1582,6 +1652,9 @@ class GuiCategoryLabel : public GuiLabel
     // 背景色。カテゴリの種類で決まる。
     juce::Colour bgColor = GuiColor::Category::HwBg;
 
+    // 見出しの文字の色 (4.5.0)。FX の効果の区分だけオフブラックにする
+    const GuiColor::Entry* textColour = &GuiColor::Category::Text;
+
     // 簡易表示モードで隠しているか
     bool hidden = false;
 
@@ -1614,6 +1687,7 @@ public:
 	void setupTapPitchCategory(const Config& c); // TAP PITCH SEQUENCER 用
 	void setupParamCategory(const Config& c);    // PARAM ENV[256] / TAP PARAM SEQUENCER 用
 	void setupOtherCategory(const Config& c); // その他カテゴリ用の簡易設定
+	void setupFxCategory(const Config& c);    // FX の効果の区分 (4.5.0)。オフホワイトの地にオフブラックの文字
 
 	// 背景色を呼び出し側が決める。同じ部品でも、置かれたチャンネルによって
 	// ハードとソフトのどちらに見せたいかが変わる場合に使う。
@@ -1632,6 +1706,20 @@ public:
     // 折りたたみを外から開いておく。置いた先によっては、最初から
     // 中身が見えているほうが都合のよいことがある。
     void setDetailVisible(bool visible) { this->detailVisible = visible; }
+
+    // 開閉を、部品より長く生きる openKeys に key の名前で覚えておく (4.5.0)。いまの開閉を
+    // そこから戻し、押して開閉するたびに書き戻す。setup* のあとに呼ぶ。作り直しても
+    // (SETTINGS は言語を切り替えると作り直される) 開閉を引き継ぐのに使う
+    void rememberDetailVisible(std::set<juce::String>& openKeys, const juce::String& key);
+
+    // 押して開閉できる見出しか (4.5.0。区分の開閉のチェックリストに並べるかを決める)
+    bool canChangeDetailVisible() const { return this->enableChangeDetailVisible; }
+
+    // 大区分か (4.5.0。SETTINGS の「すべて閉じる・開く」で使う)
+    bool isMajor() const { return this->major; }
+
+    // 見出しの文字 (4.5.0。チェックリストに出す)
+    const juce::String& getCaption() const { return this->captionText; }
 
     // 右クリックで、区分の中身の切り取り・コピー・貼り付け・初期化・複写と
     // 読み込み・書き出しを出す (ParamEdit::showCategoryMenu)。

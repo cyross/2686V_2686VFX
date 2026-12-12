@@ -4,6 +4,7 @@
 #include "Shared/Core/Gui/GuiHelpers.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "Shared/Core/Gui/GuiI18n.h"
+#include "./OpCopyDialog.h"
 
 namespace
 {
@@ -117,6 +118,7 @@ int GuiComponentEdit::shiftedGroup(const std::vector<OpGroup>& groups, int index
 GuiComponentEdit::GuiComponentEdit(const GuiContext& context) :
 	GuiBase(context),
 	cat(context),
+	opCopyDialogBtn(context),
 	duplicateOpsBtn(context),
 	fromSelector(context),
 	toSelector(context),
@@ -165,6 +167,28 @@ void GuiComponentEdit::setupComponent(const Config& c, int& tabOrder)
 
 	// EDIT はほかの「その他」の区分と同じ緑
 	cat.setupOtherCategory({ .parent = parent, .title = Text::title, .enableChangeDetailVisible = true });
+
+	// ---- 複写ダイアログ表示 (オペレーター単位のパラメータすべて)
+	opCopy = GuiOpCopyDialog::available(ctx, c.code);
+
+	if (hasOpCopy())
+	{
+		opCopyDialogBtn.setup({ .parent = parent, .title = GuiOpCopyDialog::showText(),
+			.textColor = GuiColor::Edit::ButtonText, .bgColor = GuiColor::Edit::DuplicateOpsBg });
+		opCopyDialogBtn.setWantsKeyboardFocus(true);
+		opCopyDialogBtn.setExplicitFocusOrder(++tabOrder);
+		opCopyDialogBtn.onClick = [this] {
+			ParamEdit::Target t;
+
+			t.scope = ParamEdit::Scope::Unit;
+			t.channel = config->code;
+			t.tab = ParamEdit::tabNameOf(cat);
+
+			GuiOpCopyDialog::open(ctx, opCopyDialogBtn, t);
+		};
+	}
+
+	if (hasOpsSection()) opsSeparator.setupComponent(parent);
 
 	// ---- Duplicate Ops Params
 	if (hasOps())
@@ -219,8 +243,6 @@ void GuiComponentEdit::setupComponent(const Config& c, int& tabOrder)
 		toShiftLabel.setup({ .parent = parent, .title = Text::to });
 		setupButton(toShiftBtn, Text::shift, [this] { shiftTo(+1); });
 		setupButton(toUnshiftBtn, Text::unshift, [this] { shiftTo(-1); });
-
-		opsSeparator.setupComponent(parent);
 	}
 
 	// ---- Duplicate Targets / Clear Targets
@@ -523,6 +545,7 @@ void GuiComponentEdit::layoutComponent(juce::Rectangle<int>& rect)
 
 	const bool visible = cat.isDetailVisible();
 
+	opCopyDialogBtn.setVisible(visible && hasOpCopy());
 	duplicateOpsBtn.setVisible(visible && hasOps());
 	fromSelector.setVisibleWithLabel(visible && hasOps());
 	toSelector.setVisibleWithLabel(visible && hasOps());
@@ -531,7 +554,7 @@ void GuiComponentEdit::layoutComponent(juce::Rectangle<int>& rect)
 		(juce::Component*)&fromShiftBtn, (juce::Component*)&fromUnshiftBtn, (juce::Component*)&toShiftBtn, (juce::Component*)&toUnshiftBtn })
 		c->setVisible(visible && hasOps());
 
-	opsSeparator.setVisible(visible && hasOps());
+	opsSeparator.setVisible(visible && hasOpsSection());
 
 	duplicateTargetsBtn.setVisible(visible && config->onDuplicateTargets != nullptr);
 	clearTargetsBtn.setVisible(visible && config->onClearTargets != nullptr);
@@ -551,6 +574,8 @@ void GuiComponentEdit::layoutComponent(juce::Rectangle<int>& rect)
 	if (config->setMovedVisible) config->setMovedVisible(visible);
 
 	if (!visible) return;
+
+	if (hasOpCopy()) layoutMain({ .mainRect = rect, .component = &opCopyDialogBtn });
 
 	if (hasOps())
 	{
@@ -575,9 +600,9 @@ void GuiComponentEdit::layoutComponent(juce::Rectangle<int>& rect)
 
 		shiftRow(fromShiftLabel, fromShiftBtn, fromUnshiftBtn);
 		shiftRow(toShiftLabel, toShiftBtn, toUnshiftBtn);
-
-		opsSeparator.layoutComponent(rect);
 	}
+
+	if (hasOpsSection()) opsSeparator.layoutComponent(rect);
 
 	if (hasTargets())
 	{

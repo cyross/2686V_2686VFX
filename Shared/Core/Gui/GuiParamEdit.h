@@ -117,6 +117,19 @@ namespace ParamEdit
 	// いる写し元の単位の名前を、写し先のものへ置き換えて貼る。
 	void duplicateCategoryTo(const GuiContext& ctx, const Target& source, const std::vector<juce::String>& units);
 
+	// source (単位まるごとか、単位の区分 1 つ) の中の単位の名前を unit へ置き換えたもの。
+	// 区分のパラメータ ID などに入っている単位の名前も置き換え、unit の単位が
+	// 持たないパラメータは外す。
+	Target retarget(const GuiContext& ctx, const Target& source, const juce::String& unit);
+
+	// 写し元と写し先の単位の組 (OP1 → OP3 など) を、まとめて写す (複写ダイアログ)。
+	// 写すものは source の範囲 (単位まるごとか区分 1 つ) で、単位だけを組のものへ
+	// 置き換える。先に写し元をすべて写し取ってから貼るので、ある組の写し先が
+	// ほかの組の写し元でも、貼る前の値が写る。写し元と写し先が同じ組は読み飛ばす。
+	// 貼った組の数を返す。
+	int duplicatePairs(const GuiContext& ctx, const Target& source,
+		const std::vector<std::pair<juce::String, juce::String>>& pairs);
+
 	// チャンネルにある、head (OP / PAD / SLOT) の単位の番号。小さい順
 	std::vector<int> unitNumbers(const GuiContext& ctx, const juce::String& channel, const juce::String& head);
 

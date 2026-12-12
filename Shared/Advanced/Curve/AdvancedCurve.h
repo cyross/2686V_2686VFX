@@ -85,6 +85,15 @@ public:
         return processWith(m_params, positionIndex, targetIndex, paramIndex, x);
     }
 
+    // オーディオ用。acquireForAudio で受け取った枠でカーブが入っているか。
+    // 切ってあれば processAudio は進み具合をそのまま返す (GPU で鳴らせるかを見るのに使う。4.5.0)
+    bool audioEnabled() const noexcept { return m_slots[(size_t)m_readSlot].enable; }
+
+    // オーディオ用。その場所・指し先・値のカーブが線形 (Linear) か (GPU で鳴らせるかを見るのに使う。4.5.0)
+    bool audioLinear(int positionIndex, int targetIndex, int paramIndex) const noexcept {
+        return m_slots[(size_t)m_readSlot].params[positionIndex][targetIndex][paramIndex].logic == (int)CurveParams::Logic::Linear;
+    }
+
     // オーディオ用。acquireForAudio で受け取った枠を読む。
     inline float processAudio(int positionIndex, int targetIndex, int paramIndex, float x) const noexcept {
         return processWith(m_slots[(size_t)m_readSlot], positionIndex, targetIndex, paramIndex, x);

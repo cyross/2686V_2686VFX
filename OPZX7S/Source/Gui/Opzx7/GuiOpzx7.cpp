@@ -17,6 +17,8 @@ namespace
 	const Io::ParamFormat pcmPlayFormat{ "pcmPlay", 1 };
 }
 
+#include "Shared/Gui/Components/AlgMatrix/GuiFmAlgMatrixText.h"
+#include "Shared/Gui/Components/AlgMatrix/FmAlgFbFile.h"
 #include "Shared/Gui/Components/WavePreview/WavePreviewSource.h"
 
 #include "../../Core/Processor/PluginProcessor.h"
@@ -301,6 +303,39 @@ static std::vector<SelectItem> opzx7WsItems = {
     {.name = "72 [EX040]Exponential Spike",         .value = 73},
 };
 
+// 音色モードの端折り方 (4.5.0)。値は CPV::Pcm::ToneFit の並び
+static std::vector<SelectItem> pcmToneFitItems()
+{
+    return {
+        {.name = I18n::pick(u8"間引き", u8"Decimate"), .value = 1 },
+        {.name = I18n::pick(u8"スライス", u8"Slice"), .value = 2 },
+        {.name = I18n::pick(u8"圧縮(平均値)", u8"Compress (mean)"), .value = 3 },
+        {.name = I18n::pick(u8"圧縮(中央値)", u8"Compress (median)"), .value = 4 },
+        {.name = I18n::pick(u8"ピーク", u8"Peak"), .value = 5 },
+        {.name = I18n::pick(u8"周期平均", u8"Cycle average"), .value = 6 },
+        {.name = I18n::pick(u8"倍音抽出", u8"Harmonics"), .value = 7 }
+    };
+}
+
+// 1 秒モードで、区間が 1 秒より長いとき・短いときのまとめ方 (4.5.0)。
+// 値は CPV::Pcm::OneSecLong / OneSecShort の並び
+static std::vector<SelectItem> pcmOneSecLongItems()
+{
+    return {
+        {.name = I18n::pick(u8"間引き", u8"Decimate"), .value = 1 },
+        {.name = I18n::pick(u8"スライス", u8"Slice"), .value = 2 }
+    };
+}
+
+static std::vector<SelectItem> pcmOneSecShortItems()
+{
+    return {
+        {.name = I18n::pick(u8"拡張", u8"Stretch"), .value = 1 },
+        {.name = I18n::pick(u8"繰り返し", u8"Repeat"), .value = 2 },
+        {.name = I18n::pick(u8"無音", u8"Silence"), .value = 3 }
+    };
+}
+
 static std::vector<SelectItem> ksModeItems = {
     {.name = "0: MA7", .value = 1 },
     {.name = "1: OPZ", .value = 2 },
@@ -338,6 +373,9 @@ GuiOpzx7::GuiOpzx7(const GuiContext& context) :
     algFbCat(context),
     algModeSelector(context),
     algMatrixComp(context, Opzx7PrValue::ops), // 引数でオペレータ数を渡す
+    algGraphAutoHeightBtn(context),
+    algMatrixEditBtn(context),
+    algMatrixDialog(algMatrixComp, Opzx7PrValue::ops),
     levelComponent(context),
     qualityComponent(context),
     algSelector(context),
@@ -361,6 +399,8 @@ GuiOpzx7::GuiOpzx7(const GuiContext& context) :
     ssgSwPEnv256g(context),
     unisonComponent(context),
     utilityCat(context),
+    opIeToggle(context),
+    chIeToggle(context),
     pathRoot(context),
     ampMajorCat(context),
     pitchMajorCat(context),
@@ -388,6 +428,7 @@ GuiOpzx7::GuiOpzx7(const GuiContext& context) :
 	ieOpChParam(context),
     targerOpSlider(context),
     uSep003(context),
+    ieAlgFb(context),
     ieAmpEnvG(context),
     ieSsgHwEnv(context),
     ieSsgHwPEnv(context),
@@ -442,6 +483,10 @@ GuiOpzx7::GuiOpzx7(const GuiContext& context) :
     catWaveShape(context),
     ws(context),
     wsSeparator(context),
+    pcmFixedSpeedSeparator(context),
+    pcmToneSeparator(context),
+    pcmOneSecSeparator(context),
+    pcmLoopPointSeparator(context),
     wsPreview(context),
     loadPcmBtn(context),
     clearPcmBtn(context),
@@ -451,6 +496,12 @@ GuiOpzx7::GuiOpzx7(const GuiContext& context) :
     speed(context),
     pcmOffset(context),
     pcmRatio(context),
+    pcmFixedSpeed(context),
+    pcmTone(context),
+    pcmToneFit(context),
+    pcmOneSec(context),
+    pcmOneSecLong(context),
+    pcmOneSecShort(context),
     loopPointEnable(context),
     loopPointStart(context),
     loopPointEnd(context),
@@ -494,6 +545,10 @@ GuiOpzx7::GuiOpzx7(const GuiContext& context) :
     opDelaySeparator(context),
     xof(context),
     kor(context),
+    alSeparator(context),
+    alToggle(context),
+    alEnable(context),
+    attackLevel(context),
     midiComponent(context),
     editComponent(context),
     opEditComponent(context),
@@ -536,6 +591,18 @@ void GuiOpzx7::setFeedbackValue(int opIndex, float value)
 
     if (auto* p = ctx.apvts.getParameter(Opzx7PrKey::prefix + keys[opIndex])) {
         p->setValueNotifyingHost(p->convertTo0to1(value));
+    }
+}
+
+void GuiOpzx7::resetFeedbackValue(int opIndex)
+{
+    static const juce::String keys[] = { CPK::Fm::fb1, CPK::Fm::fb2, CPK::Fm::fb3, CPK::Fm::fb4,
+                                         CPK::Fm::fb5, CPK::Fm::fb6, CPK::Fm::fb7, CPK::Fm::fb8 };
+
+    if (opIndex < 0 || opIndex >= Opzx7PrValue::ops) return;
+
+    if (auto* p = ctx.apvts.getParameter(Opzx7PrKey::prefix + keys[opIndex])) {
+        p->setValueNotifyingHost(p->getDefaultValue());
     }
 }
 
@@ -608,7 +675,6 @@ void GuiOpzx7::setup()
     int initialMode = pluginOf(ctx).getOpzx7AlgMode();
     algModeSelector.setSelectedItemIndex(initialMode, juce::dontSendNotification);
 
-    mainGroup.contentCanvas.addAndMakeVisible(&algMatrixComp);
     mainGroup.contentCanvas.addAndMakeVisible(&algGraphComp);
     mainGroup.contentCanvas.addAndMakeVisible(&algStaticGraphComp);
 
@@ -618,10 +684,39 @@ void GuiOpzx7::setup()
 
     algMatrixComp.onMatrixChanged = [this](const AlgMatrixState& state) {
         algGraphComp.updateState(state);
+        algMatrixDialog.updateGraph(state);
 
         pluginOf(ctx).setOpzx7AlgMatrix(state);
 
         updateAlgorithmMatrixDisplay();
+        };
+
+    // マトリックスを開くボタン。押すとダイアログで編集し、閉じるとメイングループの OP 図へ反映する
+    // OP 図の高さをつながり方に合わせ直すボタン (4.5.0)。幅と高さ・文字の大きさは「編集」と同じ
+    algGraphAutoHeightBtn.setup({ .parent = mainGroup.contentCanvas, .title = FmAlgMatrixText::autoHeight,
+        .font = juce::Font(juce::FontOptions(GuiFmAlgMatrixDialog::editButtonFontSize, juce::Font::bold)),
+        .textColor = GuiColor::AlgMatrix::AutoHeightButtonText, .textOnColor = GuiColor::AlgMatrix::AutoHeightButtonText,
+        .bgColor = GuiColor::AlgMatrix::AutoHeightButtonBg, .isReset = false });
+    algGraphAutoHeightBtn.setWantsKeyboardFocus(true);
+    algGraphAutoHeightBtn.setExplicitFocusOrder(++tabOrder);
+    algGraphAutoHeightBtn.onClick = [this] { algGraphComp.resetHeight(); };
+
+    algMatrixEditBtn.setup({ .parent = mainGroup.contentCanvas, .title = Opzx7GuiText::Utility::algMatrixEdit,
+        .font = juce::Font(juce::FontOptions(GuiFmAlgMatrixDialog::editButtonFontSize, juce::Font::bold)),
+        .textColor = GuiColor::AlgMatrix::EditButtonText, .textOnColor = GuiColor::AlgMatrix::EditButtonText,
+        .bgColor = GuiColor::AlgMatrix::EditButtonBg, .isReset = false });
+    algMatrixEditBtn.setWantsKeyboardFocus(true);
+    algMatrixEditBtn.setExplicitFocusOrder(++tabOrder);
+    algMatrixEditBtn.onClick = [this] { algMatrixDialog.open(editorOf(ctx)); };
+
+    algMatrixDialog.onClosed = [this] { algGraphComp.updateState(algMatrixComp.getState()); };
+
+    // OP 図の高さ (4.5.0)。つながり方に合わせて変わり、下端のつまみで決めることもできる。
+    // 決めた高さは画面を閉じても覚えておく。変わったら組み直す
+    algGraphComp.setUserHeight((int)pluginOf(ctx).apvts.state.getProperty(GuiFmAlgGraphView::heightStateKey, 0));
+    algGraphComp.onLayoutHeightChanged = [this] { editorOf(ctx).resized(); };
+    algGraphComp.onUserHeightChanged = [this](int height) {
+        pluginOf(ctx).apvts.state.setProperty(GuiFmAlgGraphView::heightStateKey, height, nullptr);
         };
 
     algSelector.setup({ .parent = mainGroup.contentCanvas, .id = code + CPK::Fm::alg, .title = Opzx7GuiText::Fm::alg, .items = opzx7AlgItems, .isReset = true });
@@ -762,6 +857,8 @@ void GuiOpzx7::setup()
     importFmBtn.onClick = [this] { importFmParams(); };
 
     utilityCat.setupOtherCategory({ .parent = mainGroup.contentCanvas, .title = Opzx7GuiText::Category::util, .enableChangeDetailVisible = true });
+    opIeToggle.setupComponent(mainGroup.contentCanvas, "OP IM/EX", tabOrder);
+    chIeToggle.setupComponent(mainGroup.contentCanvas, "CH IM/EX", tabOrder);
 
     // 音声・波形ファイルの場所をどこからの相対で書くか (環境設定)
     pathRoot.setupComponent(mainGroup.contentCanvas, tabOrder);
@@ -792,7 +889,7 @@ void GuiOpzx7::setup()
         };
 
     copyOpFromSlider.setup({ .parent = mainGroup.contentCanvas, .title = "FROM", .isReset = false });
-    copyOpFromSlider.setRange(1.0, 6.0, 1.0);
+    copyOpFromSlider.setRange(1.0, (double)Opzx7PrValue::ops, 1.0);
     copyOpFromSlider.setNumDecimalPlacesToDisplay(0);
     copyOpFromSlider.setValue(1, juce::sendNotification);
     copyOpFromSlider.setWantsKeyboardFocus(true);
@@ -805,7 +902,7 @@ void GuiOpzx7::setup()
         };
 
     copyOpToSlider.setup({ .parent = mainGroup.contentCanvas, .title = "TO", .isReset = false });
-    copyOpToSlider.setRange(1.0, 6.0, 1.0);
+    copyOpToSlider.setRange(1.0, (double)Opzx7PrValue::ops, 1.0);
     copyOpToSlider.setNumDecimalPlacesToDisplay(0);
     copyOpToSlider.setValue(2, juce::sendNotification);
     copyOpToSlider.setWantsKeyboardFocus(true);
@@ -869,6 +966,28 @@ void GuiOpzx7::setup()
     targerOpSlider.setExplicitFocusOrder(++tabOrder);
     targerOpSlider.onValueChange = [this] { applyOpTarget(); };
 
+    // ALG/FB (マトリックス) のパラメータファイル (4.5.0)。形は OPZX7 と OP24 で同じ
+    ieAlgFb.setupComponent(mainGroup.contentCanvas, tabOrder, "ALG/FB");
+    ieAlgFb.bindCategory(algFbCat);
+    ieAlgFb.onClickImport = [this] {
+        FmAlgFbFile::importWithBrowser(ctx, algMatrixComp,
+            [this](int op, std::optional<float> value) {
+                if (value.has_value()) setFeedbackValue(op, *value);
+                else resetFeedbackValue(op);
+            },
+            [this] {
+            // 読んだつながりで鳴るよう、モードをアルゴリズムマトリックスへ切り替える
+            algModeSelector.setSelectedItemIndex(1, juce::sendNotificationSync);
+
+            refreshFeedbackValues();
+
+            if (algMatrixComp.onMatrixChanged) algMatrixComp.onMatrixChanged(algMatrixComp.getState());
+            });
+    };
+    ieAlgFb.onClickExport = [this] {
+        FmAlgFbFile::exportWithBrowser(ctx, algMatrixComp, [this](int op) { return getFeedbackValue(op); });
+    };
+
     ieAmpEnvG.setupComponentFor(mainGroup.contentCanvas, tabOrder, "Amp Env", ampEnvComponent);
     ieSsgHwEnv.setupComponentFor(mainGroup.contentCanvas, tabOrder, "SSG HW Env", ssgHwEnv);
     ieSsgHwPEnv.setupComponentFor(mainGroup.contentCanvas, tabOrder, "SSG HW PEnv", ssgHwPEnv);
@@ -926,6 +1045,8 @@ void GuiOpzx7::setup()
 
     // 区分は縦に積まず、横へ並べる。1 列 1 区分が基本。
     stripViewport.setViewedComponent(&stripCanvas, false);
+    // 帯の枠の無いところを右クリックすると、枠のチェックリストを出す (4.5.0)
+    groupFolds.attachStrip(stripViewport);
     stripViewport.setScrollBarsShown(false, true);
     stripViewport.setScrollBarThickness(CoreGuiValue::ScrollBar::horizontal);
     stripViewport.setOpaque(false);
@@ -1117,6 +1238,19 @@ void GuiOpzx7::setup()
     kor.setWantsKeyboardFocus(true);
     kor.setExplicitFocusOrder(++tabOrder);
 
+    // AL (4.5.0)
+    alSeparator.setupComponent(colAmp.contentCanvas);
+    alToggle.setupComponent(colAmp.contentCanvas, Opzx7GuiText::Fm::Op::alParts, tabOrder);
+
+    alEnable.setup(GuiToggleButton::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::alEnable, .title = Opzx7GuiText::Fm::Op::useAl, .isReset = true });
+    alEnable.setWantsKeyboardFocus(true);
+    alEnable.setExplicitFocusOrder(++tabOrder);
+    alEnable.watchToggle([this] { updateAttackLevelEnabled(); });
+
+    attackLevel.setup(GuiSlider::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::al, .title = Opzx7GuiText::Fm::Op::al, .isReset = true });
+    attackLevel.setWantsKeyboardFocus(true);
+    attackLevel.setExplicitFocusOrder(++tabOrder);
+
     catWaveShape.setupHwCategory({ .parent = colWs.contentCanvas, .title = Opzx7GuiText::Category::waveShape, .enableChangeDetailVisible = true });
 
     ws.setup(GuiComboBox::Config{ .parent = colWs.contentCanvas, .id = paramPrefix + CPK::Fm::ws, .title = Opzx7GuiText::Fm::Op::Ws, .items = opzx7WsItems, .isReset = true });
@@ -1131,6 +1265,10 @@ void GuiOpzx7::setup()
         };
 
     wsSeparator.setupComponent(colWs.contentCanvas);
+    pcmFixedSpeedSeparator.setupComponent(colWs.contentCanvas);
+    pcmToneSeparator.setupComponent(colWs.contentCanvas);
+    pcmOneSecSeparator.setupComponent(colWs.contentCanvas);
+    pcmLoopPointSeparator.setupComponent(colWs.contentCanvas);
 
     wsPreview.setup(colWs.contentCanvas, GuiColor::WavePreview::WaveMemory);
 
@@ -1197,6 +1335,33 @@ void GuiOpzx7::setup()
     pcmRatio.setup(GuiSlider::Config{ .parent = colWs.contentCanvas, .id = paramPrefix + CPK::pcmRatio, .title = Opzx7GuiText::Fm::Op::PcmRatio, .isReset = true });
     pcmRatio.setWantsKeyboardFocus(true);
     pcmRatio.setExplicitFocusOrder(++tabOrder);
+
+    pcmFixedSpeed.setup({ .parent = colWs.contentCanvas, .id = paramPrefix + CPK::pcmFixedSpeed, .title = Opzx7GuiText::Fm::Op::pcmFixedSpeed, .isReset = true });
+    pcmFixedSpeed.setWantsKeyboardFocus(true);
+    pcmFixedSpeed.setExplicitFocusOrder(++tabOrder);
+
+    pcmTone.setup({ .parent = colWs.contentCanvas, .id = paramPrefix + CPK::pcmTone, .title = Opzx7GuiText::Fm::Op::pcmTone, .isReset = true });
+    pcmTone.setWantsKeyboardFocus(true);
+    pcmTone.setExplicitFocusOrder(++tabOrder);
+    pcmTone.onStateChange = [this] { updatePcmToneEnabled(); };
+
+    pcmToneFit.setup(GuiComboBox::Config{ .parent = colWs.contentCanvas, .id = paramPrefix + CPK::pcmToneFit, .title = Opzx7GuiText::Fm::Op::pcmToneFit, .items = pcmToneFitItems(), .isReset = true });
+    pcmToneFit.setWantsKeyboardFocus(true);
+    pcmToneFit.setExplicitFocusOrder(++tabOrder);
+
+    // 1 秒モードと、長いとき・短いときのまとめ方 (4.5.0)
+    pcmOneSec.setup({ .parent = colWs.contentCanvas, .id = paramPrefix + CPK::pcmOneSec, .title = Opzx7GuiText::Fm::Op::pcmOneSec, .isReset = true });
+    pcmOneSec.setWantsKeyboardFocus(true);
+    pcmOneSec.setExplicitFocusOrder(++tabOrder);
+    pcmOneSec.onStateChange = [this] { updatePcmToneEnabled(); };
+
+    pcmOneSecLong.setup(GuiComboBox::Config{ .parent = colWs.contentCanvas, .id = paramPrefix + CPK::pcmOneSecLong, .title = Opzx7GuiText::Fm::Op::pcmOneSecLong, .items = pcmOneSecLongItems(), .isReset = true });
+    pcmOneSecLong.setWantsKeyboardFocus(true);
+    pcmOneSecLong.setExplicitFocusOrder(++tabOrder);
+
+    pcmOneSecShort.setup(GuiComboBox::Config{ .parent = colWs.contentCanvas, .id = paramPrefix + CPK::pcmOneSecShort, .title = Opzx7GuiText::Fm::Op::pcmOneSecShort, .items = pcmOneSecShortItems(), .isReset = true });
+    pcmOneSecShort.setWantsKeyboardFocus(true);
+    pcmOneSecShort.setExplicitFocusOrder(++tabOrder);
 
     loopPointEnable.setup({ .parent = colWs.contentCanvas, .id = paramPrefix + CPK::lpEnable, .title = Opzx7GuiText::Fm::Op::loopPointEnable, .isReset = true });
     loopPointEnable.setWantsKeyboardFocus(true);
@@ -1439,7 +1604,7 @@ void GuiOpzx7::layout(juce::Rectangle<int> content)
     mainGroup.setViewportCustomBounds(mmRect.translated(-mainArea.getX(), -mainArea.getY()));
 
     // キャンバスの中身のレイアウトは常に Y=0 からスタートさせる
-    juce::Rectangle<int> mRect(0, 0, mainGroup.getContentWidth(), 2000);
+    juce::Rectangle<int> mRect(0, 0, mainGroup.getContentWidth(), CoreGuiValue::Canvas::layoutHeight);
 
     levelComponent.layoutComponent(mRect);
 
@@ -1459,8 +1624,9 @@ void GuiOpzx7::layout(juce::Rectangle<int> content)
     {
         algSelector.setVisibleWithLabel(false);
         algStaticGraphComp.setVisible(false);
-        algMatrixComp.setVisible(false);
         algGraphComp.setVisible(false);
+        algGraphAutoHeightBtn.setVisible(false);
+        algMatrixEditBtn.setVisible(false);
         feedbackNudge.setVisibles(false);
     }
 
@@ -1472,8 +1638,9 @@ void GuiOpzx7::layout(juce::Rectangle<int> content)
 
         if (currentAlgMode == 0) {
             // 従来のアルゴリズムモード
-            algMatrixComp.setVisible(false);
             algGraphComp.setVisible(false);
+            algGraphAutoHeightBtn.setVisible(false);
+            algMatrixEditBtn.setVisible(false);
             algSelector.setVisibleWithLabel(true);
             algStaticGraphComp.setVisible(true);
 
@@ -1486,22 +1653,19 @@ void GuiOpzx7::layout(juce::Rectangle<int> content)
             // マトリックスモード
             algSelector.setVisibleWithLabel(false);
             algStaticGraphComp.setVisible(false);
-            algMatrixComp.setVisible(true);
             algGraphComp.setVisible(true);
+            algGraphAutoHeightBtn.setVisible(true);
+            algMatrixEditBtn.setVisible(true);
 
             mRect.removeFromTop(Opzx7GuiValue::Category::paddingTop);
 
-            // マトリックスが必要とする高さぶんだけ取る。
-            // 固定値で取ると下に余白が残り、グラフとの間が空きすぎる。
-            auto matrixArea = mRect.removeFromTop(algMatrixComp.getNaturalHeight());
-
-            // マトリックスは固定寸法なので、部品ごとグループの中央へ置く。
-            // 中で座標をずらすと本体と枠がばらばらに動いてしまう。
-            algMatrixComp.setBounds(matrixArea.withSizeKeepingCentre(
-                algMatrixComp.getNaturalWidth(), matrixArea.getHeight()));
-
-            auto graphArea = mRect.removeFromTop(GuiFmAlgGraph::preferredHeight(Opzx7PrValue::ops)); // 描画領域確保
+            // メイングループには OP 図だけを出す。マトリックスは「編集」で開くダイアログにある。
+            // 高さは図のつながり方 (か、つまみで決めた高さ) に合わせる
+            auto graphArea = mRect.removeFromTop(algGraphComp.getLayoutHeight() + 20);
             algGraphComp.setBounds(graphArea.reduced(10));
+
+            layoutMain({ .mainRect = mRect, .component = &algGraphAutoHeightBtn, .rowHeight = GuiFmAlgMatrixDialog::editButtonHeight });
+            layoutMain({ .mainRect = mRect, .component = &algMatrixEditBtn, .rowHeight = GuiFmAlgMatrixDialog::editButtonHeight });
         }
 
         algFbSep.layoutComponent(mRect);
@@ -1587,7 +1751,7 @@ void GuiOpzx7::layout(juce::Rectangle<int> content)
 
     layoutUtilityCat(mRect);
 
-    int usedHeight = 2000 - mRect.getHeight();
+    int usedHeight = CoreGuiValue::Canvas::layoutHeight - mRect.getHeight();
 
     // 下部の余白を足して、キャンバスの最終的な高さをセット
     mainGroup.setContentHeight(usedHeight + 20);
@@ -1736,6 +1900,13 @@ void GuiOpzx7::updateOpEnable(int idx, bool enable)
     speed.setEnabledWithLabel(enable);
     pcmOffset.setEnabledWithLabel(enable);
     pcmRatio.setEnabledWithLabel(enable);
+    pcmFixedSpeed.setEnabled(enable);
+    pcmTone.setEnabled(enable);
+    pcmToneFit.setEnabledWithLabel(enable);
+    pcmOneSec.setEnabled(enable);
+    pcmOneSecLong.setEnabledWithLabel(enable);
+    pcmOneSecShort.setEnabledWithLabel(enable);
+    if (enable) updatePcmToneEnabled();
     loadWtBtn.setEnabled(enable);
     clearWtBtn.setEnabled(enable);
     wtFileNameLabel.setEnabled(enable);
@@ -1765,6 +1936,10 @@ void GuiOpzx7::updateOpEnable(int idx, bool enable)
     opDelayNudge.setEnables(enable);
     xof.setEnabled(enable);
     kor.setEnabled(enable);
+    alSeparator.setEnabled(enable);
+    alToggle.setEnabled(enable);
+    alEnable.setEnabled(enable);
+    attackLevel.setEnabledWithLabel(enable && alEnable.getToggleState());
     pitchEnv.setEnabled(enable);
     opParamEnv.setEnabled(enable);
     opTapParam.setEnabled(enable);
@@ -1872,6 +2047,37 @@ void GuiOpzx7::fillWsPreview(GuiWavePreview& preview, int opIndex)
     preview.setMarkers(markers);
 }
 
+// AL は USE AL が入っていて、TARGET のオペレーターが使われているときだけ動かせる (4.5.0)
+void GuiOpzx7::updateAttackLevelEnabled()
+{
+    const int op = currentOp();
+    const bool active = op >= 0 && op < Opzx7PrValue::ops && opActive[(size_t)op];
+
+    attackLevel.setEnabledWithLabel(active && alEnable.getToggleState());
+}
+
+// 音色モード (4.5.0) では等速とループポイントが効かないので、使えない表示にする。
+// 端折り方は音色モードのときだけ使える。
+// 1 秒モード (4.5.0) ではループポイントが効かない (等速は効く)。
+// 音色モードが優先するので、音色モードのあいだは 1 秒モードも使えない
+void GuiOpzx7::updatePcmToneEnabled()
+{
+    const bool tone = pcmTone.getToggleState();
+    const bool oneSec = !tone && pcmOneSec.getToggleState();
+    const bool loopPoint = !tone && !oneSec;
+
+    pcmFixedSpeed.setEnabled(!tone);
+    pcmToneFit.setEnabledWithLabel(tone);
+    pcmOneSec.setEnabled(!tone);
+    pcmOneSecLong.setEnabledWithLabel(oneSec);
+    pcmOneSecShort.setEnabledWithLabel(oneSec);
+    loopPointEnable.setEnabled(loopPoint);
+    loopPointStart.setEnabledWithLabel(loopPoint);
+    loopPointEnd.setEnabledWithLabel(loopPoint);
+    loopCount.setEnabledWithLabel(loopPoint);
+    loopCountButtons.setEnables(loopPoint);
+}
+
 void GuiOpzx7::updateOnWsChange()
 {
     updateWsPreview();
@@ -1890,6 +2096,16 @@ void GuiOpzx7::updateOnWsChange()
         loopCountButtons.setVisibles(false);
         pcmOffset.setVisibleWithLabel(false);
         pcmRatio.setVisibleWithLabel(false);
+        pcmFixedSpeed.setVisible(false);
+        pcmFixedSpeedSeparator.setVisible(false);
+        pcmToneSeparator.setVisible(false);
+        pcmOneSecSeparator.setVisible(false);
+        pcmLoopPointSeparator.setVisible(false);
+        pcmTone.setVisible(false);
+        pcmToneFit.setVisibleWithLabel(false);
+        pcmOneSec.setVisible(false);
+        pcmOneSecLong.setVisibleWithLabel(false);
+        pcmOneSecShort.setVisibleWithLabel(false);
         loopPointEnable.setVisible(false);
         loopPointStart.setVisibleWithLabel(false);
         loopPointEnd.setVisibleWithLabel(false);
@@ -1912,6 +2128,16 @@ void GuiOpzx7::updateOnWsChange()
         loopCountButtons.setVisibles(false);
         pcmOffset.setVisibleWithLabel(false);
         pcmRatio.setVisibleWithLabel(false);
+        pcmFixedSpeed.setVisible(false);
+        pcmFixedSpeedSeparator.setVisible(false);
+        pcmToneSeparator.setVisible(false);
+        pcmOneSecSeparator.setVisible(false);
+        pcmLoopPointSeparator.setVisible(false);
+        pcmTone.setVisible(false);
+        pcmToneFit.setVisibleWithLabel(false);
+        pcmOneSec.setVisible(false);
+        pcmOneSecLong.setVisibleWithLabel(false);
+        pcmOneSecShort.setVisibleWithLabel(false);
         loopPointEnable.setVisible(false);
         loopPointStart.setVisibleWithLabel(false);
         loopPointEnd.setVisibleWithLabel(false);
@@ -1934,6 +2160,16 @@ void GuiOpzx7::updateOnWsChange()
         loopCountButtons.setVisibles(visible && loopCount.isVisibleNudge());
         pcmOffset.setVisibleWithLabel(visible);
         pcmRatio.setVisibleWithLabel(visible);
+        pcmFixedSpeed.setVisible(visible);
+        pcmFixedSpeedSeparator.setVisible(visible);
+        pcmToneSeparator.setVisible(visible);
+        pcmOneSecSeparator.setVisible(visible);
+        pcmLoopPointSeparator.setVisible(visible);
+        pcmTone.setVisible(visible);
+        pcmToneFit.setVisibleWithLabel(visible);
+        pcmOneSec.setVisible(visible);
+        pcmOneSecLong.setVisibleWithLabel(visible);
+        pcmOneSecShort.setVisibleWithLabel(visible);
         loopPointEnable.setVisible(visible);
         loopPointStart.setVisibleWithLabel(visible);
         loopPointEnd.setVisibleWithLabel(visible);
@@ -1955,6 +2191,16 @@ void GuiOpzx7::updateOnWsChange()
         loopCountButtons.setVisibles(false);
         pcmOffset.setVisibleWithLabel(false);
         pcmRatio.setVisibleWithLabel(false);
+        pcmFixedSpeed.setVisible(false);
+        pcmFixedSpeedSeparator.setVisible(false);
+        pcmToneSeparator.setVisible(false);
+        pcmOneSecSeparator.setVisible(false);
+        pcmLoopPointSeparator.setVisible(false);
+        pcmTone.setVisible(false);
+        pcmToneFit.setVisibleWithLabel(false);
+        pcmOneSec.setVisible(false);
+        pcmOneSecLong.setVisibleWithLabel(false);
+        pcmOneSecShort.setVisibleWithLabel(false);
         loopPointEnable.setVisible(false);
         loopPointStart.setVisibleWithLabel(false);
         loopPointEnd.setVisibleWithLabel(false);
@@ -2069,6 +2315,8 @@ void GuiOpzx7::rebind(int opIndex)
     sus.rebind(code + CPK::Fm::sus);
     xof.rebind(code + CPK::Fm::xof);
     kor.rebind(code + CPK::Fm::kor);
+    alEnable.rebind(code + CPK::Fm::alEnable);
+    attackLevel.rebind(code + CPK::Fm::al);
 
     ksEn.rebind(code + CPK::Fm::ksEn);
     ksMode.rebind(code + CPK::Fm::ksMode);
@@ -2091,9 +2339,16 @@ void GuiOpzx7::rebind(int opIndex)
     loopCount.getSlider().rebind(code + CPK::lpCount);
     pcmOffset.rebind(code + CPK::pcmOffset);
     pcmRatio.rebind(code + CPK::pcmRatio);
+    pcmFixedSpeed.rebind(code + CPK::pcmFixedSpeed);
+    pcmTone.rebind(code + CPK::pcmTone);
+    pcmToneFit.rebind(code + CPK::pcmToneFit);
+    pcmOneSec.rebind(code + CPK::pcmOneSec);
+    pcmOneSecLong.rebind(code + CPK::pcmOneSecLong);
+    pcmOneSecShort.rebind(code + CPK::pcmOneSecShort);
     loopPointEnable.rebind(code + CPK::lpEnable);
     loopPointStart.rebind(code + CPK::lpStart);
     loopPointEnd.rebind(code + CPK::lpEnd);
+    updatePcmToneEnabled();
 
     se.rebind(code + CPK::Fm::se);
     seFreq.rebind(code + CPK::Fm::seFreq);
@@ -2360,7 +2615,8 @@ void GuiOpzx7::layoutOpPanel(juce::Rectangle<int> area)
     // 右の列が左へ詰まる。
     auto layoutCol = [&](GuiScrollGroup& group, bool show, auto&& body)
         {
-            if (!show) {
+            // 非表示にした枠 (4.5.0) も列ごと出さない
+            if (!show || group.isGroupHidden()) {
                 group.setVisible(false);
 
                 return;
@@ -2380,7 +2636,7 @@ void GuiOpzx7::layoutOpPanel(juce::Rectangle<int> area)
 
             group.setViewportCustomBounds(inner.translated(-colArea.getX(), -colArea.getY()));
 
-            juce::Rectangle<int> rect(0, 0, group.getContentWidth(), 20000);
+            juce::Rectangle<int> rect(0, 0, group.getContentWidth(), CoreGuiValue::Canvas::layoutHeight);
 
             body(rect);
 
@@ -2485,81 +2741,100 @@ void GuiOpzx7::layoutUtilityCat(juce::Rectangle<int>& rect)
 
     bool visible = utilityCat.isDetailVisible();
 
+    // IM/EX のまとまりの出し入れ (4.5.0)。隠しても、まとまりの上の区切り線は残す
+    const bool opIeShown = visible && opIeToggle.isShown();
+    const bool chIeShown = visible && chIeToggle.isShown();
+    opIeToggle.setVisible(visible);
+    chIeToggle.setVisible(visible);
+
     pathRoot.setVisible(visible);
 
-    importFmBtn.setVisible(visible);
+    importFmBtn.setVisible(chIeShown);
 
-    ieOpLfo.setVisible(visible);
-    ieOpDetune.setVisible(visible);
-    ieOpPitchEnv.setVisible(visible);
-    ieOpSsgSwEnv256.setVisible(visible);
-    ieOpSsgSwPEnv256.setVisible(visible);
-    ieOpSsgHwPEnv.setVisible(visible);
-    ieOpWtAmpMod.setVisible(visible);
-    ieOpSsgHwEnv.setVisible(visible);
-    ieOpWtMod.setVisible(visible);
-    ieOpPcmPlay.setVisible(visible);
+    ieOpLfo.setVisible(opIeShown);
+    ieOpDetune.setVisible(opIeShown);
+    ieOpPitchEnv.setVisible(opIeShown);
+    ieOpSsgSwEnv256.setVisible(opIeShown);
+    ieOpSsgSwPEnv256.setVisible(opIeShown);
+    ieOpSsgHwPEnv.setVisible(opIeShown);
+    ieOpWtAmpMod.setVisible(opIeShown);
+    ieOpSsgHwEnv.setVisible(opIeShown);
+    ieOpWtMod.setVisible(opIeShown);
+    ieOpPcmPlay.setVisible(opIeShown);
     ieOpChParam.setVisible(visible);
     uSep003.setVisible(visible);
-    ieAmpEnvG.setVisible(visible);
-    ieSsgHwEnv.setVisible(visible);
-    ieSsgHwPEnv.setVisible(visible);
-    ieWtMod.setVisible(visible);
-    ieWtAmpMod.setVisible(visible);
-    ieSsgSwEnv256.setVisible(visible);
-    ieSsgSwPEnv256g.setVisible(visible);
-    ieLfo.setVisible(visible);
-    ieUnison.setVisible(visible);
-    ieQuality.setVisible(visible);
-    ieChParam.setVisible(visible);
+    ieAlgFb.setVisible(chIeShown);
+    ieAmpEnvG.setVisible(chIeShown);
+    ieSsgHwEnv.setVisible(chIeShown);
+    ieSsgHwPEnv.setVisible(chIeShown);
+    ieWtMod.setVisible(chIeShown);
+    ieWtAmpMod.setVisible(chIeShown);
+    ieSsgSwEnv256.setVisible(chIeShown);
+    ieSsgSwPEnv256g.setVisible(chIeShown);
+    ieLfo.setVisible(chIeShown);
+    ieUnison.setVisible(chIeShown);
+    ieQuality.setVisible(chIeShown);
+    ieChParam.setVisible(chIeShown);
 
     if (visible)
     {
         pathRoot.layoutComponent(rect);
 
 
-        ieOpLfo.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieOpDetune.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieOpPitchEnv.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieOpSsgSwEnv256.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieOpSsgSwPEnv256.layoutComponent(rect);
-        ieOpSsgHwPEnv.layoutComponent(rect);
-        ieOpWtAmpMod.layoutComponent(rect);
-        ieOpSsgHwEnv.layoutComponent(rect);
-        ieOpWtMod.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieOpPcmPlay.layoutComponent(rect);
+        // 出し入れのボタンは中身の上
+        opIeToggle.layoutComponent(rect);
+
+        if (opIeShown) {
+            ieOpLfo.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieOpDetune.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieOpPitchEnv.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieOpSsgSwEnv256.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieOpSsgSwPEnv256.layoutComponent(rect);
+            ieOpSsgHwPEnv.layoutComponent(rect);
+            ieOpWtAmpMod.layoutComponent(rect);
+            ieOpSsgHwEnv.layoutComponent(rect);
+            ieOpWtMod.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieOpPcmPlay.layoutComponent(rect);
+        }
         rect.removeFromTop(4);
 
+        // 出し入れのボタンは区切り線の下・中身の上
         uSep003.layoutComponent(rect);
 
-        ieAmpEnvG.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieSsgHwEnv.layoutComponent(rect);
-        ieSsgHwPEnv.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieWtMod.layoutComponent(rect);
-        ieWtAmpMod.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieSsgSwEnv256.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieSsgSwPEnv256g.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieLfo.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieUnison.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieQuality.layoutComponent(rect);
-        rect.removeFromTop(4);
-        ieChParam.layoutComponent(rect);
+        chIeToggle.layoutComponent(rect);
 
-        rect.removeFromTop(4);
+        if (chIeShown) {
+            ieAlgFb.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieAmpEnvG.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieSsgHwEnv.layoutComponent(rect);
+            ieSsgHwPEnv.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieWtMod.layoutComponent(rect);
+            ieWtAmpMod.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieSsgSwEnv256.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieSsgSwPEnv256g.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieLfo.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieUnison.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieQuality.layoutComponent(rect);
+            rect.removeFromTop(4);
+            ieChParam.layoutComponent(rect);
 
-        layoutMain({ .mainRect = rect, .component = &importFmBtn });
+            rect.removeFromTop(4);
+
+            layoutMain({ .mainRect = rect, .component = &importFmBtn });
+        }
 
         rect.removeFromTop(CoreGuiValue::Category::gapBelow);
     }
@@ -2768,6 +3043,8 @@ void GuiOpzx7::setupOpGraphWiring()
     xof.onStateChange = repaintGraph;
     kor.onStateChange = repaintGraph;
     sus.onStateChange = repaintGraph;
+    alEnable.onStateChange = repaintGraph;
+    attackLevel.onValueChange = repaintGraph;
 
     // 生の値とレジスタの値、どちらを使っていてもグラフは描き直す。
     ar.onValueChange = repaintGraph;
@@ -2864,6 +3141,13 @@ void GuiOpzx7::layoutOpAmpCat(juce::Rectangle<int>& rect, bool rgMode) {
     xof.setVisible(visible);
     kor.setVisible(visible);
 
+    const bool alShown = visible && alToggle.isShown();
+
+    alSeparator.setVisible(visible);
+    alToggle.setVisible(visible);
+    alEnable.setVisible(alShown);
+    attackLevel.setVisibleWithLabel(alShown);
+
     if (visible) {
         layoutRow({ .rowRect = rect, .component = &rgEn });
 		rgSeparator.layoutComponent(rect);
@@ -2892,6 +3176,15 @@ void GuiOpzx7::layoutOpAmpCat(juce::Rectangle<int>& rect, bool rgMode) {
         layoutRow({ .rowRect = rect, .component = &xof });
         layoutRow({ .rowRect = rect, .component = &kor });
 
+        // AL (4.5.0)
+        alSeparator.layoutComponent(rect);
+        alToggle.layoutComponentRow(rect);
+
+        if (alShown) {
+            layoutRow({ .rowRect = rect, .component = &alEnable });
+            layoutRow({ .rowRect = rect, .label = &attackLevel.label, .component = &attackLevel });
+        }
+
         rect.removeFromTop(CoreGuiValue::Category::gapBelow);
     }
 }
@@ -2917,6 +3210,16 @@ void GuiOpzx7::layoutOpWsCat(juce::Rectangle<int>& rect, int selectedWs) {
     loopCountButtons.setVisibles((visible && selectedWs == Opzx7PrValue::pcmIndex) && loopCount.isVisibleNudge());
     pcmOffset.setVisibleWithLabel(visible && selectedWs == Opzx7PrValue::pcmIndex);
     pcmRatio.setVisibleWithLabel(visible && selectedWs == Opzx7PrValue::pcmIndex);
+    pcmFixedSpeed.setVisible(visible && selectedWs == Opzx7PrValue::pcmIndex);
+    pcmFixedSpeedSeparator.setVisible(visible && selectedWs == Opzx7PrValue::pcmIndex);
+    pcmToneSeparator.setVisible(visible && selectedWs == Opzx7PrValue::pcmIndex);
+    pcmOneSecSeparator.setVisible(visible && selectedWs == Opzx7PrValue::pcmIndex);
+    pcmLoopPointSeparator.setVisible(visible && selectedWs == Opzx7PrValue::pcmIndex);
+    pcmTone.setVisible(visible && selectedWs == Opzx7PrValue::pcmIndex);
+    pcmToneFit.setVisibleWithLabel(visible && selectedWs == Opzx7PrValue::pcmIndex);
+    pcmOneSec.setVisible(visible && selectedWs == Opzx7PrValue::pcmIndex);
+    pcmOneSecLong.setVisibleWithLabel(visible && selectedWs == Opzx7PrValue::pcmIndex);
+    pcmOneSecShort.setVisibleWithLabel(visible && selectedWs == Opzx7PrValue::pcmIndex);
     loopPointEnable.setVisible(visible && selectedWs == Opzx7PrValue::pcmIndex);
     loopPointStart.setVisibleWithLabel(visible && selectedWs == Opzx7PrValue::pcmIndex);
     loopPointEnd.setVisibleWithLabel(visible && selectedWs == Opzx7PrValue::pcmIndex);
@@ -2945,6 +3248,16 @@ void GuiOpzx7::layoutOpWsCat(juce::Rectangle<int>& rect, int selectedWs) {
             if (loopCount.isVisibleNudge()) loopCountButtons.layoutComponentRow(rect);
             layoutRow({ .rowRect = rect, .label = &pcmOffset.label, .component = &pcmOffset });
             layoutRow({ .rowRect = rect, .label = &pcmRatio.label, .component = &pcmRatio });
+            pcmFixedSpeedSeparator.layoutComponent(rect);
+            layoutRow({ .rowRect = rect, .component = &pcmFixedSpeed });
+            pcmToneSeparator.layoutComponent(rect);
+            layoutRow({ .rowRect = rect, .component = &pcmTone });
+            layoutRow({ .rowRect = rect, .label = &pcmToneFit.label, .component = &pcmToneFit });
+            pcmOneSecSeparator.layoutComponent(rect);
+            layoutRow({ .rowRect = rect, .component = &pcmOneSec });
+            layoutRow({ .rowRect = rect, .label = &pcmOneSecLong.label, .component = &pcmOneSecLong });
+            layoutRow({ .rowRect = rect, .label = &pcmOneSecShort.label, .component = &pcmOneSecShort });
+            pcmLoopPointSeparator.layoutComponent(rect);
             layoutRow({ .rowRect = rect, .component = &loopPointEnable });
             layoutRow({ .rowRect = rect, .label = &loopPointStart.label, .component = &loopPointStart, });
             layoutRow({ .rowRect = rect, .label = &loopPointEnd.label, .component = &loopPointEnd, });
@@ -3039,7 +3352,7 @@ void GuiOpzx7::updateOpGraph(int opIndex)
         graph.setKeepLevels(keepOn);
         graph.updateSsgSwEnv256(v,
             keepOn ? nullptr : p_curveCore, keepOn ? false : isCurveMode, posIdx);
-        graph.setLiveSource(GuiGraphValues::liveOfTable(ctx.audioProcessor.stepTables, code + CPK::ssgSwEnv256), ctx.audioProcessor.envLiveRate());
+        graph.setLiveSource(GuiGraphValues::liveOfTable(ctx.audioProcessor.stepTables, ctx.audioProcessor.patterns.tableKeyFor(code + CPK::ssgSwEnv256)), ctx.audioProcessor.envLiveRate());
     }
     // =============================================================
     // SSG SW PEnv 11
@@ -3052,7 +3365,7 @@ void GuiOpzx7::updateOpGraph(int opIndex)
         graph.setKeepLevels(keepOn);
         graph.updateSsgSwPEnv256(v,
             keepOn ? nullptr : p_curveCore, keepOn ? false : isCurveMode, posIdx);
-        graph.setLiveSource(GuiGraphValues::liveOfTable(ctx.audioProcessor.stepTables, code + CPK::ssgSwPEnv256), ctx.audioProcessor.envLiveRate());
+        graph.setLiveSource(GuiGraphValues::liveOfTable(ctx.audioProcessor.stepTables, ctx.audioProcessor.patterns.tableKeyFor(code + CPK::ssgSwPEnv256)), ctx.audioProcessor.envLiveRate());
     }
     // =============================================================
     // PARAM ENV[256] (4.3.0)。値は TARGET の組から。鳴っている位置も出す
@@ -3109,6 +3422,10 @@ void GuiOpzx7::updateOpGraph(int opIndex)
         float sl = isRg ? (d1lMax - d1lVal) / d1lMax : d1lVal / d1lMax; // 15=0.0, 0=1.0
         float tlScale = isRg ? 1.0f - (tlVal / tlMax) : tlVal / tlMax; // TL=127で無音
 
+        // アタックが登り着くレベル (AL。4.5.0)。使わなければ 1.0
+        const bool alInUse = GuiGraphValues::flag(apvts, code + CPK::Fm::alEnable);
+        const float peak = alInUse ? juce::jlimit(0.0f, 1.0f, GuiGraphValues::value(apvts, code + CPK::Fm::al)) : 1.0f;
+
         std::vector<GuiEnvelopeGraph::PhaseDef> phases;
         juce::Colour color = GuiColor::FmEnvGraph::Fill;
         int targetIdx = (int)CurveParams::Target::AmpEnv; // または RegValue
@@ -3117,8 +3434,11 @@ void GuiOpzx7::updateOpGraph(int opIndex)
 
         // 1. Attack
         float attackWidth = rateToWidth(arVal, arMax);
+
+        // AR・D1R がいちばん速いと幅が 0 になり、AL の角が見えなくなる
+        if (alInUse) attackWidth = std::max(attackWidth, GuiEnvelopeGraph::attackLevelMinWidthPx);
         phases.push_back({
-            .widthPx = attackWidth, .startLevel = 0.0f, .endLevel = 1.0f * tlScale, .color = color,
+            .widthPx = attackWidth, .startLevel = 0.0f, .endLevel = peak * tlScale, .color = color,
             .curveFunc = getCurveFunc(posIdx, targetIdx, (int)CurveParams::TargetAmpEnv::Ar),
             .phaseLineColor = GuiColor::FmEnvGraph::AttackLine, .liveStep = LivePosition::attack
             });
@@ -3126,8 +3446,10 @@ void GuiOpzx7::updateOpGraph(int opIndex)
 
         // 2. Decay 1
         float decayWidth = rateToWidth(d1rVal, d1rMax);
+
+        if (alInUse) decayWidth = std::max(decayWidth, GuiEnvelopeGraph::attackLevelMinWidthPx);
         phases.push_back({
-            .widthPx = decayWidth, .startLevel = 1.0f * tlScale, .endLevel = sl * tlScale, .color = color,
+            .widthPx = decayWidth, .startLevel = peak * tlScale, .endLevel = sl * tlScale, .color = color,
             .curveFunc = getCurveFunc(posIdx, targetIdx, (int)CurveParams::TargetAmpEnv::Dr),
             .phaseLineColor = GuiColor::FmEnvGraph::DecayLine, .liveStep = LivePosition::decay
             });
@@ -3294,6 +3616,8 @@ void GuiOpzx7::copyOpParams(int p, CopyOpzx7Op& copyObj) {
     copyObj.aAdsr.kor = kor.getToggleState();
     copyObj.aAdsr.sus = sus.getToggleState();
     copyObj.aAdsr.xof = xof.getToggleState();
+    copyObj.aAdsr.alEnable = alEnable.getToggleState();
+    copyObj.aAdsr.al = (float)attackLevel.getValue();
     copyObj.aAdsr.mode = (Opzx7AdddrKeyScaleMode)ksMode.getSelectedId();
     copyObj.aAdsr.ksrMA7 = ksrMA7.getToggleState();
     copyObj.aAdsr.kslMA7 = kslMA7.getSelectedId();
@@ -3309,6 +3633,12 @@ void GuiOpzx7::copyOpParams(int p, CopyOpzx7Op& copyObj) {
     copyObj.pcm.pcmOffset = pcmOffset.getValue();
     copyObj.pcm.speed = speed.getValue();
     copyObj.pcm.pcmRatio = pcmRatio.getValue();
+    copyObj.pcm.fixedSpeed = pcmFixedSpeed.getToggleState();
+    copyObj.pcm.tone = pcmTone.getToggleState();
+    copyObj.pcm.toneFit = pcmToneFit.getSelectedId();
+    copyObj.pcm.oneSec = pcmOneSec.getToggleState();
+    copyObj.pcm.oneSecLong = pcmOneSecLong.getSelectedId();
+    copyObj.pcm.oneSecShort = pcmOneSecShort.getSelectedId();
     copyObj.ssgEg.ssgEg = se.getSelectedId();
     copyObj.ssgEg.fmSsgEgFreq = seFreq.getValue();
     copyObj.mask.mask = mask.getToggleState();
@@ -3362,6 +3692,8 @@ void GuiOpzx7::pasteOpParams(int p, CopyOpzx7Op& copyObj) {
     kor.setToggleState(copyObj.aAdsr.kor, juce::sendNotification);
     sus.setToggleState(copyObj.aAdsr.sus, juce::sendNotification);
     xof.setToggleState(copyObj.aAdsr.xof, juce::sendNotification);
+    alEnable.setToggleState(copyObj.aAdsr.alEnable, juce::sendNotification);
+    attackLevel.setValue(copyObj.aAdsr.al, juce::sendNotification);
     ksMode.setSelectedId((int)copyObj.aAdsr.mode, juce::sendNotification);
     ksrMA7.setToggleState(copyObj.aAdsr.ksrMA7, juce::sendNotification);
     kslMA7.setSelectedId(copyObj.aAdsr.kslMA7, juce::sendNotification);
@@ -3377,6 +3709,12 @@ void GuiOpzx7::pasteOpParams(int p, CopyOpzx7Op& copyObj) {
     pcmOffset.setValue(copyObj.pcm.pcmOffset, juce::sendNotification);
     speed.setValue(copyObj.pcm.speed, juce::sendNotification);
     pcmRatio.setValue(copyObj.pcm.pcmRatio, juce::sendNotification);
+    pcmFixedSpeed.setToggleState(copyObj.pcm.fixedSpeed, juce::sendNotification);
+    pcmTone.setToggleState(copyObj.pcm.tone, juce::sendNotification);
+    pcmToneFit.setSelectedId(copyObj.pcm.toneFit, juce::sendNotification);
+    pcmOneSec.setToggleState(copyObj.pcm.oneSec, juce::sendNotification);
+    pcmOneSecLong.setSelectedId(copyObj.pcm.oneSecLong, juce::sendNotification);
+    pcmOneSecShort.setSelectedId(copyObj.pcm.oneSecShort, juce::sendNotification);
     se.setSelectedId(copyObj.ssgEg.ssgEg, juce::sendNotification);
     seFreq.setValue(copyObj.ssgEg.fmSsgEgFreq, juce::sendNotification);
     mask.setToggleState(copyObj.mask.mask, juce::sendNotification);
@@ -3548,6 +3886,12 @@ void GuiOpzx7::applyOpPcmPlayParamFile(int opIndex, const juce::File& file)
     pcmOffset.setValue(reader->getFloat("pcmOffset", (float)pcmOffset.getValue()), juce::sendNotification);
     speed.setValue(reader->getFloat("speed", (float)speed.getValue()), juce::sendNotification);
     pcmRatio.setValue(reader->getFloat("pcmRatio", (float)pcmRatio.getValue()), juce::sendNotification);
+    pcmFixedSpeed.setToggleState(reader->getBool("pcmFixedSpeed", pcmFixedSpeed.getToggleState()), juce::sendNotification);
+    pcmTone.setToggleState(reader->getBool("pcmTone", pcmTone.getToggleState()), juce::sendNotification);
+    pcmToneFit.setSelectedId(reader->getInt("pcmToneFit", pcmToneFit.getSelectedId() - 1) + 1, juce::sendNotification);
+    pcmOneSec.setToggleState(reader->getBool("pcmOneSec", pcmOneSec.getToggleState()), juce::sendNotification);
+    pcmOneSecLong.setSelectedId(reader->getInt("pcmOneSecLong", pcmOneSecLong.getSelectedId() - 1) + 1, juce::sendNotification);
+    pcmOneSecShort.setSelectedId(reader->getInt("pcmOneSecShort", pcmOneSecShort.getSelectedId() - 1) + 1, juce::sendNotification);
     loopPointEnable.setToggleState(reader->getBool("loopPointEnable", loopPointEnable.getToggleState()), juce::sendNotification);
     loopPointStart.setValue(reader->getFloat("loopPointStart", (float)loopPointStart.getValue()), juce::sendNotification);
     loopPointEnd.setValue(reader->getFloat("loopPointEnd", (float)loopPointEnd.getValue()), juce::sendNotification);
@@ -3899,6 +4243,9 @@ void GuiOpzx7::readOpParams(int opIndex, const Io::ParamReader& r) {
     sus.setToggleState(r.getBool("sus", sus.getToggleState()), juce::sendNotification);
     xof.setToggleState(r.getBool("xof", xof.getToggleState()), juce::sendNotification);
     kor.setToggleState(r.getBool("kor", kor.getToggleState()), juce::sendNotification);
+    // AL (4.5.0)。前のファイルには無いので、今の値のまま
+    alEnable.setToggleState(r.getBool("attackLevelEnable", alEnable.getToggleState()), juce::sendNotification);
+    attackLevel.setValue(r.getFloat("attackLevel", (float)attackLevel.getValue()), juce::sendNotification);
     mask.setToggleState(r.getBool("mask", mask.getToggleState()), juce::sendNotification);
 
     // Wave Shape
@@ -3945,6 +4292,12 @@ void GuiOpzx7::readOpParams(int opIndex, const Io::ParamReader& r) {
     pcmOffset.setValue(r.getFloat("pcmOffset", (float)pcmOffset.getValue()), juce::sendNotification);
     speed.setValue(r.getFloat("speed", (float)speed.getValue()), juce::sendNotification);
     pcmRatio.setValue(r.getFloat("pcmRatio", (float)pcmRatio.getValue()), juce::sendNotification);
+    pcmFixedSpeed.setToggleState(r.getBool("pcmFixedSpeed", pcmFixedSpeed.getToggleState()), juce::sendNotification);
+    pcmTone.setToggleState(r.getBool("pcmTone", pcmTone.getToggleState()), juce::sendNotification);
+    pcmToneFit.setSelectedId(r.getInt("pcmToneFit", pcmToneFit.getSelectedId() - 1) + 1, juce::sendNotification);
+    pcmOneSec.setToggleState(r.getBool("pcmOneSec", pcmOneSec.getToggleState()), juce::sendNotification);
+    pcmOneSecLong.setSelectedId(r.getInt("pcmOneSecLong", pcmOneSecLong.getSelectedId() - 1) + 1, juce::sendNotification);
+    pcmOneSecShort.setSelectedId(r.getInt("pcmOneSecShort", pcmOneSecShort.getSelectedId() - 1) + 1, juce::sendNotification);
     loopPointEnable.setToggleState(r.getBool("loopPointEnable", loopPointEnable.getToggleState()), juce::sendNotification);
     loopPointStart.setValue(r.getFloat("loopPointStart", (float)loopPointStart.getValue()), juce::sendNotification);
     loopPointEnd.setValue(r.getFloat("loopPointEnd", (float)loopPointEnd.getValue()), juce::sendNotification);
@@ -4008,6 +4361,8 @@ void GuiOpzx7::writeOpParams(int opIndex, Io::ParamWriter& w) {
     w.set("sus", sus.getToggleState());
     w.set("xof", xof.getToggleState());
     w.set("kor", kor.getToggleState());
+    w.set("attackLevelEnable", alEnable.getToggleState());
+    w.set("attackLevel", (float)attackLevel.getValue());
     w.set("mask", mask.getToggleState());
 
     // Wave Shape
@@ -4022,6 +4377,12 @@ void GuiOpzx7::writeOpParams(int opIndex, Io::ParamWriter& w) {
     w.set("pcmOffset", (float)pcmOffset.getValue());
     w.set("speed", (float)speed.getValue());
     w.set("pcmRatio", (float)pcmRatio.getValue());
+    w.set("pcmFixedSpeed", pcmFixedSpeed.getToggleState());
+    w.set("pcmTone", pcmTone.getToggleState());
+    w.set("pcmToneFit", pcmToneFit.getSelectedId() - 1);
+    w.set("pcmOneSec", pcmOneSec.getToggleState());
+    w.set("pcmOneSecLong", pcmOneSecLong.getSelectedId() - 1);
+    w.set("pcmOneSecShort", pcmOneSecShort.getSelectedId() - 1);
     w.set("loopPointEnable", loopPointEnable.getToggleState());
     w.set("loopPointStart", (float)loopPointStart.getValue());
     w.set("loopPointEnd", (float)loopPointEnd.getValue());
@@ -4288,6 +4649,12 @@ void GuiOpzx7::writeOpPcmPlayParams(int opIndex, Io::ParamWriter& writer) {
 	writer.set("pcmOffset", (float)pcmOffset.getValue());
 writer.set("speed", (float)speed.getValue());
 	writer.set("pcmRatio", (float)pcmRatio.getValue());
+	writer.set("pcmFixedSpeed", pcmFixedSpeed.getToggleState());
+	writer.set("pcmTone", pcmTone.getToggleState());
+	writer.set("pcmToneFit", pcmToneFit.getSelectedId() - 1);
+	writer.set("pcmOneSec", pcmOneSec.getToggleState());
+	writer.set("pcmOneSecLong", pcmOneSecLong.getSelectedId() - 1);
+	writer.set("pcmOneSecShort", pcmOneSecShort.getSelectedId() - 1);
 	writer.set("loopPointEnable", loopPointEnable.getToggleState());
 	writer.set("loopPointStart", (float)loopPointStart.getValue());
 	writer.set("loopPointEnd", (float)loopPointEnd.getValue());

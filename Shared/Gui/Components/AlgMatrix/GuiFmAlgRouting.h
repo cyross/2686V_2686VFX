@@ -9,6 +9,7 @@
 #include "./FmAlgState.h"
 #include "Shared/Core/Gui/GuiBase.h"
 #include "Shared/Core/Gui/GuiComponents.h"
+#include "Shared/Core/Gui/GuiColor.h"
 
 // ==============================================================================
 // アルゴリズムを可視化する汎用グラフコンポーネント
@@ -22,11 +23,88 @@ public:
     // 縦に伸びるので、それが収まる高さにしてある。
     static int preferredHeight(int numOps, int margin = 10);
 
+    // 段を決める。キャリアが 0 段目で、上へ行くほど大きい。描かないオペレーターは -1。
+    // いちばん上の段の番号を返す。描くときと高さを出すときで、同じ数え方をする
+    static int computeDepths(const FmAlgState& s, std::array<int, FmAlgState::maxOps>& depths);
+
+    // この構造を段の間隔を詰めずに描くのに要る高さ (置く側の余白は含めない) (4.5.0)
+    static int contentHeight(const FmAlgState& s);
+
     void paint(juce::Graphics& g) override;
     void updateState(const FmAlgState& s) {
         state = s;
         repaint();
     }
+};
+
+// ==============================================================================
+// メイングループに置く OP 図 (4.5.0)
+// ==============================================================================
+// 高さは、つながり方 (段の数) に合わせて変える。下端のつまみをドラッグすると高さを
+// 決められ、ダブルクリックで構造に合わせた高さへ戻る。図が入りきらないときは縦に
+// スクロールさせる。決めた高さは置く側が覚えておく (heightStateKey)。
+class GuiFmAlgGraphView : public juce::Component
+{
+public:
+    // 高さを変えるつまみの高さと、図の高さの下限 (1 段ぶん)
+    static constexpr int gripHeight = 8;
+    static constexpr int minViewHeight = 28;
+
+    // 決めた高さを覚えておく、プラグインの状態の名前。0 は「構造に合わせる」
+    static inline const juce::String heightStateKey = "algGraphHeight";
+
+    GuiFmAlgGraphView();
+
+    void updateState(const FmAlgState& s);
+    const FmAlgState& getState() const { return graph.state; }
+
+    // 置く側が縦に取る高さ (図とつまみ)
+    int getLayoutHeight() const { return viewHeight() + gripHeight; }
+
+    // ドラッグで決めた高さ。0 なら構造に合わせる
+    int getUserHeight() const { return userHeight; }
+    void setUserHeight(int height);
+
+    // つながり方に合わせた高さへ戻し、覚えている高さも消す (つまみのダブルクリック・「高さの自動調整」)
+    void resetHeight();
+
+    // 縦に取る高さが変わった (置く側で組み直す)
+    std::function<void()> onLayoutHeightChanged;
+
+    // ドラッグかダブルクリックで高さを決め終えた (置く側で覚えておく)
+    std::function<void(int)> onUserHeightChanged;
+
+    void resized() override;
+
+private:
+    class Grip : public juce::Component
+    {
+    public:
+        explicit Grip(GuiFmAlgGraphView& owner);
+
+        void paint(juce::Graphics& g) override;
+        void mouseDown(const juce::MouseEvent& e) override;
+        void mouseDrag(const juce::MouseEvent& e) override;
+        void mouseUp(const juce::MouseEvent& e) override;
+        void mouseDoubleClick(const juce::MouseEvent& e) override;
+        void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+        void mouseExit(const juce::MouseEvent&) override { repaint(); }
+
+    private:
+        GuiFmAlgGraphView& owner;
+        int startHeight = 0;
+    };
+
+    GuiFmAlgGraph graph;
+    juce::Viewport viewport;
+    Grip grip;
+    int userHeight = 0;
+
+    int viewHeight() const;
+    int clampHeight(int height) const;
+    void applyScrollBarColour();
+
+    GuiColor::Refresher colourRefresher{ [this] { applyScrollBarColour(); grip.repaint(); } };
 };
 
 // ==============================================================================
@@ -62,6 +140,23 @@ public:
     std::vector<std::vector<bool>> m_fbEnabled;
 
     std::function<void(const FmAlgState&)> onMatrixChanged;
+
+    // ダイアログのボタンでまとめて入切する (4.5.0)
+    enum class Bulk
+    {
+        ClearAll,          // ROUTING (OUT を含む) と FEEDBACK のすべて
+        ClearRouting,      // ROUTING (OUT を含む) のすべて
+        ClearFeedback,     // FEEDBACK のすべて
+        ClearCarriers,     // OUT のすべて
+        ClearModulators,   // ROUTING のうち OUT を除くすべて
+        SelfFeedback,      // FEEDBACK を消し、すべての OP を自分へ戻す
+        HeadFeedback,      // FEEDBACK を消し、変調の先頭の OP だけを自分へ戻す
+    };
+
+    void applyBulk(Bulk bulk);
+
+    // ダイアログのボタンを作るのに使う
+    const GuiContext& context() const { return ctx; }
 
     void updateValidity();
     FmAlgState getState() const;

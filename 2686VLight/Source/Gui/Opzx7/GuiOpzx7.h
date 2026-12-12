@@ -5,6 +5,7 @@
 #include "Shared/Gui/Components/PathRoot/PathRoot.h"
 #include "Shared/Core/Gui/GuiI18n.h"
 #include <JuceHeader.h>
+#include "Shared/Gui/Components/ShowHide/ShowHide.h"
 
 #include "Shared/Core/Io/ParamFile.h"
 #include "Shared/Gui/Components/FmToOpzx7/FmToOpzx7.h"
@@ -41,6 +42,7 @@
 #include "Shared/Gui/Components/SsgSwPEnv256/SsgSwPEnv256.h"
 #include "Shared/Gui/Components/SsgSwPEnv256/SsgSwPEnv256.h"
 #include "Shared/Gui/Components/AlgMatrix/GuiFmAlgRouting.h"
+#include "Shared/Gui/Components/AlgMatrix/GuiFmAlgMatrixDialog.h"
 #include "Shared/Gui/Components/AmpEnv/AmpEnv.h"
 #include "Shared/Gui/Components/WtMod/WtMod.h"
 #include "Shared/Gui/Components/WtAmpMod/WtAmpMod.h"
@@ -72,7 +74,13 @@ class GuiOpzx7 : public GuiBase
     // AlgMatrix
     GuiComboBox algModeSelector;
     GuiFmAlgMatrix algMatrixComp;
-    GuiFmAlgGraph algGraphComp;
+    GuiFmAlgGraphView algGraphComp;
+
+    // マトリックスはダイアログで編集する (4.5.0)。メイングループには OP 図と、
+    // その下にダイアログを開く「編集」ボタンだけを出す
+    GuiTextButton algGraphAutoHeightBtn;
+    GuiTextButton algMatrixEditBtn;
+    GuiFmAlgMatrixDialog algMatrixDialog;
 
     // 従来のアルゴリズム図用のグラフコンポーネント (画像から置き換え)
     GuiFmAlgGraph algStaticGraphComp;
@@ -125,6 +133,10 @@ class GuiOpzx7 : public GuiBase
     void duplicateOpsParams(const GuiComponentEdit::OpGroup& from, const GuiComponentEdit::OpGroup& to);
 
     GuiCategoryLabel utilityCat;
+
+    // UTILITY の IM/EX のまとまりを出し入れするボタン (4.5.0)
+    GuiShowHideButton opIeToggle;
+    GuiShowHideButton chIeToggle;
     GuiComponentPathRoot pathRoot;
 
     // 大区分。[[AMP ENV]] と [[PITCH ENV]]
@@ -162,6 +174,8 @@ class GuiOpzx7 : public GuiBase
     GuiComponentImportExport ieOpChParam;
     GuiSlider targerOpSlider;
     NormalSeparator uSep003;
+    // ALG/FB (マトリックス) のパラメータファイル (4.5.0)
+    GuiComponentImportExport ieAlgFb;
     GuiComponentImportExport ieAmpEnvG;
     GuiComponentImportExport ieSsgHwEnv;
     GuiComponentImportExport ieSsgHwPEnv;
@@ -235,6 +249,12 @@ class GuiOpzx7 : public GuiBase
     GuiComboBox ws;
     NormalSeparator wsSeparator;
 
+    // PCM の等速・音色モード・1 秒モード・ループポイントの上の区切り線 (4.5.0)
+    NormalSeparator pcmFixedSpeedSeparator;
+    NormalSeparator pcmToneSeparator;
+    NormalSeparator pcmOneSecSeparator;
+    NormalSeparator pcmLoopPointSeparator;
+
     // 選んでいる WS の波形を見せるプレビュー
     GuiWavePreview wsPreview;
     GuiTextButton loadPcmBtn;
@@ -249,6 +269,18 @@ class GuiOpzx7 : public GuiBase
 
     GuiSlider pcmOffset;
     GuiSlider pcmRatio;
+
+    // 等速・音色モードと、その端折り方 (4.5.0)。WS が PCM のときだけ出す
+    GuiToggleButton pcmFixedSpeed;
+    GuiToggleButton pcmTone;
+    GuiComboBox pcmToneFit;
+    GuiToggleButton pcmOneSec;
+    GuiComboBox pcmOneSecLong;
+    GuiComboBox pcmOneSecShort;
+
+    // 音色モードではループポイントと等速が効かないので、使えない表示にする
+    void updatePcmToneEnabled();
+
     GuiToggleButton loopPointEnable;
     GuiSlider loopPointStart;
     GuiSlider loopPointEnd;
@@ -313,6 +345,15 @@ class GuiOpzx7 : public GuiBase
 
     GuiToggleButton xof; // Xof
     GuiToggleButton kor;
+
+    // アタックが登り着くレベル (AL。4.5.0)。KOR の下に区切り線を引き、SHOW AL / HIDE AL で出し入れする
+    NormalSeparator alSeparator;
+    GuiShowHideButton alToggle;
+    GuiToggleButton alEnable;
+    GuiSlider attackLevel;
+
+    // AL は USE AL が入っていて、OP が鳴るときだけ動かせる
+    void updateAttackLevelEnabled();
 
     void applyMmlString(const juce::String& mml);
 
@@ -402,6 +443,9 @@ public:
     // 選んだ OP へ FB のつまみを束縛し直す。帯の描き直しもここでやる。
     void rebindFeedback();
     void refreshFeedbackValues();
+
+    // FB の量を初期値へ戻す (ALG/FB のファイルに無い OP)
+    void resetFeedbackValue(int opIndex);
 
     // OP ごとの FB。つまみは 1 組しか束縛されていないので APVTS から直に読み書きする。
     float getFeedbackValue(int opIndex) const;

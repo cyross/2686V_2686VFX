@@ -3,6 +3,8 @@
 #include <set>
 #include "./GuiComponents.h"
 #include "./GuiParamEdit.h"
+#include "./GuiChecklistMenu.h"
+#include "./GuiI18n.h"
 #include "Shared/Core/Processor/ProcessorKeys.h"
 
 
@@ -289,14 +291,24 @@ void ColoredGroupComponent::setFolded(bool shouldFold)
 
 bool ColoredGroupComponent::hitTest(int x, int y)
 {
-    // 枠そのものはマウスを受けない (中身へ通す) ので、見出しの上だけ受ける
-    if (foldable && titleChipBounds().expanded(2.0f).contains((float)x, (float)y)) return true;
+    // 枠そのものはマウスを受けない (中身へ通す) ので、見出しの上だけ受ける。
+    // 畳めない枠も、見出しの右クリックのメニューがあれば受ける
+    if ((foldable || onTitleMenu != nullptr) && titleChipBounds().expanded(2.0f).contains((float)x, (float)y)) return true;
 
     return juce::GroupComponent::hitTest(x, y);
 }
 
 void ColoredGroupComponent::mouseDown(const juce::MouseEvent& e)
 {
+    // 見出しを右クリック: 「グループを非表示」と区分の開閉 (4.5.0)
+    if (e.mods.isPopupMenu() && onTitleMenu != nullptr
+        && titleChipBounds().expanded(2.0f).contains(e.position))
+    {
+        onTitleMenu();
+
+        return;
+    }
+
     if (foldable && e.mods.isLeftButtonDown() && onTitleClick != nullptr
         && titleChipBounds().expanded(2.0f).contains(e.position))
     {
@@ -1473,6 +1485,20 @@ void GuiCategoryLabel::setupInner(const Config& c, juce::Colour background)
     }
 }
 
+void GuiCategoryLabel::rememberDetailVisible(std::set<juce::String>& openKeys, const juce::String& key)
+{
+    this->detailVisible = openKeys.count(key) > 0;
+
+    auto toggle = this->onClick;
+
+    this->onClick = [this, &openKeys, key, toggle] {
+        if (toggle) toggle();
+
+        if (this->detailVisible) openKeys.insert(key);
+        else openKeys.erase(key);
+        };
+}
+
 void GuiCategoryLabel::mouseDown(const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu())
@@ -1539,7 +1565,7 @@ void GuiCategoryLabel::paint(juce::Graphics& g)
     }
 
     // ---------------- 見出し ----------------
-    g.setColour(GuiColor::Category::Text);
+    g.setColour(*textColour);
     g.setFont(font);
     g.drawText(captionText, textArea, getJustificationType(), false);
 }
@@ -1817,6 +1843,13 @@ void GuiCategoryLabel::setupOtherCategory(const Config& c)
     setupInner(c, GuiColor::Category::OtherBg);
 }
 
+void GuiCategoryLabel::setupFxCategory(const Config& c)
+{
+    setupInner(c, GuiColor::Category::FxBg);
+
+    textColour = &GuiColor::Category::FxText;
+}
+
 void GuiCategoryLabel::setupCategory(const Config& c, juce::Colour bgColor)
 {
     setupInner(c, bgColor);
@@ -1929,4 +1962,108 @@ void GuiDialog::styleButtons(juce::AlertWindow& window)
 
         ++index;
     }
+}
+
+// ============================================================================
+// 区分の開閉のチェックリスト (4.5.0)
+// ============================================================================
+namespace
+{
+    // キャンバスの中の区分の見出しを、上から順に集める。簡易表示モードで
+    // 隠しているもの・押して開閉できないものは入れない
+    std::vector<GuiCategoryLabel*> collectCategories(juce::Component& canvas)
+    {
+        std::vector<GuiCategoryLabel*> found;
+
+        std::function<void(juce::Component&)> walk = [&](juce::Component& parent) {
+            for (auto* child : parent.getChildren()) {
+                if (auto* cat = dynamic_cast<GuiCategoryLabel*>(child)) {
+                    if (cat->canChangeDetailVisible() && !cat->isHidden() && cat->isVisible()) found.push_back(cat);
+                }
+
+                walk(*child);
+            }
+            };
+
+        walk(canvas);
+
+        std::stable_sort(found.begin(), found.end(), [&](GuiCategoryLabel* a, GuiCategoryLabel* b) {
+            return canvas.getLocalPoint(a, juce::Point<int>()).y < canvas.getLocalPoint(b, juce::Point<int>()).y;
+            });
+
+        return found;
+    }
+}
+
+bool GuiScrollGroup::isOutsideCategories(juce::Point<int> canvasPoint) const
+{
+    auto& canvas = const_cast<juce::Component&>(static_cast<const juce::Component&>(contentCanvas));
+
+    for (auto* cat : collectCategories(canvas)) {
+        const auto label = canvas.getLocalArea(cat->getParentComponent(), cat->getBounds());
+        const auto backdrop = canvas.getLocalArea(cat->getParentComponent(), cat->backdropBounds());
+
+        if (label.contains(canvasPoint) || backdrop.contains(canvasPoint)) return false;
+    }
+
+    return true;
+}
+
+void GuiScrollGroup::showCategoryMenu(std::vector<GuiChecklistMenu::Action> leading)
+{
+    auto cats = collectCategories(contentCanvas);
+
+    if (cats.empty()) {
+        if (!leading.empty()) GuiChecklistMenu::show({}, {}, {}, std::move(leading));
+
+        return;
+    }
+
+    std::vector<GuiChecklistMenu::Check> checks;
+
+    // 開き具合を変えたら並べ直す。エディタを閉じたあとに押されたら (枠が消えていれば) 何もしない
+    juce::Component::SafePointer<GuiScrollGroup> self(this);
+    GuiEditorHost* editor = &ctx.editor;
+
+    auto relayout = [self, editor] { if (self != nullptr) editor->resized(); };
+
+    for (auto* cat : cats) {
+        juce::Component::SafePointer<GuiCategoryLabel> safe(cat);
+
+        checks.push_back({
+            .name = cat->getCaption(),
+            .isOn = [safe] { return safe != nullptr && safe->isDetailVisible(); },
+            .set = [safe, relayout](bool on) {
+                if (safe == nullptr) return;
+
+                safe->setDetailVisible(on);
+                safe->repaint();
+
+                relayout();
+                },
+            });
+    }
+
+    std::vector<juce::Component::SafePointer<GuiCategoryLabel>> all;
+
+    for (auto* cat : cats) all.emplace_back(cat);
+
+    auto setAll = [all, relayout](bool on) {
+        for (auto& cat : all) {
+            if (cat == nullptr) continue;
+
+            cat->setDetailVisible(on);
+            cat->repaint();
+        }
+
+        relayout();
+        };
+
+    // 見出しの右クリックから出すときは、見出しの名前を重ねて出さない
+    const auto title = leading.empty() ? getText() : juce::String();
+
+    GuiChecklistMenu::show(title, std::move(checks), {
+        { I18n::pick(u8"すべての区分を開く", u8"Open all sections"), [setAll] { setAll(true); } },
+        { I18n::pick(u8"すべての区分を閉じる", u8"Close all sections"), [setAll] { setAll(false); } },
+        }, std::move(leading));
 }

@@ -88,6 +88,7 @@ namespace StageSwitch
 		wtMod,       // WT MOD / WT AMP MOD
 		stepEnv,     // ALG ENV・TL ENV・DUTY ENV・PEAK ENV
 		paramEnv,    // PARAM ENV[256]
+		headroom,    // ヘッドルーム (SETTINGS)。音源の値ではなく、窓の音源一式 (StageRig) が掛ける (4.5.0)
 		count
 	};
 

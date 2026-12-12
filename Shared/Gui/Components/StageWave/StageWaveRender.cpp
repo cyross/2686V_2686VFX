@@ -20,9 +20,12 @@ namespace
 		std::vector<float> fxL, fxR;
 
 		int unisonSeen = 1;
+
+		// 作らないオペレーター (アルゴリズムで出力へ届かないもの。4.5.0)
+		std::array<bool, StageProbe::maxOps> skipOp{};
 	};
 
-	float clip(float v) { return juce::jlimit(-1.0f, 1.0f, v); }
+	float clip(float v) { return StageWaveRender::storedValue(v); }
 
 	// 打鍵の並びどおりに回す。gate なら、離した音を余韻を待たずに止める。
 	// stopAt が 0 より大きければ、余韻を待たずにそこ (サンプル) で止める
@@ -104,7 +107,9 @@ namespace
 				out.raw.push_back(clip(probe.raw[(size_t)i]));
 				out.core.push_back(clip(probe.core[(size_t)i]));
 
-				for (int op = 0; op < StageProbe::maxOps; ++op) out.ops[(size_t)op].push_back(clip(probe.ops[(size_t)op][(size_t)i]));
+				for (int op = 0; op < StageProbe::maxOps; ++op) {
+					if (!out.skipOp[(size_t)op]) out.ops[(size_t)op].push_back(clip(probe.ops[(size_t)op][(size_t)i]));
+				}
 
 				out.unisonL.push_back(clip(synth.getSample(0, i)));
 				out.unisonR.push_back(clip(synth.getSample(1, i)));
@@ -363,8 +368,8 @@ GenWaveRender::Wave StageWaveRender::renderPattern(GuiRenderRig& rig, const Patt
 
 			if (((done + i) % step) != 0) continue;
 
-			out.left.push_back(juce::jlimit(-1.0f, 1.0f, left[i]));
-			out.right.push_back(juce::jlimit(-1.0f, 1.0f, right[i]));
+			out.left.push_back(storedValue(left[i]));
+			out.right.push_back(storedValue(right[i]));
 		}
 
 		// 打鍵の並びを終えて、音が消えて tailSeconds たったら切り上げる
@@ -439,6 +444,8 @@ StageWaveRender::Result StageWaveRender::run(Job& job)
 
 	Collected main;
 
+	if (isFm) main.skipOp = info.opUnused;
+
 	// 余韻を入れないときは、打鍵の並びのちょうどの長さで止める (繰り返してもつなぎ目が空かない)
 	const int stopAt = job.options.releaseTail ? 0 : juce::jmax(1, (int)std::lround(patternSeconds(pattern) * renderRate));
 
@@ -447,6 +454,8 @@ StageWaveRender::Result StageWaveRender::run(Job& job)
 	out.truncated = truncated;
 
 	Collected extra;
+
+	if (isFm) extra.skipOp = info.opUnused;
 
 	if (job.extra != nullptr)
 	{
@@ -463,6 +472,8 @@ StageWaveRender::Result StageWaveRender::run(Job& job)
 	{
 		for (int i = 0; i < ops; ++i)
 		{
+			if (info.opUnused[(size_t)i]) continue;
+
 			out.row1[(size_t)i] = makeMono(extra.ops[(size_t)i], noteHz);
 			out.row2[(size_t)i] = makeMono(main.ops[(size_t)i], noteHz);
 		}

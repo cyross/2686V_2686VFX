@@ -42,20 +42,24 @@ struct QualityPcmParams {
     int nrLpf = 1;  // 1:切 2:弱 3:中 4:強
 };
 
-struct AlgMatrixParams {
-    // 0: 従来のアルゴリズム, 1: マトリックスモード
+// N はオペレーターの数。OPZX7 は 8、OP24 は 24 (4.5.0)
+template <int N>
+struct AlgMatrixParamsN {
+    // 0: 従来のアルゴリズム, 1: マトリックスモード (OP24 はマトリックスだけなので見ない)
     int mode = 0;
 
-    // キャリア指定 (OP1~OP8)
-    std::array<bool, 8> isCarrier = { false };
+    // キャリア指定
+    std::array<bool, N> isCarrier{};
 
     // モジュレータ指定 (src から dest への順方向接続 src < dest)
     // [src][dest] の形で管理
-    std::array<std::array<bool, 8>, 8> mod = { false };
+    std::array<std::array<bool, N>, N> mod{};
 
     // フィードバック指定 (src から dest への逆方向/自己接続 src >= dest)
-    std::array<std::array<bool, 8>, 8> fbMod = { false };
+    std::array<std::array<bool, N>, N> fbMod{};
 };
+
+using AlgMatrixParams = AlgMatrixParamsN<8>;
 
 struct AlgFbParams {
     // --- Algorithm ---
@@ -80,6 +84,17 @@ struct Opzx7AlgFbParams {
     float feedback8 = 0.0f;
 
     AlgMatrixParams matrix; // マトリックスモードのパラメータ
+};
+
+// OP24 は決まったアルゴリズムを持たず、マトリックスだけで組む (4.5.0)
+struct Op24AlgFbParams {
+    // オペレーターの数 (Op24PrValue::ops と同じ)
+    static constexpr int ops = 24;
+
+    // フィードバック。オペレーターごと
+    std::array<float, ops> feedback{};
+
+    AlgMatrixParamsN<ops> matrix;
 };
 
 struct WtModParams {
@@ -164,6 +179,26 @@ struct PcmParams {
 
     // 再生速度。ノートによる速さの変化へ掛ける。 (PcmParams の再生速度)
     float speed = 1.0f;
+
+    // 等速 (4.5.0)。どのキーでも素材の速さのまま鳴らす
+    bool fixedSpeed = false;
+
+    // 音色モード (4.5.0)。再生区間 (OFFSET・RATIO) を 1 周期とみなし、
+    // キーの周波数で繰り返す。ループポイントは使わない
+    bool tone = false;
+
+    // 音色モードの端折り方。0: 間引き、1: スライス、2〜6: 1 周期の表へ作り直す (CPV::Pcm::ToneFit)
+    int toneFit = 0;
+
+    // 1 秒モード (4.5.0)。再生区間 (OFFSET・RATIO) を 1 秒の素材にまとめてから
+    // いつもどおり (キー・等速で) 鳴らす。ループポイントは使わない。音色モードが優先
+    bool oneSec = false;
+
+    // 区間が 1 秒より長いとき。0: 間引き、1: スライス (CPV::Pcm::OneSecLong)
+    int oneSecLong = 0;
+
+    // 区間が 1 秒より短いとき。0: 拡張、1: 繰り返し、2: 無音 (CPV::Pcm::OneSecShort)
+    int oneSecShort = 0;
 };
 
 struct LoopPointParams {

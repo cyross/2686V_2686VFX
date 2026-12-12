@@ -77,6 +77,14 @@ void GuiComponentUnison::setupComponent(juce::Component& parent, const juce::Str
     targetVoice.onValueChange = [this] { rebindParaSliders(); };
     targetVoice.setValue(1, juce::sendNotification);
 
+    // パターン (4.5.0)。組が変わったら、ボイス単位のつまみを出し直す
+    arpToggle.setupComponent(parent, "ARPEGGIO", tabOrder);
+    paraToggle.setupComponent(parent, "PARA-PARAM", tabOrder);
+
+    patternParts.setupComponent(parent, code + EnvPattern::unison, tabOrder);
+    patternParts.onPatternChange = [this] { rebindParaSliders(); };
+
+
     // onValueChange は値が変わらないと呼ばれないため、初期束縛はここで明示的に行う
     rebindParaSliders();
 }
@@ -112,19 +120,31 @@ void GuiComponentUnison::layoutComponent(juce::Rectangle<int>& rect)
 
     bool visible = cat.isDetailVisible();
 
+
+    // パターン (4.5.0)
+
+    patternParts.setPartsVisible(visible);
+
     voices.setVisibleWithLabel(visible);
     detune.setVisibleWithLabel(visible);
     detuneButtons.setVisibles(visible && detune.isVisibleNudge());
     spread.setVisibleWithLabel(visible);
+
+    // まとまりを隠しても、上の区切り線は残す (4.5.0)
+    const bool arp = visible && arpToggle.isShown();
+    const bool para = visible && paraToggle.isShown();
+
     arpSeparator.setVisible(visible);
-    arpEnable.setVisible(visible);
-    arpFreq.setVisibleWithLabel(visible);
-    arpSmooth.setVisible(visible);
+    arpEnable.setVisible(arp);
+    arpFreq.setVisibleWithLabel(arp);
+    arpSmooth.setVisible(arp);
+    arpToggle.setVisible(visible);
     paraSeparator.setVisible(visible);
-    targetVoice.setVisibleWithLabel(visible);
-    paraDistance.setVisibleWithLabel(visible);
-    paraDetune.setVisibleWithLabel(visible);
-    paraDetuneButtons.setVisibles(visible && paraDetune.isVisibleNudge());
+    targetVoice.setVisibleWithLabel(para);
+    paraDistance.setVisibleWithLabel(para);
+    paraDetune.setVisibleWithLabel(para);
+    paraDetuneButtons.setVisibles(para && paraDetune.isVisibleNudge());
+    paraToggle.setVisible(visible);
 
     if (visible)
     {
@@ -132,15 +152,30 @@ void GuiComponentUnison::layoutComponent(juce::Rectangle<int>& rect)
         layoutMain({ .mainRect = rect, .label = &spread.label, .component = &spread });
         detune.layoutComponent(rect);
         if (detune.isVisibleNudge()) detuneButtons.layoutComponent(rect);
+        // 出し入れのボタンは区切り線の下・中身の上
         arpSeparator.layoutComponent(rect);
-        layoutMain({ .mainRect = rect, .component = &arpEnable });
-        layoutMain({ .mainRect = rect, .label = &arpFreq.label, .component = &arpFreq });
-        layoutMain({ .mainRect = rect, .component = &arpSmooth });
+
+        arpToggle.layoutComponent(rect);
+
+        if (arp) {
+            layoutMain({ .mainRect = rect, .component = &arpEnable });
+            layoutMain({ .mainRect = rect, .label = &arpFreq.label, .component = &arpFreq });
+            layoutMain({ .mainRect = rect, .component = &arpSmooth });
+        }
+
         paraSeparator.layoutComponent(rect);
-        layoutMain({ .mainRect = rect, .label = &targetVoice.label, .component = &targetVoice });
-        layoutMain({ .mainRect = rect, .label = &paraDistance.label, .component = &paraDistance });
-        paraDetune.layoutComponent(rect);
-        if (paraDetune.isVisibleNudge()) paraDetuneButtons.layoutComponent(rect);
+
+        paraToggle.layoutComponent(rect);
+
+        if (para) {
+            layoutMain({ .mainRect = rect, .label = &targetVoice.label, .component = &targetVoice });
+            layoutMain({ .mainRect = rect, .label = &paraDistance.label, .component = &paraDistance });
+            paraDetune.layoutComponent(rect);
+            if (paraDetune.isVisibleNudge()) paraDetuneButtons.layoutComponent(rect);
+        }
+
+        // パターン (4.5.0)。区分の一番下
+        patternParts.layoutComponent(rect);
 
         rect.removeFromTop(CoreGuiValue::Category::gapBelow);
     }

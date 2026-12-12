@@ -152,6 +152,9 @@ void OpmCore::setParameters(const SynthCoreParams& params) {
 	m_interpMode = chipParams.quality.interp;
 
     // 高速化のためのループアンローリング
+    // FM のレートと DT を実機の値にするか (SETTINGS, 4.5.0)
+    for (auto& op : m_operators) op.setHardwareValues(params.fmHwValues);
+
     m_operators[0].setParameters(chipParams.op[0], m_algorithm != 2 ? chipParams.algFb.feedback : 0.0f);
     m_operators[0].setMonoMode(m_isMonoMode);
     m_operators[0].m_pitchResetOnLegato = params.pitchResetOnLegato;

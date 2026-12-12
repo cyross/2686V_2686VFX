@@ -101,6 +101,11 @@ public:
     // 鳴り残っているコアを直に叩くとき (レガート) に呼ぶ
     void beginParamMod(bool isLegato);
 
+    // パターンを切り替えて RESET TO CHANGE が入っていたら (4.5.0)、ARP を頭のボイスから
+    void restartArp() { m_arpPhase = 0.0; }
+
+
+
     void setArpParams(bool enable, int freq, bool smooth)
     {
         m_arpEnable = enable;
@@ -145,6 +150,8 @@ private:
     // 出力へ倍率を掛けるときの、描く前の値の控え
     std::vector<float> m_tapKeepL;
     std::vector<float> m_tapKeepR;
+
+
     SsgCore m_ssgCore;
     BeepCore m_beepCore;
 };

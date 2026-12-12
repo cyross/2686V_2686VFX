@@ -3,11 +3,16 @@
 #include <vector>
 
 // マトリックスの状態を保持し、動的に有効なオペレータを算出する構造体
+//
+// 表は OP24 の 24 オペレーターまで持てる大きさにし、使うのは numOps までにする (4.5.0)。
+// 読み書きも numOps までなので、8 オペレーター以下の音源の保存の形は変わらない
 struct FmAlgState {
+    static constexpr int maxOps = 24;
+
     int numOps = 8;
-    std::array<bool, 8> isCarrier{ false }; // キャリアの有効/無効状態
-    std::array<std::array<bool, 8>, 8> mod{ false }; // モジュレーションの有効/無効状態 [src][dest]
-    std::array<std::array<bool, 8>, 8> fbMod{ false }; // フィードバックモジュレーションの有効/無効状態 [src][dest]
+    std::array<bool, maxOps> isCarrier{}; // キャリアの有効/無効状態
+    std::array<std::array<bool, maxOps>, maxOps> mod{}; // モジュレーションの有効/無効状態 [src][dest]
+    std::array<std::array<bool, maxOps>, maxOps> fbMod{}; // フィードバックモジュレーションの有効/無効状態 [src][dest]
 
     // ルーティングを走査し、出力に到達可能(有効)なオペレータの一覧を返す
     std::vector<bool> getActiveOperators() const {

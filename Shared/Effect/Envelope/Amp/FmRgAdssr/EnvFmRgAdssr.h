@@ -15,6 +15,21 @@ class FmRgAdssr
 	std::array<float, 64> timeInSecondsLut;
 	std::array<float, 64> attcckTimeInSecondsLut;
 
+	// SETTINGS の「FM のレートと DT を実機の値にする」を入れたときの表 (4.5.0)。
+	// 実効レート 60 以上も同じ式を続ける (従来は 0.001 秒で打ち切り、56〜59 より遅くなっていた)。
+	std::array<float, 64> timeInSecondsLutHw;
+	std::array<float, 64> attcckTimeInSecondsLutHw;
+
+	// 入っていれば、上の表を使い、RR 0・1 の 5 秒の決め打ちもやめて式どおりにする
+	bool m_hwRates = false;
+
+	float rateSeconds(int effectiveRate, bool isAttack) const
+	{
+		if (m_hwRates) return isAttack ? attcckTimeInSecondsLutHw[(size_t)effectiveRate] : timeInSecondsLutHw[(size_t)effectiveRate];
+
+		return isAttack ? attcckTimeInSecondsLut[(size_t)effectiveRate] : timeInSecondsLut[(size_t)effectiveRate];
+	}
+
 	int ar = 0;
 	int dr = 0;
 	int sr = 0;
@@ -94,6 +109,9 @@ class FmRgAdssr
 		}
 	}
 public:
+	// SETTINGS の「FM のレートと DT を実機の値にする」(4.5.0)。変わったら増減量を作り直す
+	void setHardwareRates(bool on);
+
 
 	// 押したときに TL で下げた量 (dB)。KSL は含まない。TL ENV がこれを
 	// 段の TL に置き換えるのに使う。バイパスのあいだは 0。

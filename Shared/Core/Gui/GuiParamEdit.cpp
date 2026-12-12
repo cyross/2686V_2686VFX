@@ -5,6 +5,7 @@
 #include "./GuiI18n.h"
 #include "./GuiRefresh.h"
 
+#include "Shared/Gui/Components/Edit/OpCopyDialog.h"
 #include "Shared/Gui/Components/Edit/TargetsDialog.h"
 
 #include <set>
@@ -616,6 +617,26 @@ namespace ParamEdit
 		}
 	}
 
+	Target retarget(const GuiContext& ctx, const Target& source, const juce::String& unit)
+	{
+		Target t = source;
+
+		t.unit = unit;
+
+		if (source.unit.isEmpty() || unit == source.unit) return t;
+
+		for (auto& id : t.ids) id = replaceToken(id, source.unit, unit);
+		for (auto& key : t.waveKeys) key = replaceToken(key, source.unit, unit);
+		for (auto& owner : t.assetPrefixes) owner = replaceToken(owner, source.unit, unit);
+		for (auto& key : t.stepTables) key = replaceToken(key, source.unit, unit);
+
+		// 写し先に無いパラメータ (相手の単位が持たないもの) は外す
+		t.ids.erase(std::remove_if(t.ids.begin(), t.ids.end(),
+			[&](const juce::String& id) { return ctx.apvts.getParameter(id) == nullptr; }), t.ids.end());
+
+		return t;
+	}
+
 	void duplicateCategoryTo(const GuiContext& ctx, const Target& source, const std::vector<juce::String>& units)
 	{
 		if (source.unit.isEmpty()) return;
@@ -628,21 +649,38 @@ namespace ParamEdit
 		{
 			if (unit == source.unit) continue;
 
-			Target t = source;
-
-			t.unit = unit;
-
-			for (auto& id : t.ids) id = replaceToken(id, source.unit, unit);
-			for (auto& key : t.waveKeys) key = replaceToken(key, source.unit, unit);
-			for (auto& owner : t.assetPrefixes) owner = replaceToken(owner, source.unit, unit);
-			for (auto& key : t.stepTables) key = replaceToken(key, source.unit, unit);
-
-			// 写し先に無いパラメータ (相手の単位が持たないもの) は外す
-			t.ids.erase(std::remove_if(t.ids.begin(), t.ids.end(),
-				[&](const juce::String& id) { return ctx.apvts.getParameter(id) == nullptr; }), t.ids.end());
-
-			paste(ctx, t, snap);
+			paste(ctx, retarget(ctx, source, unit), snap);
 		}
+	}
+
+	int duplicatePairs(const GuiContext& ctx, const Target& source,
+		const std::vector<std::pair<juce::String, juce::String>>& pairs)
+	{
+		if (source.unit.isEmpty()) return 0;
+
+		BusyScope busy(ctx);
+
+		// 写し元ごとに 1 回だけ写し取る。貼る前に全部取っておく
+		std::map<juce::String, Snapshot> snaps;
+
+		for (const auto& [from, to] : pairs)
+		{
+			if (from == to || snaps.count(from) > 0) continue;
+
+			snaps.emplace(from, capture(ctx, retarget(ctx, source, from)));
+		}
+
+		int done = 0;
+
+		for (const auto& [from, to] : pairs)
+		{
+			if (from == to) continue;
+
+			paste(ctx, retarget(ctx, source, to), snaps.at(from));
+			++done;
+		}
+
+		return done;
 	}
 
 	std::vector<int> unitNumbers(const GuiContext& ctx, const juce::String& channel, const juce::String& head)
@@ -1053,6 +1091,10 @@ namespace ParamEdit
 			const bool canDuplicate = has && target.unit.isNotEmpty()
 				&& unitNumbers(ctx, target.channel, unitHead(target.unit)).size() > 1;
 
+			// 複写ダイアログは FM 音源のオペレーターの区分だけ
+			const bool canCopyDialog = has && unitHead(target.unit) == GuiOpCopyDialog::head
+				&& GuiOpCopyDialog::available(ctx, target.channel);
+
 			juce::PopupMenu menu;
 
 			menu.addItem(1, Text::cut(), has);
@@ -1060,6 +1102,7 @@ namespace ParamEdit
 			menu.addItem(3, Text::paste(), canPaste);
 			menu.addItem(4, Text::clear(), has);
 			menu.addItem(5, Text::duplicate(), canDuplicate);
+			if (canCopyDialog) menu.addItem(8, GuiOpCopyDialog::showText());
 			menu.addSeparator();
 			menu.addItem(6, Text::importParams(), io.onImport != nullptr);
 			menu.addItem(7, Text::exportParams(), io.onExport != nullptr);
@@ -1079,6 +1122,7 @@ namespace ParamEdit
 					case 5: OwnedDuplicateDialog::open(ctx, *safe, target); break;
 					case 6: if (io.onImport) io.onImport(); break;
 					case 7: if (io.onExport) io.onExport(); break;
+					case 8: GuiOpCopyDialog::open(ctx, *safe, target); break;
 					default: break;
 					}
 				});

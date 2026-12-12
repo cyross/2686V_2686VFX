@@ -11,6 +11,7 @@
 #include "Shared/Core/Io/ParamFile.h"
 #include "../../Gui/Settings/SettingsKeys.h"
 #include "../../Gui/Settings/SettingsValues.h"
+#include "Shared/Core/Gui/GuiGroupFoldKeys.h"
 #include "Shared/Core/Gui/GuiI18n.h"
 #include "Shared/Core/Gui/GuiSimpleView.h"
 #include "Shared/Core/Gui/GuiToggleAlign.h"
@@ -40,6 +41,8 @@
 #include "Shared/Gui/Components/AlgMatrix/FmAlgState.h"
 #include "Shared/Core/Gui/GuiHost.h"
 
+#include "Shared/Processor/Threads/VoiceThreads.h"
+
 class RetroSynthesiser : public juce::Synthesiser
 {
 private:
@@ -50,6 +53,31 @@ private:
     std::bitset<128> m_midiHeldKeys;
 public:
     RetroSynthesiser() : juce::Synthesiser() {
+    }
+
+    // 声をいくつかの CPU スレッドで分けて鳴らす (SETTINGS, 4.5.0)。
+    // 鳴らす音のシンセだけが持つ (プレビューなどのシンセは、これまでどおり 1 スレッド)。
+    // MONO でも分ける (ユニゾンの声どうしは描画中に書き合わない)
+    VoiceThreads* voiceThreads = nullptr;
+
+    void renderVoices(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override
+    {
+        if (voiceThreads != nullptr
+            && voiceThreads->render(voices, buffer, startSample, numSamples,
+                [](juce::SynthesiserVoice* v) { return rendersOnCaller(v); }))
+            return;
+
+        juce::Synthesiser::renderVoices(buffer, startSample, numSamples);
+    }
+
+    // 分けずに呼んだスレッド (オーディオスレッド) で鳴らす声。OPZX7 を GPU で鳴らしている声は、
+    // GPU へ渡すところを 1 本で通すため分けない (4.5.0)
+    static bool rendersOnCaller(juce::SynthesiserVoice* v)
+    {
+        juce::ignoreUnused(v);
+
+
+        return false;
     }
 
     bool isMonoMode = false;
@@ -102,6 +130,23 @@ public:
 
     SynthParams* currentParams = nullptr;
 
+    // パターン (4.5.0)。UNISON の区分の始め直しの数が進んだら、鳴っている音の ARP を
+    // 頭のボイスから始め直す。ブロックの頭で呼ぶ
+    void restartArps(uint32_t restart)
+    {
+        if (restart == m_unisonRestart) return;
+
+        m_unisonRestart = restart;
+
+        for (int i = 0; i < getNumVoices(); ++i) {
+            if (auto* voice = dynamic_cast<SynthVoice*>(getVoice(i))) {
+                if (voice->isVoiceActive()) voice->restartArp();
+            }
+        }
+    }
+
+    uint32_t m_unisonRestart = 0;
+
     // TAP AMP / PITCH SEQUENCER の、いま鳴らしている打鍵の値 (割合とセント)。
     // モノで鍵を離して前の鍵へ戻るときは、段を進めずにこの値で鳴らし続ける。
     float m_tapGain = 1.0f;
@@ -131,7 +176,10 @@ public:
 
         // ポリフォニックで同時に鳴らせるのは、最大同時発音数ぶんの音。
         // ユニゾンは 1 音でボイスをその数だけ使うので、上限もその倍にする。
-        m_polyVoiceLimit = Global::voices * juce::jmax(1, uVoices);
+        // SETTINGS の軽量モードで同時発音数を抑えているときは、その数にする (4.5.0)
+        const int poly = currentParams->polyphony > 0 ? currentParams->polyphony : Global::voices;
+
+        m_polyVoiceLimit = poly * juce::jmax(1, uVoices);
 
         // TAP AMP / PITCH SEQUENCER は打鍵 1 回につき 1 段だけ進め、ユニゾンの声すべてへ
         // 同じ値を配る。鳴り残っているボイスのコアを直に叩く経路 (モノ) でも同じ。
@@ -478,6 +526,9 @@ private:
 
     RetroSynthesiser m_synth;
 
+    // 声を分けて鳴らす CPU スレッド (4.5.0)。voiceThreadsSetting を入れているときだけ働き手を持つ
+    VoiceThreads m_voiceThreads;
+
     void loadStartupSettings(); // 設定の自動読み込み用関数
 
     // オーディオスレッドから頼まれた符号化をここで行う (メッセージスレッド)
@@ -525,6 +576,7 @@ public:
 
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
+
     juce::AudioProcessorValueTreeState apvts;
 
     // --- Metadata ---
@@ -581,6 +633,7 @@ public:
 
     // 生成中の波形の窓 (4.4.0) の音源一式
     std::unique_ptr<GuiStageRig> createStageRig(double sampleRate, StageSwitch::Mask off, bool noModulation, int voices) override;
+    const std::vector<float>* adpcmPlusSampleForView(int slot, double& rate) const override { if (slot < 0 || slot >= Global::AdpcmPlus::slots) return nullptr; rate = adpcmPlusPreviewRates[(size_t)slot]; return &adpcmPlusPreviewBuffers[(size_t)slot]; } // 同じく ADPCM+ のスロットの素材
 
     // --- Preset I/O ---
     void savePreset(const juce::File& file);
@@ -705,7 +758,10 @@ public:
         visit(SettingsKey::useHeadroom, useHeadroom);
         visit(SettingsKey::headroomGain, headroomGain);
         visit(SettingsKey::liveDetune, liveDetune);
+        visit(SettingsKey::voiceThreadsUse, voiceThreadsSetting.use);
+        visit(SettingsKey::voiceThreadsCount, voiceThreadsSetting.count);
         visit(SettingsKey::fmN88Display, fmN88Display);
+        visit(SettingsKey::fmHwValues, fmHwValues);
         visit(SettingsKey::tapLiveGraph, tapLiveGraph);
         visit(SettingsKey::tapLiveFps, tapLiveFps);
         visit(SettingsKey::paramEnvLiveGraph, paramEnvLiveGraph);
@@ -737,6 +793,12 @@ public:
         visit(SettingsKey::stageAutoGenerate, stageAutoGenerate);
         visit(SettingsKey::stageAutoInterval, stageAutoInterval);
         visit(SettingsKey::stageAlwaysOnTop, stageAlwaysOnTop);
+        visit(SettingsKey::stageAutoPlay, stageAutoPlay);
+        visit(SettingsKey::stageWallpaperPath, stageWallpaperPath);
+        visit(SettingsKey::stageWallpaperMode, stageWallpaperMode);
+        visit(SettingsKey::wave3dWallpaperPath, wave3dWallpaperPath);
+        visit(SettingsKey::wave3dWallpaperMode, wave3dWallpaperMode);
+        visit(SettingsKey::stageDrawStyle, stageDrawStyle);
         visit(SettingsKey::browserBpm, browserBpm);
         visit(SettingsKey::browserFollowDaw, browserFollowDaw);
         visit(SettingsKey::browserBars, browserBars);
@@ -750,8 +812,15 @@ public:
         visit(SettingsKey::browserCycles, browserCycles);
         visit(SettingsKey::browserZoom, browserZoom);
         visit(SettingsKey::browserFps, browserFps);
+        visit(SettingsKey::browserDrawStyle, browserDrawStyle);
+        visit(SettingsKey::browserRowHeight, browserRowHeight);
         visit(SettingsKey::browserAutoGenerate, browserAutoGenerate);
         visit(SettingsKey::showVirtualKeyboard, showVirtualKeyboard);
+
+        // 非表示にした枠 (4.5.0)。タブごとに 1 項目
+        for (const auto& foldKey : GuiGroupFoldKey::all()) {
+            visit(GuiGroupFoldKey::hiddenSettingsKey(foldKey), hiddenGroups[foldKey]);
+        }
     }
     bool showTooltips = true; // For show Parameter Range Tooltop
 
@@ -773,6 +842,17 @@ public:
     // MUL/DET・FIX を鳴らしている最中にも反映するか。切っていれば、
     // 押したときの値のまま鳴らす (3.6.1 までと同じ)。
     bool liveDetune = SettingsValue::Initial::liveDetune;
+
+    // 声を CPU スレッドで分けて鳴らす (4.5.0)。既定は切 (これまでと同じく 1 スレッド)
+    VoiceThreadsSetting voiceThreadsSetting;
+
+    // voiceThreadsSetting を働き手のスレッドへ映す。メッセージスレッドから呼ぶ
+    void syncVoiceThreads();
+
+    // FM のレート (RR 0・1 と実効レート 60 以上) と DT / DT1 を実機の値にするか (4.5.0)。
+    // 切っていれば 4.4.1 までと同じ値で鳴らす。
+    bool fmHwValues = SettingsValue::Initial::fmHwValues;
+
     bool showVirtualKeyboard = true; // 仮想キーボードの表示フラグ（デフォルトON）
 
     bool saveEnvironment(const juce::File& file);

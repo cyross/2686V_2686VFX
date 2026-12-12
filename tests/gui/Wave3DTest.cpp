@@ -1,0 +1,1188 @@
+﻿#include "doctest/doctest.h"
+#include <JuceHeader.h>
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <memory>
+#include <vector>
+#include "Core/Processor/PluginProcessor.h"
+#include "Core/Editor/PluginEditor.h"
+#include "Shared/Gui/Components/GenWave/GenWave.h"
+#include "Shared/Gui/Components/Wave3D/Wave3D.h"
+#include "Shared/Gui/Components/Wave3D/Wave3DMath.h"
+#include "Shared/Gui/Components/Wave3D/Wave3DRows.h"
+#include "Shared/Gui/Components/Wave3D/Wave3DTable.h"
+#include "Shared/Core/Processor/ProcessorKeys.h"
+#include "Shared/Processor/AdpcmPlus/ProcessorAdpcmPlusKeys.h"
+#include "Shared/Processor/Wavetable/ProcessorWtKeys.h"
+#include "Shared/Gui/Components/StageWave/StageWave.h"
+#include "Shared/Gui/Components/StageWave/StageWaveRender.h"
+#include "Shared/Gui/Components/ParamBrowser/ParamBrowser.h"
+#include "Shared/Core/Gui/GuiBase.h"
+#include "Shared/Core/Gui/GuiComponents.h"
+#include "Gui/Settings/GuiSettingsText.h"
+#include "./EditorTestAccess.h"
+#include "Shared/Core/Editor/EditorStageWaveText.h"
+#include "Shared/Core/Editor/EditorWave3DText.h"
+#include "Shared/Core/Gui/GuiColor.h"
+#include "Core/Editor/EditorGuiValues.h"
+
+namespace
+{
+	std::vector<float> sine(double hz, double rate, int count, float amplitude = 0.8f, double phase = 0.3)
+	{
+		std::vector<float> out((size_t)count);
+
+		for (int i = 0; i < count; ++i)
+		{
+			out[(size_t)i] = amplitude * (float)std::sin(phase + juce::MathConstants<double>::twoPi * hz * i / rate);
+		}
+
+		return out;
+	}
+
+	// 作った波形と同じ形 (16kHz・左右同じ) の正弦波
+	GenWaveRender::Wave madeSine(double hz, double seconds, double noteHz)
+	{
+		GenWaveRender::Wave wave;
+
+		wave.sampleRate = GenWaveRender::storeRate;
+		wave.noteHz = noteHz;
+		wave.left = sine(hz, wave.sampleRate, (int)(seconds * wave.sampleRate));
+		wave.right = wave.left;
+
+		return wave;
+	}
+
+	template <typename T>
+	void findAllInto(juce::Component& root, const std::function<bool(T&)>& match, std::vector<T*>& out)
+	{
+		for (auto* child : root.getChildren())
+		{
+			if (auto* t = dynamic_cast<T*>(child); t != nullptr && match(*t)) out.push_back(t);
+
+			findAllInto<T>(*child, match, out);
+		}
+
+		// 裏のタブ (SETTINGS など) の中身は、表に出るまで子に入っていない
+		if (auto* tabs = dynamic_cast<juce::TabbedComponent*>(&root))
+		{
+			for (int i = 0; i < tabs->getNumTabs(); ++i)
+				if (auto* content = tabs->getTabContentComponent(i); content != nullptr && content->getParentComponent() != &root)
+					findAllInto<T>(*content, match, out);
+		}
+	}
+
+	// 描画のコンボボックス (2D・ウォーターフォール・3D オシロ)
+	std::vector<juce::ComboBox*> drawStyleBoxes(juce::Component& root)
+	{
+		std::vector<juce::ComboBox*> out;
+
+		findAllInto<juce::ComboBox>(root, [](juce::ComboBox& b) {
+			return b.getNumItems() == wave3DStyleCount && b.getItemText(0) == EditorGuiText::Wave3D::style2D.get()
+				&& b.getItemText(2) == EditorGuiText::Wave3D::modeCycles.get();
+		}, out);
+
+		return out;
+	}
+
+	void writeSnapshot(const juce::Image& image, const juce::String& name)
+	{
+		const auto dir = juce::SystemStats::getEnvironmentVariable("WAVE3D_SNAPSHOT_DIR", {});
+
+		if (dir.isEmpty()) return;
+
+		auto file = juce::File(dir).getChildFile(name);
+
+		file.deleteFile();
+
+		juce::FileOutputStream out(file);
+		juce::PNGImageFormat().writeImageToStream(image, out);
+	}
+}
+
+TEST_CASE("3D 波形表示: 周期の検出は正弦波の高さを読み、無音では 0 を返す (4.5.0)")
+{
+	constexpr double rate = 48000.0;
+
+	for (double hz : { 55.0, 220.0, 440.0, 1000.0 })
+	{
+		const auto wave = sine(hz, rate, 4096);
+		const double period = Wave3DMath::detectPeriod(wave.data(), (int)wave.size(), rate);
+
+		CAPTURE(hz);
+		REQUIRE(period > 0.0);
+		CHECK(rate / period == doctest::Approx(hz).epsilon(0.01));
+	}
+
+	const std::vector<float> silent(4096, 0.0f);
+
+	CHECK(Wave3DMath::detectPeriod(silent.data(), (int)silent.size(), rate) == 0.0);
+}
+
+TEST_CASE("3D 波形表示: 1 周期の切り出しは上がりのゼロ交差から始まる (4.5.0)")
+{
+	constexpr double rate = 48000.0;
+	constexpr double hz = 440.0;
+
+	const auto wave = sine(hz, rate, 4096, 1.0f, 1.234);
+	const auto cycle = Wave3DMath::latestCycle(wave.data(), (int)wave.size(), rate / hz, 128);
+
+	REQUIRE(cycle.size() == 128);
+
+	// 頭は 0、4 分の 1 で山、半分で 0、4 分の 3 で谷
+	CHECK(cycle[0] == doctest::Approx(0.0f).epsilon(0.05));
+	CHECK(cycle[32] == doctest::Approx(1.0f).epsilon(0.02));
+	CHECK(std::abs(cycle[64]) < 0.05f);
+	CHECK(cycle[96] == doctest::Approx(-1.0f).epsilon(0.02));
+
+	// 周期が分からなければ切り出さない
+	CHECK(Wave3DMath::latestCycle(wave.data(), (int)wave.size(), 0.0, 128).empty());
+}
+
+TEST_CASE("3D 波形表示: スペクトルは対数の周波数の軸に並べ、0dB が 1、-90dB 以下が 0 (4.5.0)")
+{
+	constexpr double rate = 48000.0;
+	constexpr int fftSize = 4096;
+	constexpr int columns = 160;
+
+	std::vector<float> magnitudes(fftSize / 2, 0.0f);
+
+	// 1kHz の bin だけ 0dB
+	const int bin = (int)std::lround(1000.0 * fftSize / rate);
+	magnitudes[(size_t)bin] = 1.0f;
+
+	const auto row = Wave3DMath::spectrumRow(magnitudes.data(), (int)magnitudes.size(), rate, fftSize, columns);
+
+	REQUIRE(row.size() == (size_t)columns);
+
+	const int peak = (int)(std::max_element(row.begin(), row.end()) - row.begin());
+	const double expected = Wave3DMath::frequencyToPosition(1000.0) * columns;
+
+	CHECK(row[(size_t)peak] == doctest::Approx(1.0f).epsilon(0.01));
+	CHECK(std::abs(peak - expected) <= 2.0);
+
+	// 遠く (100Hz) は何も無い
+	CHECK(row[(size_t)(Wave3DMath::frequencyToPosition(100.0) * columns)] == 0.0f);
+
+	// 軸の両端
+	CHECK(Wave3DMath::frequencyToPosition(Wave3DMath::minFreqHz) == doctest::Approx(0.0));
+	CHECK(Wave3DMath::frequencyToPosition(Wave3DMath::maxFreqHz) == doctest::Approx(1.0));
+}
+
+TEST_CASE("3D 波形表示: 窓を開いているあいだは音を書いてもらい、3D オシロとウォーターフォールの段を奥へ送る (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	CHECK_FALSE(host.levelMeterFeed.wave3d.load());
+
+	{
+		GuiWave3D view(context);
+
+		view.setSize(GuiWave3D::contentWidth, GuiWave3D::contentHeight);
+
+		// 開いているあいだは、メーターを切っていても書いてもらう
+		CHECK(host.levelMeterFeed.wave3d.load());
+
+		// 既定はウォーターフォール
+		CHECK(view.mode() == GuiWave3D::Mode::waterfall);
+
+		// 440Hz を書いてから送る
+		constexpr double rate = 48000.0;
+		const auto wave = sine(440.0, rate, 8192);
+
+		host.levelMeterFeed.push(wave.data(), wave.data(), (int)wave.size(), rate);
+
+		view.tick();
+
+		REQUIRE(view.rows().size() == 1);
+		CHECK(view.rows().front().size() == (size_t)GuiWave3D::spectrumColumns);
+
+		view.setMode(GuiWave3D::Mode::cycles);
+
+		// 絵を変えると、送ってきた段は捨てる
+		CHECK(view.rows().empty());
+
+		view.tick();
+		view.tick();
+
+		REQUIRE(view.rows().size() == 2);
+		CHECK(view.rows().front().size() == (size_t)GuiWave3D::cyclePoints);
+		CHECK(view.detectedHz() == doctest::Approx(440.0).epsilon(0.01));
+
+		// 段は決めた数までしか持たない
+		for (int i = 0; i < GuiWave3D::historyRows + 10; ++i) view.tick();
+
+		CHECK((int)view.rows().size() == GuiWave3D::historyRows);
+
+		// ウェーブテーブルは、並べる表 (WT+・WT・WT2 の変調波形・ADPCM+ のスロット) を持つプラグインだけ選べる。
+		// 無ければウォーターフォールのまま
+		view.setMode(GuiWave3D::Mode::wavetable);
+
+		if (GuiWave3DTable(context).anyAvailable()) CHECK(view.mode() == GuiWave3D::Mode::wavetable);
+		else CHECK(view.mode() == GuiWave3D::Mode::waterfall);
+
+		// 描いても落ちない (3 つとも)。見た目を確かめたいときは、置き場を環境変数で渡すと PNG に書き出す
+		const auto snapshotDir = juce::SystemStats::getEnvironmentVariable("WAVE3D_SNAPSHOT_DIR", {});
+
+		if (snapshotDir.isNotEmpty())
+		{
+			// ウェーブテーブルに形を入れる (正弦波から矩形へ少しずつ移す)
+			if (auto* slots = const_cast<WtPlusWaveSlots*>(host.wtPlusWaveSlotsForView()))
+			{
+				for (int s = 0; s < Global::WtPlus::slots; s += 2)
+				{
+					auto& slot = (*slots)[(size_t)s];
+					const float t = (float)s / (float)(Global::WtPlus::slots - 1);
+
+					slot.data.resize(Global::WtPlus::waveResolution);
+					slot.sampleCount = 32;
+
+					for (int i = 0; i < Global::WtPlus::waveResolution; ++i)
+					{
+						const float sn = (float)std::sin(juce::MathConstants<double>::twoPi * i / Global::WtPlus::waveResolution);
+						const float sq = sn >= 0.0f ? 0.9f : -0.9f;
+
+						slot.data[(size_t)i] = sn * (1.0f - t) + sq * t;
+					}
+				}
+			}
+		}
+
+		juce::Image image(juce::Image::ARGB, view.getWidth(), view.getHeight(), true);
+
+		for (auto mode : { GuiWave3D::Mode::wavetable, GuiWave3D::Mode::waterfall, GuiWave3D::Mode::cycles })
+		{
+			view.setMode(mode);
+
+			// 音を変えながら段を送る (高さと倍音が移っていく)
+			for (int i = 0; i < GuiWave3D::historyRows; ++i)
+			{
+				const double hz = 220.0 + i * 2.0;
+				auto w = sine(hz, rate, 8192, 0.7f * (1.0f - (float)i / GuiWave3D::historyRows) + 0.1f);
+				const auto h = sine(hz * 3.0, rate, 8192, 0.3f * (float)i / GuiWave3D::historyRows);
+
+				for (size_t k = 0; k < w.size(); ++k) w[k] += h[k];
+
+				host.levelMeterFeed.push(w.data(), w.data(), (int)w.size(), rate);
+				view.tick();
+			}
+
+			{
+				juce::Graphics g(image);
+				view.paintEntireComponent(g, true);
+			}
+
+			if (snapshotDir.isNotEmpty())
+			{
+				const auto file = juce::File(snapshotDir).getChildFile("wave3d_" + juce::String((int)mode) + ".png");
+				file.deleteFile();
+				juce::FileOutputStream out(file);
+				juce::PNGImageFormat().writeImageToStream(image, out);
+			}
+		}
+	}
+
+	// 閉じれば書くのをやめてもらう
+	CHECK_FALSE(host.levelMeterFeed.wave3d.load());
+
+	editor.reset();
+}
+
+TEST_CASE("3D 波形表示: 生成過程プレビューのボタンの上に、窓を開け閉めするボタンを置く (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	juce::Component parent;
+	GuiGenWave launcher(context);
+
+	launcher.setup(parent);
+	launcher.layout(0, 0, 240);
+
+	CHECK(launcher.getHeight() == GuiGenWave::totalHeight);
+
+	juce::TextButton* stageButton = nullptr;
+	juce::TextButton* wave3dButton = nullptr;
+
+	for (auto* child : launcher.getChildren())
+	{
+		if (auto* button = dynamic_cast<juce::TextButton*>(child))
+		{
+			if (button->getButtonText() == EditorGuiText::StageWave::open.get()) stageButton = button;
+			if (button->getButtonText() == EditorGuiText::Wave3D::open.get()) wave3dButton = button;
+		}
+	}
+
+	REQUIRE(stageButton != nullptr);
+	REQUIRE(wave3dButton != nullptr);
+
+	// 上が 3D 波形表示 (ダークグリーン)、下が生成過程プレビュー (ダークレッド)
+	CHECK(stageButton->getY() >= wave3dButton->getBottom());
+	CHECK(stageButton->getBottom() <= launcher.getHeight());
+	CHECK(wave3dButton->findColour(juce::TextButton::buttonColourId) == GuiColor::GenWave::Wave3DOpenBg.get());
+	CHECK(stageButton->findColour(juce::TextButton::buttonColourId) == GuiColor::GenWave::StageOpenBg.get());
+
+	// 写しのボタン (3DV・過程) は parent に置き、ランプの右へ 4px 空けて左から並べる
+	juce::TextButton* wave3dShort = nullptr;
+	juce::TextButton* stageShort = nullptr;
+
+	for (auto* child : parent.getChildren())
+	{
+		if (auto* button = dynamic_cast<juce::TextButton*>(child))
+		{
+			if (button->getButtonText() == "3DV") wave3dShort = button;
+			if (button->getButtonText() == EditorGuiText::StageWave::openShort.get()) stageShort = button;
+		}
+	}
+
+	REQUIRE(wave3dShort != nullptr);
+	REQUIRE(stageShort != nullptr);
+
+	launcher.layoutShortcuts(40, 100, 20);
+
+	CHECK(wave3dShort->getX() == 44);
+	CHECK(stageShort->getX() == wave3dShort->getRight() + GuiGenWave::shortcutGap);
+	CHECK(stageShort->getY() == 100);
+	CHECK(wave3dShort->getHeight() == 20);
+	CHECK(wave3dShort->findColour(juce::TextButton::buttonColourId) == GuiColor::GenWave::Wave3DOpenBg.get());
+	CHECK(stageShort->findColour(juce::TextButton::buttonColourId) == GuiColor::GenWave::StageOpenBg.get());
+
+	// 写しを押しても同じ窓を開け閉めする
+	wave3dShort->onClick();
+
+	CHECK(launcher.isWave3DOpen());
+
+	wave3dShort->onClick();
+
+	CHECK_FALSE(launcher.isWave3DOpen());
+
+	launcher.setWave3DOpen(true);
+
+	CHECK(launcher.isWave3DOpen());
+	CHECK(launcher.wave3D() != nullptr);
+	CHECK(wave3dButton->getButtonText() == EditorGuiText::Wave3D::close.get());
+	CHECK(host.levelMeterFeed.wave3d.load());
+
+	launcher.setWave3DOpen(false);
+
+	CHECK_FALSE(launcher.isWave3DOpen());
+	CHECK(wave3dButton->getButtonText() == EditorGuiText::Wave3D::open.get());
+	CHECK_FALSE(host.levelMeterFeed.wave3d.load());
+
+	editor.reset();
+}
+
+TEST_CASE("3D 波形表示: 作った波形から、今から前へ 1/30 秒おきの段を作って覚えておく (4.5.0)")
+{
+	constexpr int points = 128;
+
+	const auto wave = madeSine(440.0, 2.0, 440.0);
+	const double step = wave.sampleRate / Wave3DRows::rowsPerSecond;
+
+	Wave3DRowMaker maker;
+	Wave3DRows rows;
+
+	// 2D では段を作らない
+	CHECK(rows.update(maker, wave, Wave3DStyle::flat, wave.size(), 1, points).empty());
+
+	// 3D オシロ: 段は決めた数。1 周期は弾いた高さで切り、頭は波形の頭から数えた周期の
+	// 切れ目 (2D の窓と同じ)。正弦波の初めの位相 (0.3) がそのまま頭に来て、段ごとに揺れない
+	const auto& cycles = rows.update(maker, wave, Wave3DStyle::cycles, wave.size(), 1, points);
+
+	REQUIRE((int)cycles.size() == Wave3DRows::rowCount);
+
+	const float head = 0.8f * (float)std::sin(0.3);
+	const float quarter = 0.8f * (float)std::cos(0.3);
+
+	for (const auto& row : cycles)
+	{
+		REQUIRE((int)row.size() == points);
+		CHECK(row[0] == doctest::Approx(head).epsilon(0.03));
+		CHECK(row[points / 4] == doctest::Approx(quarter).epsilon(0.03));
+		CHECK(row[points / 2] == doctest::Approx(-head).epsilon(0.03));
+	}
+
+	// 「表示周期」の数だけ周期を並べる (2 周期なら 1/8 で 4 分の 1 周期)
+	const auto& two = rows.update(maker, wave, Wave3DStyle::cycles, wave.size(), 2, points);
+
+	REQUIRE(!two.empty());
+	CHECK(two.front()[points / 8] == doctest::Approx(quarter).epsilon(0.03));
+	CHECK(two.front()[points / 2] == doctest::Approx(head).epsilon(0.03));
+
+	// 頭から少ししか進んでいなければ、段は進んだぶんだけ
+	CHECK(rows.update(maker, wave, Wave3DStyle::cycles, (size_t)(step * 2.5), 1, points).size() == 3);
+
+	// 高さの分からない音 (RHYTHM) は推定し、上がりのゼロ交差から切り出す
+	const auto unknown = madeSine(440.0, 2.0, 0.0);
+	Wave3DRows guessed;
+	const auto& guessedRows = guessed.update(maker, unknown, Wave3DStyle::cycles, unknown.size(), 1, points);
+
+	REQUIRE(!guessedRows.empty());
+	CHECK(guessedRows.front()[0] == doctest::Approx(0.0f).epsilon(0.05));
+	CHECK(guessedRows.front()[points / 4] == doctest::Approx(0.8f).epsilon(0.03));
+
+	// ウォーターフォール: 山は 440Hz の位置。軸の上は持っている音の上限 (8kHz)
+	const auto& spectrum = rows.update(maker, wave, Wave3DStyle::waterfall, wave.size(), 1, points);
+
+	REQUIRE((int)spectrum.size() == Wave3DRows::rowCount);
+
+	const auto& front = spectrum.front();
+	const int peak = (int)(std::max_element(front.begin(), front.end()) - front.begin());
+	const double expected = Wave3DMath::frequencyToPosition(440.0, wave.sampleRate * 0.5) * points;
+
+	CHECK(std::abs(peak - expected) <= 2.0);
+	CHECK(front[(size_t)peak] > 0.9f);
+
+	// 覚えた段は同じ時刻なら作り直さず、同じものを返す
+	const auto before = spectrum;
+
+	CHECK(rows.update(maker, wave, Wave3DStyle::waterfall, wave.size(), 1, points) == before);
+
+	// 捨てても作り直せば同じ
+	rows.clear();
+
+	CHECK(rows.rows().empty());
+	CHECK(rows.update(maker, wave, Wave3DStyle::waterfall, wave.size(), 1, points) == before);
+
+	// 描いた絵は作り置きし、段が送られるまでは作り直さない
+	juce::Image image(juce::Image::ARGB, 220, 140, true);
+	juce::Graphics g(image);
+	const auto area = image.getBounds();
+	const auto draw = [&] { rows.paint(g, area, 0, Wave3DStyle::waterfall, 1.0f, juce::Colours::green, juce::Colours::grey, juce::Colours::white); };
+
+	draw();
+	CHECK(rows.renderCount() == 1);
+
+	// 同じ段のうち (1/30 秒より細かく進めても) は貼るだけ
+	const auto revision = rows.revision();
+
+	rows.update(maker, wave, Wave3DStyle::waterfall, wave.size() - 10, 1, points);
+	draw();
+	CHECK(rows.revision() == revision);
+	CHECK(rows.renderCount() == 1);
+
+	// 段が送られたら作り直す
+	rows.update(maker, wave, Wave3DStyle::waterfall, (size_t)((double)wave.size() - step * 2.0), 1, points);
+	draw();
+	CHECK(rows.revision() != revision);
+	CHECK(rows.renderCount() == 2);
+
+	// 倍率・色が変わっても作り直す
+	rows.paint(g, area, 0, Wave3DStyle::waterfall, 2.0f, juce::Colours::green, juce::Colours::grey, juce::Colours::white);
+	CHECK(rows.renderCount() == 3);
+}
+
+TEST_CASE("生成過程プレビュー: FPS の右の「描画」で枠を 2D・ウォーターフォール・3D オシロに描き替える (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	host.stageAutoGenerate = false;
+
+	// 既定は 2D (これまでどおり)
+	CHECK(host.stageDrawStyle == 0);
+
+	processor->prepareToPlay(48000.0, 512);
+
+	host.stageBpm = 240.0f;
+	host.stageBars = 1;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	GuiStageWave stage(context);
+
+	auto boxes = drawStyleBoxes(stage);
+
+	REQUIRE(boxes.size() == 1);
+
+	auto& box = *boxes[0];
+
+	CHECK(box.getText() == EditorGuiText::Wave3D::style2D.get());
+
+	// FPS の右、同じ段
+	std::vector<juce::ComboBox*> fps;
+
+	findAllInto<juce::ComboBox>(stage, [](juce::ComboBox& b) { return b.getNumItems() == 5 && b.getItemText(0) == "15" && b.getItemText(4) == "240"; }, fps);
+
+	REQUIRE(fps.size() == 1);
+	CHECK(box.getY() == fps[0]->getY());
+	CHECK(box.getX() > fps[0]->getRight());
+	CHECK(box.getRight() <= stage.controlsWidth());
+
+	// 作ってから、3 つとも描く
+	auto job = StageWaveRender::prepare(host, stage.currentOptions());
+
+	REQUIRE(job != nullptr);
+
+	const auto result = StageWaveRender::run(*job);
+
+	REQUIRE_FALSE(result.isEmpty());
+
+	stage.finishGenerate(result);
+
+	// 再生で描き直すのは再生の段から下だけ (操作の段・コンボボックスは描き直さない)
+	CHECK_FALSE(stage.playbackArea().intersects(box.getBounds()));
+	CHECK_FALSE(stage.playbackArea().intersects(fps[0]->getBounds()));
+	CHECK(stage.playbackArea().getBottom() == stage.getHeight());
+
+	const juce::String names[] = { "stage_2d.png", "stage_waterfall.png", "stage_cycles.png" };
+
+	for (int id = 1; id <= wave3DStyleCount; ++id)
+	{
+		box.setSelectedId(id, juce::sendNotificationSync);
+
+		CHECK(host.stageDrawStyle == id - 1);
+
+		juce::Image image(juce::Image::ARGB, stage.getWidth(), stage.getHeight(), true);
+
+		// 描く時間 (1 回目は全部の枠の絵を作る。2 回目からは段が送られた枠だけ)
+		double firstMs = 0.0;
+		double laterMs = 0.0;
+		constexpr int repeats = 30;
+
+		for (int r = 0; r <= repeats; ++r)
+		{
+			const double t0 = juce::Time::getMillisecondCounterHiRes();
+
+			{
+				juce::Graphics g(image);
+				stage.paintEntireComponent(g, true);
+			}
+
+			const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
+
+			if (r == 0) firstMs = ms;
+			else laterMs += ms / repeats;
+		}
+
+		MESSAGE("style " << id - 1 << ": first " << firstMs << " ms, later " << laterMs << " ms");
+
+		writeSnapshot(image, names[id - 1]);
+	}
+
+	// 選んだものは設定ファイルへ保存する値に入り、次に開いたときに映る
+	GuiStageWave reopened(context);
+
+	auto again = drawStyleBoxes(reopened);
+
+	REQUIRE(again.size() == 1);
+	CHECK(again[0]->getText() == EditorGuiText::Wave3D::modeCycles.get());
+
+	editor.reset();
+}
+
+TEST_CASE("ファイルブラウザー: 作り方・見せ方の行の右端に「描画」があり、既定は 2D (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	juce::TemporaryFile tempDir;
+	const auto root = tempDir.getFile();
+
+	root.createDirectory();
+	root.getChildFile("tone.param.opna.json").replaceWithText("{}");
+
+	CHECK(host.browserDrawStyle == 0);
+
+	GuiParamBrowser browser(context);
+	GuiParamBrowser::Request request;
+
+	request.root = root;
+	host.browserAutoGenerate = false;
+
+	browser.open(*editor, request);
+
+	auto boxes = drawStyleBoxes(browser);
+
+	REQUIRE(boxes.size() == 1);
+
+	std::vector<juce::ComboBox*> fps;
+
+	findAllInto<juce::ComboBox>(browser, [](juce::ComboBox& b) { return b.getNumItems() == 5 && b.getItemText(0) == "15" && b.getItemText(4) == "240"; }, fps);
+
+	REQUIRE(fps.size() == 1);
+
+	CHECK(boxes[0]->getText() == EditorGuiText::Wave3D::style2D.get());
+	CHECK(boxes[0]->getY() == fps[0]->getY());
+	CHECK(boxes[0]->getX() > fps[0]->getRight());
+
+	// 画面に収まり、つぶれていない
+	CHECK(boxes[0]->getWidth() >= 100);
+	CHECK(boxes[0]->getRight() <= browser.getWidth());
+
+	boxes[0]->setSelectedId(2, juce::sendNotificationSync);
+
+	CHECK(host.browserDrawStyle == 1);
+
+	browser.close();
+
+	root.deleteRecursively();
+
+	editor.reset();
+}
+
+TEST_CASE("ファイルブラウザー: 行の高さを 5 つの選択肢か数値で変え、変わるのは波形の枠の高さだけ (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	juce::TemporaryFile tempDir;
+	const auto root = tempDir.getFile();
+
+	root.createDirectory();
+	root.getChildFile("tone.param.opna.json").replaceWithText("{}");
+
+	// 既定は「中」= 4.4 までの高さ (波形の枠 54)
+	CHECK(host.browserRowHeight == GuiParamBrowser::rowHeightMedium);
+
+	GuiParamBrowser browser(context);
+	GuiParamBrowser::Request request;
+
+	request.root = root;
+	host.browserAutoGenerate = false;
+
+	browser.open(*editor, request);
+
+	CHECK(browser.rowHeight() == GuiParamBrowser::rowHeightMedium);
+	CHECK(browser.previewHeight() == 54);
+
+	std::vector<juce::ComboBox*> boxes;
+
+	findAllInto<juce::ComboBox>(browser, [](juce::ComboBox& b) {
+		return b.getNumItems() == 5 && b.getItemText(0) == EditorGuiText::ParamBrowser::rowHeightNames[0].get()
+			&& b.getItemText(4) == EditorGuiText::ParamBrowser::rowHeightNames[4].get();
+	}, boxes);
+
+	REQUIRE(boxes.size() == 1);
+
+	auto& box = *boxes[0];
+
+	std::vector<juce::Slider*> sliders;
+
+	findAllInto<juce::Slider>(browser, [](juce::Slider& s) {
+		return s.getMinimum() == GuiParamBrowser::rowHeightMin && s.getMaximum() == GuiParamBrowser::rowHeightMax;
+	}, sliders);
+
+	REQUIRE(sliders.size() == 1);
+
+	auto& slider = *sliders[0];
+
+	CHECK(box.getText() == EditorGuiText::ParamBrowser::rowHeightNames[2].get());
+	CHECK(slider.getValue() == GuiParamBrowser::rowHeightMedium);
+
+	// 画面に収まり、数値は選択肢の右
+	CHECK(slider.getX() > box.getRight());
+	CHECK(slider.getRight() <= browser.getWidth());
+
+	// 「広+」を選ぶと数値も変わり、波形の枠だけが伸びる
+	box.setSelectedId(5, juce::sendNotificationSync);
+
+	CHECK(host.browserRowHeight == GuiParamBrowser::rowHeightChoices[4]);
+	CHECK(slider.getValue() == GuiParamBrowser::rowHeightChoices[4]);
+	CHECK(browser.rowHeight() - browser.previewHeight() == GuiParamBrowser::rowChrome);
+	CHECK(browser.previewHeight() == 144);
+
+	// 数値を入れると、選択肢に無い高さでは選択肢が空になる
+	slider.setValue(100.0, juce::sendNotificationSync);
+
+	CHECK(host.browserRowHeight == 100);
+	CHECK(browser.previewHeight() == 100 - GuiParamBrowser::rowChrome);
+	CHECK(box.getSelectedId() == 0);
+
+	// 範囲の外は丸める
+	browser.setRowHeight(1);
+
+	CHECK(browser.rowHeight() == GuiParamBrowser::rowHeightMin);
+	CHECK(box.getSelectedId() == 1);
+
+	browser.close();
+
+	root.deleteRecursively();
+
+	editor.reset();
+}
+
+TEST_CASE("3D 波形表示: 絵は「表示」のコンボボックスで選び、並べる音源の無いプラグインではウェーブテーブルを選べない (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	GuiWave3D view(context);
+
+	view.setSize(GuiWave3D::contentWidth, GuiWave3D::contentHeight);
+
+	std::vector<juce::ComboBox*> boxes;
+
+	findAllInto<juce::ComboBox>(view, [](juce::ComboBox& b) {
+		return b.getNumItems() == 3 && b.getItemText(1) == EditorGuiText::Wave3D::modeWaterfall.get()
+			&& b.getItemText(2) == EditorGuiText::Wave3D::modeCycles.get();
+	}, boxes);
+
+	REQUIRE(boxes.size() == 1);
+
+	auto& box = *boxes[0];
+
+	// 3 つのボタンは無くなった
+	std::vector<juce::TextButton*> modeButtons;
+
+	findAllInto<juce::TextButton>(view, [](juce::TextButton& b) { return b.getButtonText() == EditorGuiText::Wave3D::modeWaterfall.get(); }, modeButtons);
+
+	CHECK(modeButtons.empty());
+
+	// 既定はウォーターフォール。選ぶと絵が変わる
+	CHECK(box.getSelectedId() == (int)GuiWave3D::Mode::waterfall + 1);
+
+	box.setSelectedId((int)GuiWave3D::Mode::cycles + 1, juce::sendNotificationSync);
+
+	CHECK(view.mode() == GuiWave3D::Mode::cycles);
+
+	// ウェーブテーブルは、並べる音源 (WT+・WT / WT2 の変調波形・ADPCM+) を 1 つでも持つプラグインだけ選べる
+	GuiWave3DTable table(context);
+
+	const bool hasWt = table.anyAvailable();
+
+	CHECK(box.isItemEnabled((int)GuiWave3D::Mode::wavetable + 1) == hasWt);
+	CHECK(view.hasWavetable() == hasWt);
+
+	// 持つかどうかは、その音源を持つかどうかで決まる
+	CHECK(table.available(Wave3DTable::Source::wtPlus) == (host.wtPlusWaveSlotsForView() != nullptr));
+	CHECK(table.available(Wave3DTable::Source::wtPitchMod) == (host.apvts.getParameter(WtPrKey::prefix + CPK::WtMod::waveSlot) != nullptr));
+
+	double rate = 0.0;
+
+	CHECK(table.available(Wave3DTable::Source::adpcmPlus) == (host.adpcmPlusSampleForView(0, rate) != nullptr));
+
+	view.setMode(GuiWave3D::Mode::waterfall);
+
+	CHECK(box.getSelectedId() == (int)GuiWave3D::Mode::waterfall + 1);
+
+	// ウェーブテーブルを選んでいるあいだだけ、右に「対象」を出す。無い音源は選べない
+	std::vector<juce::ComboBox*> sources;
+
+	findAllInto<juce::ComboBox>(view, [](juce::ComboBox& b) {
+		return b.getNumItems() == Wave3DTable::sourceCount && b.getItemText(0) == "WT+";
+	}, sources);
+
+	REQUIRE(sources.size() == 1);
+
+	auto& sourceBox = *sources[0];
+
+	CHECK_FALSE(sourceBox.isVisible());
+	CHECK(sourceBox.getX() >= box.getRight());
+
+	for (int i = 0; i < Wave3DTable::sourceCount; ++i)
+	{
+		CAPTURE(i);
+		CHECK(sourceBox.isItemEnabled(i + 1) == table.available((Wave3DTable::Source)i));
+	}
+
+	if (hasWt)
+	{
+		view.setMode(GuiWave3D::Mode::wavetable);
+
+		CHECK(sourceBox.isVisible());
+
+		// 最初は選べるうちの先頭
+		CHECK(view.source() == table.firstAvailable());
+		CHECK(sourceBox.getSelectedId() == (int)table.firstAvailable() + 1);
+
+		view.setMode(GuiWave3D::Mode::cycles);
+
+		CHECK_FALSE(sourceBox.isVisible());
+	}
+
+	editor.reset();
+}
+
+TEST_CASE("3D 波形表示: ウェーブテーブルは WT の変調波形のスロットを並べ、鳴らしているスロットを示す (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+	GuiWave3DTable table(context);
+
+	for (auto source : { Wave3DTable::Source::wtPitchMod, Wave3DTable::Source::wtAmpMod })
+	{
+		if (!table.available(source)) continue;
+
+		const bool amp = source == Wave3DTable::Source::wtAmpMod;
+		const juce::String key = WtPrKey::prefix + (amp ? CPK::WtAmpMod::waveStoreSuffix : juce::String());
+		const juce::String slotParam = WtPrKey::prefix + (amp ? CPK::WtAmpMod::waveSlot : CPK::WtMod::waveSlot);
+
+		// 3 番目のスロットに 1 周期の正弦を入れ、それを鳴らすことにする
+		auto& slot = host.modWaveSlots[key][2];
+
+		for (int i = 0; i < Global::WtMod::waveSize; ++i)
+			slot.data[(size_t)i] = (float)std::sin(juce::MathConstants<double>::twoPi * i / Global::WtMod::waveSize);
+
+		slot.hasData = true;
+
+		auto* param = host.apvts.getParameter(slotParam);
+
+		REQUIRE(param != nullptr);
+
+		param->setValueNotifyingHost(param->convertTo0to1(2.0f));
+
+		const auto& slots = table.collect(source, GuiWave3D::cyclePoints);
+
+		CAPTURE(Wave3DTable::name(source));
+		REQUIRE((int)slots.rows.size() == Global::WtMod::slots);
+		CHECK(slots.current == 2);
+		CHECK(slots.rows[0].empty());
+		REQUIRE((int)slots.rows[2].size() == GuiWave3D::cyclePoints);
+
+		// 1/4 周期で山
+		CHECK(slots.rows[2][(size_t)GuiWave3D::cyclePoints / 4] == doctest::Approx(1.0f).epsilon(0.05));
+	}
+
+	editor.reset();
+}
+
+TEST_CASE("3D 波形表示: ウェーブテーブルは ADPCM+ のスロットを、音色モードの表か区間を間引いた 1 周期で並べる (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+	GuiWave3DTable table(context);
+
+	if (!table.available(Wave3DTable::Source::adpcmPlus)) return;
+
+	// 1 番目のスロットに 440Hz の正弦波 (1 秒)
+	const auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("Wave3DTableTest");
+
+	dir.createDirectory();
+
+	const auto file = dir.getChildFile("sine440.wav");
+
+	{
+		constexpr int rate = 44100;
+		const auto wave = sine(440.0, rate, rate, 0.5f, 0.0);
+
+		juce::AudioBuffer<float> buffer(1, rate);
+
+		for (int i = 0; i < rate; ++i) buffer.setSample(0, i, wave[(size_t)i]);
+
+		file.deleteFile();
+
+		juce::WavAudioFormat format;
+		auto stream = file.createOutputStream();
+
+		REQUIRE(stream != nullptr);
+
+		std::unique_ptr<juce::AudioFormatWriter> writer(format.createWriterFor(stream.get(), rate, 1, 16, {}, 0));
+
+		REQUIRE(writer != nullptr);
+
+		stream.release();
+		writer->writeFromAudioSampleBuffer(buffer, 0, rate);
+	}
+
+	// テンプレートの中でないと、使わない側も解決しようとして ADPCM+ の無いプラグインで通らない
+	[](auto& h, const juce::File& f) {
+		if constexpr (requires { h.loadAdpcmPlusFile(0, f); }) h.loadAdpcmPlusFile(0, f);
+	}(host, file);
+
+	const auto set = [&](const juce::String& id, float value) {
+		auto* param = host.apvts.getParameter(id);
+
+		REQUIRE(param != nullptr);
+
+		param->setValueNotifyingHost(param->convertTo0to1(value));
+	};
+
+	const juce::String prefix = AdpcmPlusPrKey::prefix + CPK::AdpcmPlus::slot + juce::String(0);
+
+	// 上がりのゼロ交差の数
+	const auto crossings = [](const std::vector<float>& row) {
+		int count = 0;
+
+		for (size_t i = 1; i < row.size(); ++i)
+			if (row[i - 1] < 0.0f && row[i] >= 0.0f) ++count;
+
+		return count;
+	};
+
+	// 音色モードが切なら、区間全体 (1 秒 = 440 周期) を 1 周期へ間引く。形は保たない
+	{
+		const auto& slots = table.collect(Wave3DTable::Source::adpcmPlus, GuiWave3D::cyclePoints);
+
+		REQUIRE((int)slots.rows.size() == Global::AdpcmPlus::slots);
+		REQUIRE((int)slots.rows[0].size() == GuiWave3D::cyclePoints);
+		CHECK(slots.rows[1].empty());
+		CHECK(crossings(slots.rows[0]) > 3);
+	}
+
+	// 音色モードで周期平均なら、鳴らすときの表 = 正弦 1 周期
+	set(prefix + CPK::pcmTone, 1.0f);
+	set(prefix + CPK::pcmToneFit, (float)CPV::Pcm::ToneFit::periodAverage);
+
+	{
+		const auto& slots = table.collect(Wave3DTable::Source::adpcmPlus, GuiWave3D::cyclePoints);
+
+		REQUIRE((int)slots.rows[0].size() == GuiWave3D::cyclePoints);
+		CHECK(crossings(slots.rows[0]) <= 1);
+
+		float peak = 0.0f;
+
+		for (float v : slots.rows[0]) peak = std::max(peak, std::abs(v));
+
+		CHECK(peak == doctest::Approx(0.5f).epsilon(0.1));
+	}
+
+	// 端折り方が表を作らないもの (間引き) なら、音色モードでも区間を間引く
+	set(prefix + CPK::pcmToneFit, (float)CPV::Pcm::ToneFit::decimate);
+
+	CHECK(crossings(table.collect(Wave3DTable::Source::adpcmPlus, GuiWave3D::cyclePoints).rows[0]) > 3);
+
+	file.deleteFile();
+
+	editor.reset();
+}
+
+TEST_CASE("エディタ: MIDI ランプの右に、3D 波形表示 (3DV) と生成過程プレビュー (過程) を開くボタンを並べる (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	editor->resized();
+
+	juce::TextButton* wave3dShort = nullptr;
+	juce::TextButton* stageShort = nullptr;
+
+	for (auto* child : editor->getChildren())
+	{
+		if (auto* button = dynamic_cast<juce::TextButton*>(child))
+		{
+			if (button->getButtonText() == "3DV") wave3dShort = button;
+			if (button->getButtonText() == EditorGuiText::StageWave::openShort.get()) stageShort = button;
+		}
+	}
+
+	REQUIRE(wave3dShort != nullptr);
+	REQUIRE(stageShort != nullptr);
+
+	const int lampRight = EditorGuiValue::StateBtns::paddingLeft + EditorGuiValue::StateBtns::width;
+	const int lampY = EditorGuiValue::Window::height - EditorGuiValue::StateBtns::paddingBottom - EditorGuiValue::StateBtns::height;
+
+	CHECK(wave3dShort->getX() == lampRight + GuiGenWave::shortcutGap);
+	CHECK(wave3dShort->getY() == lampY);
+	CHECK(stageShort->getX() > wave3dShort->getRight());
+	CHECK(stageShort->getY() == lampY);
+	CHECK(wave3dShort->isVisible());
+	CHECK(stageShort->isVisible());
+
+	// 押せる (タブのページの下に隠れていない)。画面の上で押した場所にあるのがボタンそのもの。
+	// ページはあとから作られて重なるので、全部作ってから確かめる
+	EditorTestAccess::materializeAll(*static_cast<AudioPlugin2686VEditor*>(editor.get()));
+	editor->resized();
+	editor->setVisible(true);
+
+	for (auto* button : { wave3dShort, stageShort })
+	{
+		auto* hit = editor->getComponentAt(button->getBounds().getCentre());
+
+		CAPTURE(button->getButtonText());
+		CAPTURE(hit != nullptr ? hit->getName() + " / " + juce::String(typeid(*hit).name()) : juce::String("null"));
+		CHECK(hit == button);
+	}
+
+	editor.reset();
+}
+
+TEST_CASE("3D 波形表示: SETTINGS で選んだ壁紙を窓に敷く (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	EditorTestAccess::materializeAll(*static_cast<AudioPlugin2686VEditor*>(editor.get()));
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	CHECK(host.wave3dWallpaperPath.isEmpty());
+	CHECK(host.wave3dWallpaperMode == 0);
+
+	// SETTINGS: 生成過程プレビューの壁紙の 2 行の下に、3D 表示の壁紙の行、並べ方の行の順に並ぶ
+	// 「壁紙ファイル:」「表示スケール:」は大区分ごとに同じ文字なので、見出しの下で探す (4.5.0)
+	std::vector<GuiCategoryLabel*> cats;
+
+	findAllInto<GuiCategoryLabel>(*editor, [](GuiCategoryLabel& c) { return c.getCaption() == SettingsGuiText::Major::wave3d.get(); }, cats);
+
+	REQUIRE(cats.size() == 1);
+
+	auto* page = &EditorTestAccess::openSettings(*cats[0]);
+	auto* stageCat = EditorTestAccess::majorCategory(*page, SettingsGuiText::Major::stage);
+
+	REQUIRE(stageCat != nullptr);
+
+	auto* label = EditorTestAccess::firstBelow<GuiLabel>(*page, *cats[0], [](GuiLabel& l) { return l.getText() == SettingsGuiText::wave3dWallpaper.get(); });
+	auto* mode = EditorTestAccess::firstBelow<GuiComboBox>(*page, *cats[0], [](GuiComboBox& b) { return b.label.getText() == SettingsGuiText::wave3dWallpaperMode.get(); });
+	auto* stageMode = EditorTestAccess::firstBelow<GuiComboBox>(*page, *stageCat, [](GuiComboBox& b) { return b.label.getText() == SettingsGuiText::stageWallpaperMode.get(); });
+
+	REQUIRE(label != nullptr);
+	REQUIRE(mode != nullptr);
+	REQUIRE(stageMode != nullptr);
+
+	std::vector<GuiLabel*> labels{ label };
+	std::vector<GuiComboBox*> modes{ mode };
+	std::vector<GuiComboBox*> stageModes{ stageMode };
+
+	REQUIRE(modes.size() == 1);
+	REQUIRE(stageModes.size() == 1);
+	CHECK(modes[0]->getNumItems() == 4);
+	CHECK(stageModes[0]->getBottom() <= labels[0]->getY());
+	CHECK(labels[0]->getBottom() <= modes[0]->getY());
+	CHECK(modes[0]->getBottom() <= page->getHeight());
+
+	modes[0]->setSelectedId(1, juce::sendNotificationSync);
+
+	CHECK(host.wave3dWallpaperMode == 0);
+
+	// 赤一色の壁紙を敷くと、窓の隅 (操作の段の外) が赤みを帯びる (壁紙の上には暗い膜が掛かる)
+	const auto file = juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile("wave3d_wallpaper", ".png");
+
+	{
+		juce::Image red(juce::Image::RGB, 32, 16, true);
+		juce::Graphics(red).fillAll(juce::Colours::red);
+
+		juce::FileOutputStream out(file);
+		REQUIRE(out.openedOk());
+		juce::PNGImageFormat().writeImageToStream(red, out);
+	}
+
+	GuiWave3D view(context);
+
+	view.setSize(GuiWave3D::contentWidth, GuiWave3D::contentHeight);
+
+	const auto corner = [&] {
+		juce::Image image(juce::Image::ARGB, view.getWidth(), view.getHeight(), true);
+
+		{
+			juce::Graphics g(image);
+			view.paintEntireComponent(g, true);
+		}
+
+		return image.getPixelAt(view.getWidth() - 2, view.getHeight() - 2);
+	};
+
+	CHECK(corner() == GuiColor::Wave3D::PlotBg.get());
+
+	host.wave3dWallpaperPath = file.getFullPathName();
+
+	const auto withWallpaper = corner();
+
+	CHECK(withWallpaper.getRed() > withWallpaper.getGreen() + 40);
+	CHECK(withWallpaper.getRed() > withWallpaper.getBlue() + 40);
+
+	host.wave3dWallpaperPath = {};
+	file.deleteFile();
+
+	editor.reset();
+}
+
+TEST_CASE("3D 波形表示: 枠の中の 3D は専用の色 (Wave3D.PreviewLine / PreviewAxis / PreviewText) で描く (4.5.0)")
+{
+	auto& entries = GuiColor::registry();
+
+	for (const auto* id : { "Wave3D.PreviewLine", "Wave3D.PreviewAxis", "Wave3D.PreviewText" })
+	{
+		CAPTURE(id);
+		CHECK(entries.count(id) == 1);
+	}
+
+	// 線の色を変えると、作り置きの絵も作り直して新しい色で描く
+	const auto wave = madeSine(440.0, 2.0, 440.0);
+	Wave3DRowMaker maker;
+	Wave3DRows rows;
+
+	rows.update(maker, wave, Wave3DStyle::cycles, wave.size(), 1, 96);
+
+	const auto countPixels = [&](juce::Colour line) {
+		juce::Image image(juce::Image::ARGB, 200, 120, true);
+
+		{
+			juce::Graphics g(image);
+			rows.paint(g, image.getBounds(), 0, Wave3DStyle::cycles, 1.0f, line, GuiColor::Wave3D::PreviewAxis, GuiColor::Wave3D::PreviewText);
+		}
+
+		int count = 0;
+
+		for (int y = 0; y < image.getHeight(); ++y)
+			for (int x = 0; x < image.getWidth(); ++x)
+				if (image.getPixelAt(x, y) == line) ++count;
+
+		return count;
+	};
+
+	CHECK(countPixels(GuiColor::Wave3D::PreviewLine) > 50);
+	CHECK(countPixels(juce::Colours::magenta) > 50);
+}
+

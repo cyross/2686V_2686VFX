@@ -59,6 +59,13 @@ namespace CPN
 	static inline const juce::String pcmOffset = " PCM Offset";
 	static inline const juce::String pcmRatio = " PCM Ratio";
 
+	static inline const juce::String pcmFixedSpeed = " PCM Fixed Speed";
+	static inline const juce::String pcmTone = " PCM Tone Mode";
+	static inline const juce::String pcmToneFit = " PCM Tone Fit";
+	static inline const juce::String pcmOneSec = " PCM 1 Sec Mode";
+	static inline const juce::String pcmOneSecLong = " PCM 1 Sec Longer";
+	static inline const juce::String pcmOneSecShort = " PCM 1 Sec Shorter";
+
 	static inline const juce::String lpEnable = " Loop-point Enable";
 	static inline const juce::String lpStart = " Loop-point Start";
 	static inline const juce::String lpEnd = " Loop-point End";
@@ -190,6 +197,8 @@ namespace CPN
 		static inline const juce::String xof = " XOF";
 		static inline const juce::String kor = " KOR";
 		static inline const juce::String bypass = " AMP Bypass";
+		static inline const juce::String al = " AL";
+		static inline const juce::String alEnable = " AL Enable";
 	}
 
 	namespace Quality {
@@ -232,6 +241,8 @@ namespace CPN
 		static inline const juce::String kor = " KOR";
 		static inline const juce::String endl = " EndL";
 		static inline const juce::String endlEnable = " EndL Enable";
+		static inline const juce::String al = " AL";
+		static inline const juce::String alEnable = " AL Enable";
 	}
 
 	namespace PitchAdsr
@@ -291,6 +302,29 @@ namespace CPN
 	};
 
 	namespace Opzx7Lfo
+	{
+		static inline const juce::String pmFreq = " LFO PM Freq";
+		static inline const juce::String amFreq = " LFO AM Freq";
+		static inline const juce::String shape = " LFO Shape";
+		static inline const juce::String pgShape = " LFO PG Shape";
+		static inline const juce::String egShape = " LFO EG Shape";
+		static inline const juce::String am = " LFO AM";
+		static inline const juce::String pm = " LFO PM";
+		static inline const juce::String vib = " LFO Vibrato";
+		static inline const juce::String pms = " LFO PMS";
+		static inline const juce::String ams = " LFO AMS";
+		static inline const juce::String pmd = " LFO PMD";
+		static inline const juce::String amd = " LFO AMD";
+		static inline const juce::String amSmoothRatio = " LFO AM Smooth Ratio";
+		static inline const juce::String pmSyncDelay = " LFO PM Sync Delay";
+		static inline const juce::String amSyncDelay = " LFO AM Sync Delay";
+
+		// ホールドと部分再生。尻尾は CPN::WaveHold。
+		static inline const juce::String pmHoldPrefix = " LFO PM";
+		static inline const juce::String amHoldPrefix = " LFO AM";
+	};
+
+	namespace Op24Lfo
 	{
 		static inline const juce::String pmFreq = " LFO PM Freq";
 		static inline const juce::String amFreq = " LFO AM Freq";

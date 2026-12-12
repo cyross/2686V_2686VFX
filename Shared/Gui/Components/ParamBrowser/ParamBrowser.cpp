@@ -11,6 +11,7 @@
 #include "../StageWave/StageWaveRender.h"
 #include "Shared/Core/Editor/EditorStageWaveText.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
+#include "Shared/Core/Editor/EditorWave3DText.h"
 #include "Shared/Core/Editor/EditorGenWaveText.h"
 #include "Shared/Core/Gui/GuiColor.h"
 #include "Shared/Core/Gui/GuiComponents.h"
@@ -68,6 +69,8 @@ namespace
         { ".lfoopm", EditorGuiText::ParamBrowser::kindLfoOpm },
         { ".lfoopl", EditorGuiText::ParamBrowser::kindLfoOpl },
         { ".lfoopzx7", EditorGuiText::ParamBrowser::kindLfoOpzx7 },
+        { ".lfoop24", EditorGuiText::ParamBrowser::kindLfoOp24 },
+        { ".algmatrix", EditorGuiText::ParamBrowser::kindAlgFb },
         { ".ampenv", EditorGuiText::ParamBrowser::kindAmpEnv },
         { ".ssghwenv", EditorGuiText::ParamBrowser::kindSsgHwEnv },
         { ".ssghwpenv", EditorGuiText::ParamBrowser::kindSsgHwPEnv },
@@ -161,7 +164,8 @@ namespace
     juce::String divisionName(int division) { return GuiStageWave::divisionName(division); }
     int divisionIndex(int division) { return GuiStageWave::divisionIndex(division); }
 
-    constexpr std::array<int, 4> browserFpsChoices{ 15, 30, 60, 120 };
+    // 240 は 4.5.0 で足した
+    constexpr std::array<int, 5> browserFpsChoices{ 15, 30, 60, 120, 240 };
 
     void styleLabel(juce::Label& label, const juce::String& text)
     {
@@ -281,8 +285,73 @@ void GuiParamBrowser::setupCustomControls()
     };
     addAndMakeVisible(fpsBox);
 
+    // ---- 描画 (4.5.0)
+    styleLabel(drawStyleLabel, EditorGuiText::Wave3D::styleLabel);
+    addAndMakeVisible(drawStyleLabel);
+
+    drawStyleBox.addItem(EditorGuiText::Wave3D::style2D, 1);
+    drawStyleBox.addItem(EditorGuiText::Wave3D::modeWaterfall, 2);
+    drawStyleBox.addItem(EditorGuiText::Wave3D::modeCycles, 3);
+    drawStyleBox.setTooltip(EditorGuiText::Wave3D::styleTooltip);
+    drawStyleBox.onChange = [this] {
+        if (drawStyleBox.getSelectedId() > 0) ctx.audioProcessor.browserDrawStyle = drawStyleBox.getSelectedId() - 1;
+
+        repaint(listArea());
+    };
+    addAndMakeVisible(drawStyleBox);
+
     for (auto* label : { &tempoLabel, &barsLabel, &intervalControls.label, &lengthControls.label, &keyLabel, &cyclesLabel, &zoomLabel, &fpsLabel })
         label->setTooltip(EditorGuiText::ParamBrowser::customTooltip);
+
+    drawStyleLabel.setTooltip(EditorGuiText::Wave3D::styleTooltip);
+
+    // ---- 行の高さ (4.5.0)。選択肢を選ぶと数値へ移し、数値が選択肢と同じならそれを選んで見せる
+    styleLabel(rowHeightLabel, EditorGuiText::ParamBrowser::rowHeight);
+    rowHeightLabel.setTooltip(EditorGuiText::ParamBrowser::rowHeightTooltip);
+    addAndMakeVisible(rowHeightLabel);
+
+    for (int i = 0; i < (int)rowHeightChoices.size(); ++i) rowHeightBox.addItem(EditorGuiText::ParamBrowser::rowHeightNames[(size_t)i], i + 1);
+
+    rowHeightBox.setTooltip(EditorGuiText::ParamBrowser::rowHeightTooltip);
+    rowHeightBox.onChange = [this] {
+        const int id = rowHeightBox.getSelectedId();
+
+        if (id > 0) setRowHeight(rowHeightChoices[(size_t)(id - 1)]);
+    };
+    addAndMakeVisible(rowHeightBox);
+
+    rowHeightSlider.setSliderStyle(juce::Slider::IncDecButtons);
+    rowHeightSlider.setTextBoxStyle(juce::Slider::TextBoxLeft, false, 44, 18);
+    rowHeightSlider.setRange(rowHeightMin, rowHeightMax, 1.0);
+    rowHeightSlider.setTooltip(EditorGuiText::ParamBrowser::rowHeightTooltip);
+    rowHeightSlider.onValueChange = [this] { setRowHeight((int)rowHeightSlider.getValue()); };
+    addAndMakeVisible(rowHeightSlider);
+}
+
+// SETTINGS の既定 (GuiHost::browserRowHeight) は「中」
+static_assert(GuiParamBrowser::rowHeightMedium == 85);
+
+void GuiParamBrowser::setRowHeight(int height)
+{
+    height = juce::jlimit(rowHeightMin, rowHeightMax, height);
+
+    ctx.audioProcessor.browserRowHeight = height;
+
+    rowHeightSlider.setValue(height, juce::dontSendNotification);
+
+    // 選択肢と同じ高さならそれを、違えば空欄を見せる
+    const auto it = std::find(rowHeightChoices.begin(), rowHeightChoices.end(), height);
+
+    rowHeightBox.setSelectedId(it != rowHeightChoices.end() ? (int)(it - rowHeightChoices.begin()) + 1 : 0, juce::dontSendNotification);
+
+    if (height == m_rowHeight) return;
+
+    m_rowHeight = height;
+
+    // 1 画面に出る行の数が変わるので、送りすぎを詰める
+    m_scroll = juce::jlimit(0, juce::jmax(0, (int)m_view.size() - visibleRows()), m_scroll);
+
+    repaint();
 }
 
 void GuiParamBrowser::setupNoteControls(NoteControls& c, const juce::String& title, int& division, bool& triplet, bool& dotted)
@@ -351,15 +420,20 @@ void GuiParamBrowser::syncCustomFromHost()
     cyclesBox.setSelectedId(host.browserCycles + 1, juce::dontSendNotification);
     zoomBox.setSelectedId(GuiZoom::nearestIndex(host.browserZoom) + 1, juce::dontSendNotification);
     fpsBox.setSelectedId(host.browserFps, juce::dontSendNotification);
+
+    host.browserDrawStyle = (int)wave3DStyleFromIndex(host.browserDrawStyle);
+    drawStyleBox.setSelectedId(host.browserDrawStyle + 1, juce::dontSendNotification);
+
+    setRowHeight(host.browserRowHeight);
 }
 
 // 色を部品へ写す。COLORS で変えたあとも、次に開いたときに映る
 void GuiParamBrowser::applyCustomColours()
 {
-    for (auto* label : { &tempoLabel, &barsLabel, &intervalControls.label, &lengthControls.label, &keyLabel, &cyclesLabel, &zoomLabel, &fpsLabel })
+    for (auto* label : { &tempoLabel, &barsLabel, &intervalControls.label, &lengthControls.label, &keyLabel, &cyclesLabel, &zoomLabel, &fpsLabel, &drawStyleLabel, &rowHeightLabel })
         label->setColour(juce::Label::textColourId, GuiColor::ParamBrowser::LabelText);
 
-    for (auto* box : { &barsBox, &intervalControls.division, &lengthControls.division, &cyclesBox, &zoomBox, &fpsBox })
+    for (auto* box : { &barsBox, &intervalControls.division, &lengthControls.division, &cyclesBox, &zoomBox, &fpsBox, &drawStyleBox, &rowHeightBox })
     {
         box->setColour(juce::ComboBox::backgroundColourId, GuiColor::ParamBrowser::FieldBg);
         box->setColour(juce::ComboBox::textColourId, GuiColor::ParamBrowser::Text);
@@ -367,7 +441,7 @@ void GuiParamBrowser::applyCustomColours()
         box->setColour(juce::ComboBox::arrowColourId, GuiColor::ParamBrowser::Text);
     }
 
-    for (auto* slider : { &tempoSlider, &keySlider })
+    for (auto* slider : { &tempoSlider, &keySlider, &rowHeightSlider })
     {
         slider->setColour(juce::Slider::textBoxBackgroundColourId, GuiColor::ParamBrowser::FieldBg);
         slider->setColour(juce::Slider::textBoxTextColourId, GuiColor::ParamBrowser::Text);
@@ -408,6 +482,7 @@ void GuiParamBrowser::patternChanged()
 
         item.wave = {};
         item.hasWave = false;
+        item.rows3d.clear();
         item.previewLoaded = false;
     }
 
@@ -488,6 +563,20 @@ GuiParamBrowser::~GuiParamBrowser()
     stopTimer();
 
     m_pool.removeAllJobs(true, 4000);
+
+    // 作っている途中で壊れたときも、生成過程プレビューを止めたままにしない
+    holdStagePreview(false);
+}
+
+void GuiParamBrowser::holdStagePreview(bool hold)
+{
+    if (hold == m_holdsStagePreview) return;
+
+    m_holdsStagePreview = hold;
+
+    auto& count = ctx.audioProcessor.stagePreviewHold;
+
+    count = hold ? count + 1 : juce::jmax(0, count - 1);
 }
 
 bool GuiParamBrowser::isAllowed(const Item& item) const
@@ -614,7 +703,11 @@ void GuiParamBrowser::open(juce::Component& parent, const Request& request)
     addAndMakeVisible(bulkDeleteBtn);
 
     // 書き出す先を決めるときだけ、名前の欄と保存ボタンを出す
-    nameEditor.setText(request.defaultName, juce::dontSendNotification);
+    // 欄には名前の部分だけを出し、拡張子は欄の右に固定の字で添える。拡張子まで
+    // 欄に入れていると、途中へ字を足したときに末尾が拡張子の形でなくなり、
+    // 書くときに拡張子がもう一度付いて「名前.param.x.足した字json.param.x.json」
+    // のような長い名前になる
+    nameEditor.setText(withoutSaveExtension(request.defaultName), juce::dontSendNotification);
     nameEditor.setColour(juce::TextEditor::backgroundColourId, GuiColor::ParamBrowser::FieldBg);
     nameEditor.setColour(juce::TextEditor::textColourId, GuiColor::ParamBrowser::Text);
     nameEditor.setColour(juce::TextEditor::outlineColourId, GuiColor::ParamBrowser::Border);
@@ -908,6 +1001,7 @@ void GuiParamBrowser::loadPreview(int itemIndex)
 
     item.wave = GenWaveRender::read(cacheFileOf(item));
     item.hasWave = !item.wave.isEmpty();
+    item.rows3d.clear();
 }
 
 // 波形ファイルはそのまま線にする。
@@ -931,6 +1025,7 @@ void GuiParamBrowser::dropOldPreviews()
 
         old.wave = {};
         old.hasWave = false;
+        old.rows3d.clear();
         old.points.clear();
         old.points.shrink_to_fit();
         old.mins.clear();
@@ -1150,8 +1245,8 @@ void GuiParamBrowser::chooseAt(int viewIndex)
     {
         // 書き出す先を決めているときは、名前を写すだけにする。
         // 押した拍子に上書きされては困る。
-        // 既定の名前と同じく拡張子まで出す。書くときに形式へ揃え直す。
-        nameEditor.setText(item.file.getFileName(), juce::dontSendNotification);
+        // 既定の名前と同じく、名前の部分だけを出す (拡張子は欄の右に添えてある)
+        nameEditor.setText(withoutSaveExtension(item.file.getFileName()), juce::dontSendNotification);
 
         return;
     }
@@ -1378,6 +1473,9 @@ void GuiParamBrowser::startGenerate(const std::vector<int>& targets)
     m_queueAt = 0;
     m_busy = true;
 
+    // ファイルを当てているあいだ、生成過程プレビューは作らない (当てたファイルの音になるため)
+    holdStagePreview(true);
+
     bulkGenerateBtn.setEnabled(false);
     bulkDeleteBtn.setEnabled(false);
 
@@ -1397,6 +1495,9 @@ void GuiParamBrowser::generateOne(int itemIndex)
     m_queueAt = 0;
     m_cancelled = false;
     m_busy = true;
+
+    // ファイルを当てているあいだ、生成過程プレビューは作らない (当てたファイルの音になるため)
+    holdStagePreview(true);
 
     bulkGenerateBtn.setEnabled(false);
     bulkDeleteBtn.setEnabled(false);
@@ -1442,21 +1543,25 @@ void GuiParamBrowser::generateNext()
 
     // 作り方 (打鍵の並び) は全フォルダ共通の設定から
     const auto pattern = StageWaveRender::browserPattern(ctx.audioProcessor);
-    const auto cacheFile = GenWaveRender::cacheFileFor(
-        GenWaveRender::cacheDirectory(ctx.audioProcessor), item.file, StageWaveRender::patternKey(pattern));
+    const auto cacheDir = GenWaveRender::cacheDirectory(ctx.audioProcessor);
+    const auto cacheFile = GenWaveRender::cacheFileFor(cacheDir, item.file, StageWaveRender::patternKey(pattern));
+    const auto source = item.file;
 
     juce::Component::SafePointer<GuiParamBrowser> safe(this);
 
-    m_pool.addJob([safe, rig, cacheFile, index, pattern] {
+    m_pool.addJob([safe, rig, cacheDir, cacheFile, source, index, pattern] {
         auto wave = std::make_shared<GenWaveRender::Wave>(StageWaveRender::renderPattern(*rig, pattern));
 
-        GenWaveRender::write(cacheFile, *wave);
+        // 貯めるのは 1 件につき今の並びのぶんだけ。前の並び (と 4.4.0 までの名前) で
+        // 作ったものは誰も読まないので消す。消さないと、並びを変えるたびに増えていく
+        if (GenWaveRender::write(cacheFile, *wave)) GenWaveRender::deleteOtherCacheFiles(cacheDir, source, cacheFile);
 
         juce::MessageManager::callAsync([safe, wave, index] {
             if (safe == nullptr) return;
 
             safe->m_items[(size_t)index].wave = *wave;
             safe->m_items[(size_t)index].hasWave = !wave->isEmpty();
+            safe->m_items[(size_t)index].rows3d.clear();
             safe->m_items[(size_t)index].previewLoaded = true;
             auto& done = safe->m_items[(size_t)index];
             const double nowMs = juce::Time::getMillisecondCounterHiRes();
@@ -1488,6 +1593,10 @@ void GuiParamBrowser::finishBulk()
     m_busy = false;
     m_cancelled = false;
 
+    // 戻したので、生成過程プレビューを作ってよい。戻したぶんも「触った」に数えるので、
+    // 自動生成が入っていれば、ユーザーの音で作り直す
+    holdStagePreview(false);
+
     bulkGenerateBtn.setEnabled(true);
     bulkDeleteBtn.setEnabled(true);
 
@@ -1508,10 +1617,12 @@ void GuiParamBrowser::deleteAllPreviews()
 
         if (item.isFolder) continue;
 
-        GenWaveRender::cacheFileFor(cacheDir, item.file, currentPatternKey()).deleteFile();
+        // 今の並びのものだけでなく、前の並び (と 4.4.0 までの名前) で作ったものも消す
+        for (const auto& file : GenWaveRender::cacheFilesFor(cacheDir, item.file)) file.deleteFile();
 
         item.wave = {};
         item.hasWave = false;
+        item.rows3d.clear();
         item.previewLoaded = true;
     }
 
@@ -1605,7 +1716,7 @@ juce::Rectangle<int> GuiParamBrowser::listArea() const
 
 int GuiParamBrowser::visibleRows() const
 {
-    return juce::jmax(1, listArea().getHeight() / rowHeight);
+    return juce::jmax(1, listArea().getHeight() / rowHeight());
 }
 
 juce::Rectangle<int> GuiParamBrowser::scrollTrack() const
@@ -1653,7 +1764,7 @@ int GuiParamBrowser::viewIndexAt(juce::Point<int> at) const
 {
     if (!listArea().contains(at)) return -1;
 
-    const int viewIndex = m_scroll + (at.getY() - listArea().getY()) / rowHeight;
+    const int viewIndex = m_scroll + (at.getY() - listArea().getY()) / rowHeight();
 
     return (viewIndex >= 0 && viewIndex < (int)m_view.size()) ? viewIndex : -1;
 }
@@ -1669,8 +1780,8 @@ juce::Rectangle<int> GuiParamBrowser::rowArea(int viewIndex) const
 {
     auto area = listArea().withTrimmedRight(scrollBarWidth);
 
-    return { area.getX(), area.getY() + (viewIndex - m_scroll) * rowHeight,
-             area.getWidth(), rowHeight };
+    return { area.getX(), area.getY() + (viewIndex - m_scroll) * rowHeight(),
+             area.getWidth(), rowHeight() };
 }
 
 juce::Rectangle<int> GuiParamBrowser::columnArea(juce::Rectangle<int> row, Column column) const
@@ -1694,7 +1805,7 @@ juce::Rectangle<int> GuiParamBrowser::previewArea(juce::Rectangle<int> row) cons
 // 行の中の波形。列の上側に置き、下に再生の操作を 1 段空ける。
 juce::Rectangle<int> GuiParamBrowser::waveBox(juce::Rectangle<int> row) const
 {
-    return previewArea(row).reduced(rowPad, 0).withY(row.getY() + rowPad).withHeight(previewHeight);
+    return previewArea(row).reduced(rowPad, 0).withY(row.getY() + rowPad).withHeight(previewHeight());
 }
 
 juce::Rectangle<int> GuiParamBrowser::playerBox(juce::Rectangle<int> row) const
@@ -1742,6 +1853,13 @@ void GuiParamBrowser::resized()
     row2.removeFromLeft(padding);
     bulkDeleteBtn.setBounds(row2.removeFromLeft(deleteButtonWidth));
 
+    // 行の高さ (4.5.0)。見出し・選択肢・数値
+    row2.removeFromLeft(padding * 2);
+    rowHeightLabel.setBounds(row2.removeFromLeft(rowHeightLabelWidth));
+    rowHeightBox.setBounds(row2.removeFromLeft(rowHeightBoxWidth));
+    row2.removeFromLeft(padding / 2);
+    rowHeightSlider.setBounds(row2.removeFromLeft(rowHeightSliderWidth).withSizeKeepingCentre(rowHeightSliderWidth, customRowHeight));
+
     layoutCustomRow();
 
     if (m_mode != Mode::save) return;
@@ -1752,10 +1870,11 @@ void GuiParamBrowser::resized()
     row3.removeFromLeft(nameLabelWidth);
     saveBtn.setBounds(row3.removeFromRight(saveButtonWidth));
     row3.removeFromRight(padding);
+    row3.removeFromRight(extensionWidth());
     nameEditor.setBounds(row3);
 }
 
-// 作り方・見せ方の行。テンポ | 小節 | キーオン周期 | 音符長 | キー | 生成周期 | 表示倍率 | FPS
+// 作り方・見せ方の行。テンポ | 小節 | キーオン周期 | 音符長 | キー | 生成周期 | 表示倍率 | FPS | 描画
 void GuiParamBrowser::layoutCustomRow()
 {
     const auto row = customRowArea();
@@ -1782,7 +1901,7 @@ void GuiParamBrowser::layoutCustomRow()
     };
 
     place(tempoLabel, 44);
-    place(tempoSlider, 104);
+    place(tempoSlider, 92);
     place(followDawToggle, 84);
     group();
     place(barsLabel, 34);
@@ -1799,16 +1918,19 @@ void GuiParamBrowser::layoutCustomRow()
 
     group();
     place(keyLabel, 30);
-    place(keySlider, 150);
+    place(keySlider, 124);
     group();
     place(cyclesLabel, 56);
     place(cyclesBox, 56);
     group();
     place(zoomLabel, 56);
-    place(zoomBox, 72);
+    place(zoomBox, 64);
     group();
     place(fpsLabel, 30);
     place(fpsBox, 64);
+    group();
+    place(drawStyleLabel, 30);
+    place(drawStyleBox, 130);
 }
 
 // ----------------------------------------------------------------------------
@@ -2150,6 +2272,25 @@ void GuiParamBrowser::drawSaveFrame(juce::Graphics& g)
     g.setColour(GuiColor::ParamBrowser::LabelText);
     g.setFont(juce::FontOptions(labelFontSize, juce::Font::bold));
     g.drawText(EditorGuiText::ParamBrowser::saveName, label, juce::Justification::centred, false);
+
+    // 名前の欄の右に、書くときに付く拡張子を添える
+    if (m_extension.isNotEmpty())
+    {
+        const auto ext = nameEditor.getBounds().withX(nameEditor.getRight()).withWidth(extensionWidth());
+
+        g.setColour(GuiColor::ParamBrowser::Text);
+        g.setFont(juce::FontOptions(extensionFontSize));
+        g.drawText(m_extension, ext.withTrimmedLeft(extensionGap), juce::Justification::centredLeft, false);
+    }
+}
+
+// 名前の欄の右に添える拡張子の幅。無いときは 0
+int GuiParamBrowser::extensionWidth() const
+{
+    if (m_extension.isEmpty()) return 0;
+
+    return extensionGap * 2
+        + juce::GlyphArrangement::getStringWidthInt(juce::Font(juce::FontOptions(extensionFontSize)), m_extension);
 }
 
 void GuiParamBrowser::drawPath(juce::Graphics& g)
@@ -2260,7 +2401,7 @@ void GuiParamBrowser::drawRow(juce::Graphics& g, int viewIndex)
         // フォルダは名前だけ。区分も形式も持たない。ファイルと見分けが
         // 付くよう、明るい金の太字で描く。
         g.setColour(GuiColor::ParamBrowser::FolderText);
-        g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+        g.setFont(juce::FontOptions(nameFontSize, juce::Font::bold));
         g.drawText(EditorGuiText::ParamBrowser::folderMark + item.name, nameCell,
             juce::Justification::centredLeft, true);
 
@@ -2274,7 +2415,11 @@ void GuiParamBrowser::drawRow(juce::Graphics& g, int viewIndex)
     g.setColour(allowed ? GuiColor::ParamBrowser::Text.get()
                         : GuiColor::ParamBrowser::DisabledText.get());
 
+    // 名前だけ 1.2 倍の字で描く (4.5.0)
+    g.setFont(juce::FontOptions(nameFontSize));
     g.drawText(item.name, nameCell, juce::Justification::centredLeft, true);
+
+    g.setFont(juce::FontOptions(13.0f));
     g.drawText(item.category, columnArea(row, Column::category).reduced(6, 0),
         juce::Justification::centredLeft, false);
     g.drawText(item.format, columnArea(row, Column::format).reduced(6, 0),
@@ -2342,6 +2487,22 @@ void GuiParamBrowser::drawWave(juce::Graphics& g, juce::Rectangle<int> area, con
 
     // 縦の拡大率。枠の高さは変えず、波形の振れ幅だけを伸ばす。
     const float zoom = (float)item.player.zoom();
+
+    // 3D (4.5.0)。窓の右端を今として、前へ奥に並べる。L / R は分けず、真ん中だけを描く
+    const auto style = wave3DStyleFromIndex(ctx.audioProcessor.browserDrawStyle);
+
+    if (style != Wave3DStyle::flat)
+    {
+        const int points = juce::jlimit(48, 128, area.getWidth() / 2);
+
+        item.rows3d.update(m_rowMaker, item.wave, style, (size_t)(start + window),
+            GuiStageWave::cycleChoices[(size_t)cycleIndex], points);
+
+        item.rows3d.paint(g, area, 0, style, zoom,
+            GuiColor::Wave3D::PreviewLine, GuiColor::Wave3D::PreviewAxis, GuiColor::Wave3D::PreviewText);
+
+        return;
+    }
 
     GuiColor::Entry* const colours[] = {
         &GuiColor::GenWave::LineL, &GuiColor::GenWave::LineM, &GuiColor::GenWave::LineR,

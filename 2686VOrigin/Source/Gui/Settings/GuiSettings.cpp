@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "Shared/Core/Gui/GuiGroupFolds.h"
 #include "../../Core/Editor/EditorGuiValues.h"
 #include "Shared/Gui/Components/GenWave/GenWaveRender.h"
 #include "./GuiSettings.h"
@@ -70,7 +71,7 @@ void GuiSettings::setup()
     };
 
     languageSelector.setup({
-        .parent = *this,
+        .parent = mainGroup.contentCanvas,
         .id = "",
         .title = SettingsGuiText::language,
         .items = languageItems,
@@ -92,7 +93,7 @@ void GuiSettings::setup()
 
     // UI拡大率
     uiScaleSelector.setup({
-        .parent = *this,
+        .parent = mainGroup.contentCanvas,
         .id = "",
         .title = SettingsGuiText::uiScale,
         .items = uiScaleItems,
@@ -122,7 +123,7 @@ void GuiSettings::setup()
     };
 
     fileFormatSelector.setup({
-        .parent = *this,
+        .parent = mainGroup.contentCanvas,
         .id = "",
         .title = SettingsGuiText::fileFormat,
         .items = fileFormatItems,
@@ -137,22 +138,47 @@ void GuiSettings::setup()
         pluginOf(ctx).applyFileFormat();
         };
 
-    separator1.setupComponent(*this);
+    // 大区分をすべて開く「<>」・閉じる「><」(4.5.0)。形は、枠をすべて開く・閉じるボタン
+    // (GuiGroupFolds) と同じ。開くほうが先で濃い緑、閉じるほうは濃い青
+    for (auto [btn, title, tooltip, open, bg] : std::initializer_list<std::tuple<GuiTextButton*, juce::String, juce::String, bool, juce::Colour>>{
+        { &openAllMajorsBtn, SettingsGuiText::openAllMajors, SettingsGuiText::openAllMajorsTooltip, true, GuiColor::GroupFoldBtn::OpenBg },
+        { &closeAllMajorsBtn, SettingsGuiText::closeAllMajors, SettingsGuiText::closeAllMajorsTooltip, false, GuiColor::GroupFoldBtn::CloseBg } }) {
+        btn->setup({ .parent = mainGroup.contentCanvas, .title = title, .textColor = GuiColor::GroupFoldBtn::Text, .textOnColor = GuiColor::GroupFoldBtn::Text, .bgColor = bg, .isReset = false });
+        btn->setTooltip(tooltip);
+        btn->setWantsKeyboardFocus(true);
+        btn->setExplicitFocusOrder(++tabOrder);
+        btn->onClick = [this, open = open] { setAllMajorsOpen(open); };
+    }
+
+    separator1.setupComponent(mainGroup.contentCanvas);
+
+    // 大区分 (4.5.0)。どれも閉じた状態で始める
+    for (auto [cat, title] : std::initializer_list<std::pair<GuiCategoryLabel*, juce::String>>{
+        { &wallpaperMajorCat, SettingsGuiText::Major::wallpaper },
+        { &displayMajorCat, SettingsGuiText::Major::display },
+        { &headroomMajorCat, SettingsGuiText::Major::headroom },
+        { &fmMajorCat, SettingsGuiText::Major::fm },
+        { &fpsMajorCat, SettingsGuiText::Major::fps },
+        { &browserMajorCat, SettingsGuiText::Major::browser },
+        { &stageMajorCat, SettingsGuiText::Major::stage },
+        { &wave3dMajorCat, SettingsGuiText::Major::wave3d },
+        })
+        cat->setupMajorCategory({ .parent = mainGroup.contentCanvas, .title = title, .enableChangeDetailVisible = true });
 
     auto setupRow = [&](GuiLabel& lbl, juce::String title, GuiLabel& pathLbl, GuiTextButton& btn, juce::String btnText = SettingsGuiText::chooseFile) {
-		lbl.setup({ .parent = *this, .title = title });
-		pathLbl.setup({ .parent = *this, .title = Io::empty });
+		lbl.setup({ .parent = mainGroup.contentCanvas, .title = title });
+		pathLbl.setup({ .parent = mainGroup.contentCanvas, .title = Io::empty });
         pathLbl.setColour(juce::Label::outlineColourId, GuiColor::SettingsTab::PathOutline);
         pathLbl.setJustificationType(juce::Justification::centredLeft);
-		btn.setup({ .parent = *this, .title = btnText, .isReset = false });
+		btn.setup({ .parent = mainGroup.contentCanvas, .title = btnText, .isReset = false });
     };
 
     auto setupFolderRow = [&](GuiLabel& lbl, juce::String title, GuiLabel& pathLbl, GuiTextButton& btn, juce::String btnText = SettingsGuiText::chooseFolder) {
-        lbl.setup({ .parent = *this, .title = title });
-        pathLbl.setup({ .parent = *this, .title = Io::empty });
+        lbl.setup({ .parent = mainGroup.contentCanvas, .title = title });
+        pathLbl.setup({ .parent = mainGroup.contentCanvas, .title = Io::empty });
         pathLbl.setColour(juce::Label::outlineColourId, GuiColor::SettingsTab::PathOutline);
         pathLbl.setJustificationType(juce::Justification::centredLeft);
-        btn.setup({ .parent = *this, .title = btnText, .isReset = false });
+        btn.setup({ .parent = mainGroup.contentCanvas, .title = btnText, .isReset = false });
         };
 
     // --- Wallpaper Path ---
@@ -176,7 +202,7 @@ void GuiSettings::setup()
         );
     };
     
-	wallpaperClearBtn.setup({ .parent = *this, .title = SettingsGuiText::wallpaperClear, .textColor = GuiColor::Button::CautionText, .bgColor = GuiColor::Button::CautionBg, .isReset = false });
+	wallpaperClearBtn.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::wallpaperClear, .textColor = GuiColor::Button::CautionText, .bgColor = GuiColor::Button::CautionBg, .isReset = false });
     wallpaperClearBtn.setWantsKeyboardFocus(true);
     wallpaperClearBtn.setExplicitFocusOrder(++tabOrder);
     wallpaperClearBtn.onClick = [this] {
@@ -186,7 +212,7 @@ void GuiSettings::setup()
     };
 
     // --- Wallpaper Mode ---
-    wallpaperModeSelector.setup({ .parent = *this, .title = SettingsGuiText::wallpaperMode, .items = wpModeItems, .isReset = false });
+    wallpaperModeSelector.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::wallpaperMode, .items = wpModeItems, .isReset = false });
     wallpaperModeSelector.setSelectedId(pluginOf(ctx).wallpaperMode + 1, juce::dontSendNotification);
     wallpaperModeSelector.setWantsKeyboardFocus(true);
     wallpaperModeSelector.setExplicitFocusOrder(++tabOrder);
@@ -195,15 +221,19 @@ void GuiSettings::setup()
         editorOf(ctx).repaint(); // Editor全体の再描画を呼び出す
     };
 
-    separator2.setupComponent(*this);
 
     // --- ADPCM Dir ---
     // フォルダ設定はまとめて畳めるようにする。板は敷かないので、
     // 見出しの下に中身が続くだけの形になる。
-    dirCat.setupCategory({ .parent = *this, .title = SettingsGuiText::dirCat, .enableChangeDetailVisible = true }, GuiColor::Category::SettingsBg);
+    dirCat.setupMajorCategory({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::dirCat, .enableChangeDetailVisible = true });
+
+    // 大区分の開閉は、SETTINGS を作り直しても (言語の切り替え) 引き継ぐ (4.5.0)
+    for (auto [cat, key] : std::initializer_list<std::pair<GuiCategoryLabel*, const char*>>{
+        { &wallpaperMajorCat, "wallpaper" }, { &dirCat, "folders" }, { &displayMajorCat, "display" }, { &headroomMajorCat, "headroom" }, { &fmMajorCat, "fm" }, { &fpsMajorCat, "fps" }, { &browserMajorCat, "browser" }, { &stageMajorCat, "stage" }, { &wave3dMajorCat, "wave3d" } })
+        cat->rememberDetailVisible(pluginOf(ctx).settingsOpenCategories, key);
     
     // 相対パスの基準。フォルダ設定の先頭に置く
-    pathRoot.setupComponent(*this, tabOrder);
+    pathRoot.setupComponent(mainGroup.contentCanvas, tabOrder);
 
     setupFolderRow(sampleDirLabel, SettingsGuiText::Dir::sample, sampleDirPathLabel, sampleDirBrowseBtn);
     sampleDirPathLabel.setText(pluginOf(ctx).defaultSampleDir, juce::dontSendNotification);
@@ -565,13 +595,12 @@ void GuiSettings::setup()
         );
         };
 
-    separator3.setupComponent(*this);
 
 
     // --- 簡易表示モード ---
     // 区分を隠すだけの切り替え。音には影響しない。
     // 切り替えたら画面を組み直して、その場で反映する。
-    simpleViewToggle.setup({ .parent = *this, .title = SettingsGuiText::simpleView, .font = toggleFont, .isReset = false });
+    simpleViewToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::simpleView, .font = toggleFont, .isReset = false });
     simpleViewToggle.setToggleState(pluginOf(ctx).simpleView, juce::dontSendNotification);
     simpleViewToggle.setWantsKeyboardFocus(true);
     simpleViewToggle.setExplicitFocusOrder(++tabOrder);
@@ -584,7 +613,7 @@ void GuiSettings::setup()
         };
 
     // 隠れている区分をまとめて切る。簡易表示モードのときだけ押せる。
-    bypassHiddenBtn.setup({ .parent = *this, .title = SettingsGuiText::bypassHidden, .isReset = false });
+    bypassHiddenBtn.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::bypassHidden, .isReset = false });
     bypassHiddenBtn.setWantsKeyboardFocus(true);
     bypassHiddenBtn.setExplicitFocusOrder(++tabOrder);
     bypassHiddenBtn.setEnabled(pluginOf(ctx).simpleView);
@@ -592,7 +621,7 @@ void GuiSettings::setup()
         editorOf(ctx).bypassHiddenCategories();
         };
 
-    simpleViewCat.setupCategory({ .parent = *this, .title = SettingsGuiText::simpleViewCat, .enableChangeDetailVisible = true }, GuiColor::Category::SettingsBg);
+    simpleViewCat.setupCategory({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::simpleViewCat, .enableChangeDetailVisible = true }, GuiColor::Category::SettingsBg);
 
     // 隠す対象のうち、出したままにするものを選ぶ。
     // 入れておくと簡易表示モードでもその区分が残る。
@@ -600,7 +629,7 @@ void GuiSettings::setup()
     {
         auto& toggle = simpleViewShowToggles[(size_t)i];
 
-        toggle.setup({ .parent = *this,
+        toggle.setup({ .parent = mainGroup.contentCanvas,
             .title = SettingsGuiText::showItem.get().replace("%s", SimpleView::items()[(size_t)i].title),
             .font = toggleFont, .isReset = false });
         toggle.setToggleState(pluginOf(ctx).simpleViewShow[(size_t)i], juce::dontSendNotification);
@@ -613,7 +642,6 @@ void GuiSettings::setup()
             };
     }
 
-    separatorSimple.setupComponent(*this);
 
     // --- トグルボタンの並べ方 ---
     // 画面じゅうのトグルを、中央寄せ (従来) か左寄せかで描き分ける。
@@ -624,7 +652,7 @@ void GuiSettings::setup()
     };
 
     toggleAlignSelector.setup({
-        .parent = *this,
+        .parent = mainGroup.contentCanvas,
         .id = "",
         .title = SettingsGuiText::toggleAlign,
         .items = toggleAlignItems,
@@ -639,10 +667,9 @@ void GuiSettings::setup()
         editorOf(ctx).repaint();
         };
 
-    separatorToggleAlign.setupComponent(*this);
 
     // --- Toggle Tooltip Visible Toggle Button ---
-    tooltipToggle.setup({ .parent = *this, .title = SettingsGuiText::showTooltips, .font = toggleFont, .isReset = false });
+    tooltipToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::showTooltips, .font = toggleFont, .isReset = false });
     tooltipToggle.setToggleState(pluginOf(ctx).showTooltips, juce::dontSendNotification);
     tooltipToggle.setWantsKeyboardFocus(true);
     tooltipToggle.setExplicitFocusOrder(++tabOrder);
@@ -652,9 +679,8 @@ void GuiSettings::setup()
         editorOf(ctx).setTooltipState(newState); // 即座に反映
         };
 
-    separator4.setupComponent(*this);
 
-    useHeadroomToggle.setup({ .parent = *this, .title = SettingsGuiText::useHeadroom, .font = toggleFont, .isReset = false });
+    useHeadroomToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::useHeadroom, .font = toggleFont, .isReset = false });
     useHeadroomToggle.setToggleState(pluginOf(ctx).useHeadroom, juce::dontSendNotification);
     useHeadroomToggle.setWantsKeyboardFocus(true);
     useHeadroomToggle.setExplicitFocusOrder(++tabOrder);
@@ -665,7 +691,7 @@ void GuiSettings::setup()
         };
 
     // --- Headroom Gain Slider---
-    headroomGainSlider.setup({ .parent = *this, .title = SettingsGuiText::headroomGain, .isReset = false });
+    headroomGainSlider.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::headroomGain, .isReset = false });
     headroomGainSlider.setWantsKeyboardFocus(true);
     headroomGainSlider.setExplicitFocusOrder(++tabOrder);
     headroomGainSlider.setSliderStyle(juce::Slider::LinearHorizontal);
@@ -679,11 +705,10 @@ void GuiSettings::setup()
         pluginOf(ctx).headroomGain = (float)headroomGainSlider.getValue();
         };
 
-    separatorLiveDetune.setupComponent(*this);
 
     // MUL/DET・FIX を鳴らしている最中にも反映するか。切っていれば、
     // 押したときの値のまま鳴らす (3.6.1 までと同じ)。
-    liveDetuneToggle.setup({ .parent = *this, .title = SettingsGuiText::liveDetune, .font = toggleFont, .isReset = false });
+    liveDetuneToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::liveDetune, .font = toggleFont, .isReset = false });
     liveDetuneToggle.setToggleState(pluginOf(ctx).liveDetune, juce::dontSendNotification);
     liveDetuneToggle.setWantsKeyboardFocus(true);
     liveDetuneToggle.setExplicitFocusOrder(++tabOrder);
@@ -691,11 +716,48 @@ void GuiSettings::setup()
         pluginOf(ctx).liveDetune = liveDetuneToggle.getToggleState();
         };
 
-    separatorFmN88.setupComponent(*this);
+    // 声を CPU スレッドで分けて鳴らす (4.5.0)。既定は切。切っているあいだはスレッド数を選べない
+    {
+        auto& plugin = pluginOf(ctx);
+
+        voiceThreadsToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::voiceThreads, .font = toggleFont, .isReset = false });
+        voiceThreadsToggle.setToggleState(plugin.voiceThreadsSetting.use, juce::dontSendNotification);
+        voiceThreadsToggle.setTooltip(SettingsGuiText::voiceThreadsTooltip);
+        voiceThreadsToggle.setWantsKeyboardFocus(true);
+        voiceThreadsToggle.setExplicitFocusOrder(++tabOrder);
+
+        std::vector<SelectItem> items;
+        const int limit = VoiceThreadsSetting::countLimit(VoiceThreads::hardwareThreads());
+
+        for (int n = std::min(2, limit); n <= limit; ++n) items.push_back({ .name = juce::String(n), .value = n });
+
+        voiceThreadsSelector.setup({ .parent = mainGroup.contentCanvas, .id = "", .title = SettingsGuiText::voiceThreadsCount, .items = items, .isReset = false });
+        voiceThreadsSelector.setSelectedId(plugin.voiceThreadsSetting.count, juce::dontSendNotification);
+        voiceThreadsSelector.setTooltip(SettingsGuiText::voiceThreadsTooltip);
+        voiceThreadsSelector.label.setTooltip(SettingsGuiText::voiceThreadsTooltip);
+        voiceThreadsSelector.setWantsKeyboardFocus(true);
+        voiceThreadsSelector.setExplicitFocusOrder(++tabOrder);
+        voiceThreadsSelector.setEnabledWithLabel(plugin.voiceThreadsSetting.use);
+
+        voiceThreadsToggle.onClick = [this] {
+            auto& p = pluginOf(ctx);
+
+            p.voiceThreadsSetting.use = voiceThreadsToggle.getToggleState();
+            voiceThreadsSelector.setEnabledWithLabel(p.voiceThreadsSetting.use);
+            p.syncVoiceThreads();
+            };
+        voiceThreadsSelector.onChange = [this] {
+            auto& p = pluginOf(ctx);
+
+            p.voiceThreadsSetting.count = voiceThreadsSelector.getSelectedId();
+            p.syncVoiceThreads();
+            };
+    }
+
 
     // FM のレジスタの AR / DR / SR / RR / SL / TL を、98 の N88-BASIC(86) と
     // 同じ向きで見せる。見た目だけで、パラメータの値は変わらない。
-    fmN88Toggle.setup({ .parent = *this, .title = SettingsGuiText::fmN88Display, .font = toggleFont, .isReset = false });
+    fmN88Toggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::fmN88Display, .font = toggleFont, .isReset = false });
     fmN88Toggle.setToggleState(pluginOf(ctx).fmN88Display, juce::dontSendNotification);
     fmN88Toggle.setWantsKeyboardFocus(true);
     fmN88Toggle.setExplicitFocusOrder(++tabOrder);
@@ -705,12 +767,21 @@ void GuiSettings::setup()
         if (auto* editor = dynamic_cast<juce::Component*>(&ctx.editor)) GuiSlider::refreshN88Display(*editor);
         };
 
-    separatorLiveGraph.setupComponent(*this);
+
+    // FM のレート (RR 0・1 と実効レート 60 以上) と DT / DT1 を実機の値にする (4.5.0)。
+    // 鳴りが変わるので既定は切。次に鍵を押したときから効く
+    fmHwToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::fmHwValues, .font = toggleFont, .isReset = false });
+    fmHwToggle.setTooltip(SettingsGuiText::fmHwValuesTooltip);
+    fmHwToggle.setToggleState(pluginOf(ctx).fmHwValues, juce::dontSendNotification);
+    fmHwToggle.setWantsKeyboardFocus(true);
+    fmHwToggle.setExplicitFocusOrder(++tabOrder);
+    fmHwToggle.onClick = [this] { pluginOf(ctx).fmHwValues = fmHwToggle.getToggleState(); };
+
 
     // グラフの、鳴っている位置を動かして見せるか (4.3.0)。見た目だけで、音は変わらない。
     // 動かすときの速さ (FPS) も選ぶ。切っているあいだは速さを選べない
     auto setupLive = [&](GuiToggleButton& toggle, GuiComboBox& selector, const I18n::Text& title, bool& live, int& fps) {
-        toggle.setup({ .parent = *this, .title = title, .font = toggleFont, .isReset = false });
+        toggle.setup({ .parent = mainGroup.contentCanvas, .title = title, .font = toggleFont, .isReset = false });
         toggle.setToggleState(live, juce::dontSendNotification);
         toggle.setWantsKeyboardFocus(true);
         toggle.setExplicitFocusOrder(++tabOrder);
@@ -719,7 +790,7 @@ void GuiSettings::setup()
 
         for (int f : LiveGraph::fpsChoices) items.push_back({ .name = juce::String(f) + " FPS", .value = f });
 
-        selector.setup({ .parent = *this, .id = "", .title = SettingsGuiText::liveGraphFps, .items = items, .isReset = false });
+        selector.setup({ .parent = mainGroup.contentCanvas, .id = "", .title = SettingsGuiText::liveGraphFps, .items = items, .isReset = false });
         selector.setSelectedId(LiveGraph::clampFps(fps), juce::dontSendNotification);
         selector.setWantsKeyboardFocus(true);
         selector.setExplicitFocusOrder(++tabOrder);
@@ -736,14 +807,13 @@ void GuiSettings::setup()
     setupLive(paramEnvLiveToggle, paramEnvLiveFpsSelector, SettingsGuiText::paramEnvLiveGraph, pluginOf(ctx).paramEnvLiveGraph, pluginOf(ctx).paramEnvLiveFps);
     setupLive(envLiveToggle, envLiveFpsSelector, SettingsGuiText::envLiveGraph, pluginOf(ctx).envLiveGraph, pluginOf(ctx).envLiveFps);
 
-    separatorLevelMeter.setupComponent(*this);
 
     // レベルメーター (4.4.0)。壁紙と UI のあいだに出す。見た目だけで、音は変わらない。
     // 切っているあいだは、ほかの項目を選べない
     {
         auto& plugin = pluginOf(ctx);
 
-        levelMeterToggle.setup({ .parent = *this, .title = SettingsGuiText::levelMeter, .font = toggleFont, .isReset = false });
+        levelMeterToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::levelMeter, .font = toggleFont, .isReset = false });
         levelMeterToggle.setToggleState(plugin.levelMeterShow, juce::dontSendNotification);
         levelMeterToggle.setWantsKeyboardFocus(true);
         levelMeterToggle.setExplicitFocusOrder(++tabOrder);
@@ -752,7 +822,7 @@ void GuiSettings::setup()
 
         for (int f : LiveGraph::fpsChoices) fpsItems.push_back({ .name = juce::String(f) + " FPS", .value = f });
 
-        levelMeterFpsSelector.setup({ .parent = *this, .id = "", .title = SettingsGuiText::liveGraphFps, .items = fpsItems, .isReset = false });
+        levelMeterFpsSelector.setup({ .parent = mainGroup.contentCanvas, .id = "", .title = SettingsGuiText::liveGraphFps, .items = fpsItems, .isReset = false });
         levelMeterFpsSelector.setSelectedId(LiveGraph::clampFps(plugin.levelMeterFps), juce::dontSendNotification);
         levelMeterFpsSelector.setWantsKeyboardFocus(true);
         levelMeterFpsSelector.setExplicitFocusOrder(++tabOrder);
@@ -763,7 +833,7 @@ void GuiSettings::setup()
 
         for (int i = 0; i < GuiLevelMeter::styleCount; ++i) styleItems.push_back({ .name = GuiLevelMeter::styleName(i), .value = i + 1 });
 
-        levelMeterStyleSelector.setup({ .parent = *this, .id = "", .title = SettingsGuiText::levelMeterStyle, .items = styleItems, .isReset = false });
+        levelMeterStyleSelector.setup({ .parent = mainGroup.contentCanvas, .id = "", .title = SettingsGuiText::levelMeterStyle, .items = styleItems, .isReset = false });
         levelMeterStyleSelector.setSelectedId(GuiLevelMeter::clampStyle(plugin.levelMeterStyle) + 1, juce::dontSendNotification);
         levelMeterStyleSelector.setWantsKeyboardFocus(true);
         levelMeterStyleSelector.setExplicitFocusOrder(++tabOrder);
@@ -773,13 +843,13 @@ void GuiSettings::setup()
 
         for (int b : GuiLevelMeter::bandChoices) bandItems.push_back({ .name = juce::String(b), .value = b });
 
-        levelMeterBandsSelector.setup({ .parent = *this, .id = "", .title = SettingsGuiText::levelMeterBands, .items = bandItems, .isReset = false });
+        levelMeterBandsSelector.setup({ .parent = mainGroup.contentCanvas, .id = "", .title = SettingsGuiText::levelMeterBands, .items = bandItems, .isReset = false });
         levelMeterBandsSelector.setSelectedId(GuiLevelMeter::clampBands(plugin.levelMeterBands), juce::dontSendNotification);
         levelMeterBandsSelector.setWantsKeyboardFocus(true);
         levelMeterBandsSelector.setExplicitFocusOrder(++tabOrder);
         levelMeterBandsSelector.onChange = [this] { pluginOf(ctx).levelMeterBands = levelMeterBandsSelector.getSelectedId(); };
 
-        levelMeterPeakHoldToggle.setup({ .parent = *this, .title = SettingsGuiText::levelMeterPeakHold, .font = toggleFont, .isReset = false });
+        levelMeterPeakHoldToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::levelMeterPeakHold, .font = toggleFont, .isReset = false });
         levelMeterPeakHoldToggle.setToggleState(plugin.levelMeterPeakHold, juce::dontSendNotification);
         levelMeterPeakHoldToggle.setWantsKeyboardFocus(true);
         levelMeterPeakHoldToggle.setExplicitFocusOrder(++tabOrder);
@@ -793,10 +863,9 @@ void GuiSettings::setup()
         enableLevelMeterRow();
     }
 
-    separatorStageAuto.setupComponent(*this);
 
     // 生成過程プレビューの自動生成 (4.4.1)。切っているあいだは待ち時間を選べない
-    stageAutoToggle.setup({ .parent = *this, .title = SettingsGuiText::stageAutoGenerate, .font = toggleFont, .isReset = false });
+    stageAutoToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::stageAutoGenerate, .font = toggleFont, .isReset = false });
     stageAutoToggle.setToggleState(pluginOf(ctx).stageAutoGenerate, juce::dontSendNotification);
     stageAutoToggle.setWantsKeyboardFocus(true);
     stageAutoToggle.setExplicitFocusOrder(++tabOrder);
@@ -805,7 +874,7 @@ void GuiSettings::setup()
         stageAutoIntervalSlider.setEnabledWithLabel(pluginOf(ctx).stageAutoGenerate);
         };
 
-    stageAutoIntervalSlider.setup({ .parent = *this, .title = SettingsGuiText::stageAutoInterval, .isReset = false });
+    stageAutoIntervalSlider.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::stageAutoInterval, .isReset = false });
     stageAutoIntervalSlider.setWantsKeyboardFocus(true);
     stageAutoIntervalSlider.setExplicitFocusOrder(++tabOrder);
     stageAutoIntervalSlider.setSliderStyle(juce::Slider::LinearHorizontal);
@@ -820,22 +889,102 @@ void GuiSettings::setup()
         };
 
     // ファイルブラウザーのプレビューの自動生成 (4.4.1)。既定は切
-    browserAutoToggle.setup({ .parent = *this, .title = SettingsGuiText::browserAutoGenerate, .font = toggleFont, .isReset = false });
+    browserAutoToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::browserAutoGenerate, .font = toggleFont, .isReset = false });
     browserAutoToggle.setToggleState(pluginOf(ctx).browserAutoGenerate, juce::dontSendNotification);
     browserAutoToggle.setWantsKeyboardFocus(true);
     browserAutoToggle.setExplicitFocusOrder(++tabOrder);
     browserAutoToggle.onClick = [this] { pluginOf(ctx).browserAutoGenerate = browserAutoToggle.getToggleState(); };
 
     // 生成過程プレビューの窓を必ず最前面にする (4.4.1)。既定は切。開いている窓にもすぐ当たる
-    stageOnTopToggle.setup({ .parent = *this, .title = SettingsGuiText::stageAlwaysOnTop, .font = toggleFont, .isReset = false });
+    stageOnTopToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::stageAlwaysOnTop, .font = toggleFont, .isReset = false });
     stageOnTopToggle.setToggleState(pluginOf(ctx).stageAlwaysOnTop, juce::dontSendNotification);
     stageOnTopToggle.setWantsKeyboardFocus(true);
     stageOnTopToggle.setExplicitFocusOrder(++tabOrder);
     stageOnTopToggle.onClick = [this] { pluginOf(ctx).stageAlwaysOnTop = stageOnTopToggle.getToggleState(); };
 
-    separator5.setupComponent(*this);
+    // 生成過程プレビューを作り終えたらすぐに再生する (4.5.0)。既定は入
+    stageAutoPlayToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::stageAutoPlay, .font = toggleFont, .isReset = false });
+    stageAutoPlayToggle.setToggleState(pluginOf(ctx).stageAutoPlay, juce::dontSendNotification);
+    stageAutoPlayToggle.setWantsKeyboardFocus(true);
+    stageAutoPlayToggle.setExplicitFocusOrder(++tabOrder);
+    stageAutoPlayToggle.onClick = [this] { pluginOf(ctx).stageAutoPlay = stageAutoPlayToggle.getToggleState(); };
 
-    virtualMidiKeyboardToggle.setup({ .parent = *this, .title = SettingsGuiText::showVirtualKeyboard, .font = toggleFont , .isReset = false });
+    // 生成過程プレビューの窓の壁紙 (4.5.0)。開いている窓には、窓の側が次の描き直しで当てる
+    setupRow(stageWallpaperLabel, SettingsGuiText::stageWallpaper, stageWallpaperPathLabel, stageWallpaperBrowseBtn);
+    stageWallpaperPathLabel.setText(pluginOf(ctx).stageWallpaperPath.isEmpty()
+        ? Io::empty : juce::File(pluginOf(ctx).stageWallpaperPath).getFileName(), juce::dontSendNotification);
+    stageWallpaperPathLabel.setWantsKeyboardFocus(false);
+    stageWallpaperBrowseBtn.setWantsKeyboardFocus(true);
+    stageWallpaperBrowseBtn.setExplicitFocusOrder(++tabOrder);
+    stageWallpaperBrowseBtn.onClick = [this] {
+        editorOf(ctx).openFileChooser(
+            SettingsGuiText::stageWallpaperChoose,
+            "*.png;*.jpg;*.jpeg",
+            [this](const juce::FileChooser& fc) {
+                auto file = fc.getResult();
+                if (file.existsAsFile()) {
+                    pluginOf(ctx).stageWallpaperPath = file.getFullPathName();
+                    stageWallpaperPathLabel.setText(file.getFileName(), juce::dontSendNotification);
+                }
+            }
+        );
+    };
+
+    stageWallpaperClearBtn.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::wallpaperClear, .textColor = GuiColor::Button::CautionText, .bgColor = GuiColor::Button::CautionBg, .isReset = false });
+    stageWallpaperClearBtn.setWantsKeyboardFocus(true);
+    stageWallpaperClearBtn.setExplicitFocusOrder(++tabOrder);
+    stageWallpaperClearBtn.onClick = [this] {
+        pluginOf(ctx).stageWallpaperPath = "";
+        stageWallpaperPathLabel.setText(Io::empty, juce::dontSendNotification);
+    };
+
+    stageWallpaperModeSelector.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::stageWallpaperMode, .items = wpModeItems, .isReset = false });
+    stageWallpaperModeSelector.setSelectedId(pluginOf(ctx).stageWallpaperMode + 1, juce::dontSendNotification);
+    stageWallpaperModeSelector.setWantsKeyboardFocus(true);
+    stageWallpaperModeSelector.setExplicitFocusOrder(++tabOrder);
+    stageWallpaperModeSelector.onChange = [this] {
+        pluginOf(ctx).stageWallpaperMode = stageWallpaperModeSelector.getSelectedId() - 1;
+    };
+
+    // 3D 波形表示の窓の壁紙 (4.5.0)。開いている窓には、窓の側が次の描き直しで当てる
+    setupRow(wave3dWallpaperLabel, SettingsGuiText::wave3dWallpaper, wave3dWallpaperPathLabel, wave3dWallpaperBrowseBtn);
+    wave3dWallpaperPathLabel.setText(pluginOf(ctx).wave3dWallpaperPath.isEmpty()
+        ? Io::empty : juce::File(pluginOf(ctx).wave3dWallpaperPath).getFileName(), juce::dontSendNotification);
+    wave3dWallpaperPathLabel.setWantsKeyboardFocus(false);
+    wave3dWallpaperBrowseBtn.setWantsKeyboardFocus(true);
+    wave3dWallpaperBrowseBtn.setExplicitFocusOrder(++tabOrder);
+    wave3dWallpaperBrowseBtn.onClick = [this] {
+        editorOf(ctx).openFileChooser(
+            SettingsGuiText::wave3dWallpaperChoose,
+            "*.png;*.jpg;*.jpeg",
+            [this](const juce::FileChooser& fc) {
+                auto file = fc.getResult();
+                if (file.existsAsFile()) {
+                    pluginOf(ctx).wave3dWallpaperPath = file.getFullPathName();
+                    wave3dWallpaperPathLabel.setText(file.getFileName(), juce::dontSendNotification);
+                }
+            }
+        );
+    };
+
+    wave3dWallpaperClearBtn.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::wallpaperClear, .textColor = GuiColor::Button::CautionText, .bgColor = GuiColor::Button::CautionBg, .isReset = false });
+    wave3dWallpaperClearBtn.setWantsKeyboardFocus(true);
+    wave3dWallpaperClearBtn.setExplicitFocusOrder(++tabOrder);
+    wave3dWallpaperClearBtn.onClick = [this] {
+        pluginOf(ctx).wave3dWallpaperPath = "";
+        wave3dWallpaperPathLabel.setText(Io::empty, juce::dontSendNotification);
+    };
+
+    wave3dWallpaperModeSelector.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::wave3dWallpaperMode, .items = wpModeItems, .isReset = false });
+    wave3dWallpaperModeSelector.setSelectedId(pluginOf(ctx).wave3dWallpaperMode + 1, juce::dontSendNotification);
+    wave3dWallpaperModeSelector.setWantsKeyboardFocus(true);
+    wave3dWallpaperModeSelector.setExplicitFocusOrder(++tabOrder);
+    wave3dWallpaperModeSelector.onChange = [this] {
+        pluginOf(ctx).wave3dWallpaperMode = wave3dWallpaperModeSelector.getSelectedId() - 1;
+    };
+
+
+    virtualMidiKeyboardToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::showVirtualKeyboard, .font = toggleFont , .isReset = false });
     virtualMidiKeyboardToggle.setWantsKeyboardFocus(true);
     virtualMidiKeyboardToggle.setExplicitFocusOrder(++tabOrder);
     virtualMidiKeyboardToggle.setToggleState(pluginOf(ctx).showVirtualKeyboard, juce::dontSendNotification);
@@ -845,10 +994,10 @@ void GuiSettings::setup()
         editorOf(ctx).updateKeyboardVisibility();
         };
 
-    separator6.setupComponent(*this);
+    separator6.setupComponent(mainGroup.contentCanvas);
 
     // --- Save Preference Button ---
-    saveSettingsBtn.setup({ .parent = *this, .title = SettingsGuiText::saveSettings, .isReset = false });
+    saveSettingsBtn.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::saveSettings, .isReset = false });
     saveSettingsBtn.setWantsKeyboardFocus(true);
     saveSettingsBtn.setExplicitFocusOrder(++tabOrder);
     saveSettingsBtn.onClick = [this] {
@@ -866,7 +1015,7 @@ void GuiSettings::setup()
         };
 
     // --- Load Preference Button ---
-    loadSettingsBtn.setup({ .parent = *this, .title = SettingsGuiText::loadSettings, .isReset = false });
+    loadSettingsBtn.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::loadSettings, .isReset = false });
     loadSettingsBtn.setWantsKeyboardFocus(true);
     loadSettingsBtn.setExplicitFocusOrder(++tabOrder);
     loadSettingsBtn.onClick = [this] {
@@ -906,7 +1055,7 @@ void GuiSettings::setup()
         );
         };
 
-    saveStartupSettingsBtn.setup({ .parent = *this, .title = SettingsGuiText::saveStartup, .textColor = GuiColor::SettingsTab::ButtonText, .bgColor = GuiColor::Settings::SaveAsDefaultBtnBg, .isReset = false });
+    saveStartupSettingsBtn.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::saveStartup, .textColor = GuiColor::SettingsTab::ButtonText, .bgColor = GuiColor::Settings::SaveAsDefaultBtnBg, .isReset = false });
     saveStartupSettingsBtn.setWantsKeyboardFocus(true);
     saveStartupSettingsBtn.setExplicitFocusOrder(++tabOrder);
     saveStartupSettingsBtn.onClick = [this]
@@ -945,20 +1094,20 @@ void GuiSettings::setup()
             }
         };
 
-    separator7.setupComponent(*this);
+    separator7.setupComponent(mainGroup.contentCanvas);
 
     // --- Clear Undo/Redo History Button ---
-    clearUndoHistoryBtn.setup({ .parent = *this, .title = SettingsGuiText::clearUndoHistory, .textColor = GuiColor::SettingsTab::ButtonText, .bgColor = GuiColor::SettingsTab::ClearUndoBg, .isReset = false});
+    clearUndoHistoryBtn.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::clearUndoHistory, .textColor = GuiColor::SettingsTab::ButtonText, .bgColor = GuiColor::SettingsTab::ClearUndoBg, .isReset = false});
     clearUndoHistoryBtn.setWantsKeyboardFocus(true);
     clearUndoHistoryBtn.setExplicitFocusOrder(++tabOrder);
     clearUndoHistoryBtn.onClick = [this] {
         pluginOf(ctx).undoManager.clearUndoHistory();
         };
 
-    separator8.setupComponent(*this);
+    separator8.setupComponent(mainGroup.contentCanvas);
 
     // --- Clear All Wave Previews ---
-    clearWavePreviewsBtn.setup({ .parent = *this, .title = SettingsGuiText::clearWavePreviews, .textColor = GuiColor::GenWave::DeleteText, .bgColor = GuiColor::GenWave::DeleteBg, .isReset = false });
+    clearWavePreviewsBtn.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::clearWavePreviews, .textColor = GuiColor::GenWave::DeleteText, .bgColor = GuiColor::GenWave::DeleteBg, .isReset = false });
     clearWavePreviewsBtn.setWantsKeyboardFocus(true);
     clearWavePreviewsBtn.setExplicitFocusOrder(++tabOrder);
     clearWavePreviewsBtn.onClick = [this] { clearWavePreviews(); };
@@ -994,9 +1143,18 @@ void GuiSettings::clearWavePreviews()
         }), true);
 }
 
+// 大区分をすべて閉じる・開く (4.5.0)。見出しを押したときと同じ道を通すので、
+// 開閉を覚える (言語を切り替えても引き継ぐ) のもそこでする
+void GuiSettings::setAllMajorsOpen(bool open)
+{
+    for (auto* child : mainGroup.contentCanvas.getChildren())
+        if (auto* cat = dynamic_cast<GuiCategoryLabel*>(child); cat != nullptr && cat->isMajor() && cat->canChangeDetailVisible()
+            && cat->isDetailVisible() != open && cat->onClick != nullptr)
+            cat->onClick();
+}
+
 void GuiSettings::layout(juce::Rectangle<int> content)
 {
-    int separatorHeight = 20;
     auto pageArea = content.withZeroOrigin();
 
     // タブの下辺とグループの見出しが詰まって見えるので、少しだけ離す。
@@ -1005,8 +1163,19 @@ void GuiSettings::layout(juce::Rectangle<int> content)
 
     mainGroup.setBounds(pageArea);
 
-    auto sRect = pageArea.reduced(SettingsGuiValue::Group::Padding::width, SettingsGuiValue::Group::Padding::height);
-    sRect.removeFromTop(SettingsGuiValue::Group::TitlePaddingTop);
+    // 中身は縦にスクロールする欄へ並べる (4.5.0)。枠の見出しの下から内側いっぱいを欄にする
+    auto viewArea = pageArea.reduced(SettingsGuiValue::Group::Padding::width, SettingsGuiValue::Group::Padding::height);
+    viewArea.removeFromTop(SettingsGuiValue::Group::TitlePaddingTop);
+
+    mainGroup.setViewportCustomBounds(viewArea.translated(-pageArea.getX(), -pageArea.getY()));
+
+    // 欄の中は Y=0 から並べる
+    juce::Rectangle<int> sRect(0, 0, mainGroup.getContentWidth(), CoreGuiValue::Canvas::layoutHeight);
+
+    // 大区分を閉じているあいだは、中の部品を出さない
+    auto showAll = [](bool visible, std::initializer_list<juce::Component*> components) {
+        for (auto* c : components) c->setVisible(visible);
+    };
 
     // 1. Language / UI Scale
     auto rowUiScale = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
@@ -1023,35 +1192,43 @@ void GuiSettings::layout(juce::Rectangle<int> content)
     fileFormatSelector.label.setBounds(rowUiScale.removeFromLeft(SettingsGuiValue::Settings::FileFormatLabelWidth));
     fileFormatSelector.setBounds(rowUiScale.removeFromLeft(SettingsGuiValue::Settings::FileFormatSelectorWidth));
 
+    // 少し空けて、大区分をすべて開く「<>」・閉じる「><」。枠のボタンと同じく隙間なく並べる。
+    // 枠のボタンの幅 (26) では文字が「..」に縮むので、ここでは広く取る
+    rowUiScale.removeFromLeft(GuiGroupFolds::buttonGap);
+    openAllMajorsBtn.setBounds(rowUiScale.removeFromLeft(SettingsGuiValue::Settings::AllMajorsButtonWidth));
+    closeAllMajorsBtn.setBounds(rowUiScale.removeFromLeft(SettingsGuiValue::Settings::AllMajorsButtonWidth));
+
     separator1.layoutComponent(sRect);
 
-    // 2. WallpaperPath
-    auto rowWpPath = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-    wallpaperLabel.setBounds(rowWpPath.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
-    wallpaperClearBtn.setBounds(rowWpPath.removeFromRight(SettingsGuiValue::Settings::ClearButtonWidth));
-    wallpaperBrowseBtn.setBounds(rowWpPath.removeFromRight(SettingsGuiValue::Settings::BrowseButtonWidth));
-    wallpaperPathLabel.setBounds(rowWpPath);
+    // [[壁紙設定(メイン)]]。壁紙ファイルと表示スケール
+    {
+        const bool open = layoutMajorCategory(wallpaperMajorCat, sRect, true);
 
-    sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+        showAll(open, { &wallpaperLabel, &wallpaperPathLabel, &wallpaperBrowseBtn, &wallpaperClearBtn, &wallpaperModeSelector, &wallpaperModeSelector.label });
 
-    // 3. WallpaperMode
-    auto rowWpMode = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-    wallpaperModeSelector.label.setBounds(rowWpMode.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
-    wallpaperModeSelector.setBounds(rowWpMode.removeFromLeft(SettingsGuiValue::Settings::ModeSelectorWidth));
+        if (open)
+        {
+            auto rowWpPath = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+            wallpaperLabel.setBounds(rowWpPath.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+            wallpaperClearBtn.setBounds(rowWpPath.removeFromRight(SettingsGuiValue::Settings::ClearButtonWidth));
+            wallpaperBrowseBtn.setBounds(rowWpPath.removeFromRight(SettingsGuiValue::Settings::BrowseButtonWidth));
+            wallpaperPathLabel.setBounds(rowWpPath);
 
-    separator2.layoutComponent(sRect);
+            sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+            auto rowWpMode = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+            wallpaperModeSelector.label.setBounds(rowWpMode.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+            wallpaperModeSelector.setBounds(rowWpMode.removeFromLeft(SettingsGuiValue::Settings::ModeSelectorWidth));
+        }
+
+        wallpaperMajorCat.endMajor(sRect);
+    }
 
     // ---------------- フォルダ設定 ----------------
     // 行数が多いので、まとめて畳めるようにしてある。閉じているときは
     // 隠すだけでなく、場所も取らないようにする。
-    auto dirCatRow = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-
-    // 見出しだけラベル幅では窮屈なので、行の中で広めに取る
-    dirCat.setBounds(dirCatRow.removeFromLeft(SettingsGuiValue::Settings::LabelWidth * 3));
-
-    sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
-
-    bool dirVisible = dirCat.isDetailVisible();
+    // [[フォルダ設定]]。見出しの幅と高さはほかの大区分と同じ
+    const bool dirVisible = layoutMajorCategory(dirCat, sRect, true);
 
     ampEnvParamDirLabel.setVisible(dirVisible);
     ampEnvParamDirPathLabel.setVisible(dirVisible);
@@ -1240,171 +1417,290 @@ void GuiSettings::layout(juce::Rectangle<int> content)
 
     }
 
-    // 区切り線はフォルダ設定の外。畳んでも下の設定との境目は残す。
-    separator3.layoutComponent(sRect);
+    dirCat.endMajor(sRect);
 
-
-    // ---------------- 簡易表示モード ----------------
-    auto rowSimpleView = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-    simpleViewToggle.setBounds(rowSimpleView.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
-
-    rowSimpleView.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
-
-    bypassHiddenBtn.setBounds(rowSimpleView.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
-
-    // カスタマイズは、簡易表示モードを入れているときだけ出す。
-    bool simpleOn = pluginOf(ctx).simpleView;
-
-    simpleViewCat.setVisible(simpleOn);
-
-    bool simpleCustomVisible = false;
-
-    if (simpleOn)
+    // [[表示設定]]。簡易表示モード・ツールチップ・仮想 MIDI キーボード・レベルメーター・トグルボタン配置
     {
-        sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+        const bool open = layoutMajorCategory(displayMajorCat, sRect, true);
 
-        auto simpleCatRow = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+        // カスタマイズは、簡易表示モードを入れているときだけ出す。
+        const bool simpleOn = pluginOf(ctx).simpleView;
 
-        // 見出しだけラベル幅では窮屈なので、行の中で広めに取る
-        simpleViewCat.setBounds(simpleCatRow.removeFromLeft(SettingsGuiValue::Settings::LabelWidth * 3));
+        showAll(open, { &simpleViewToggle, &bypassHiddenBtn, &toggleAlignSelector, &toggleAlignSelector.label, &tooltipToggle, &virtualMidiKeyboardToggle,
+            &levelMeterToggle, &levelMeterFpsSelector, &levelMeterFpsSelector.label, &levelMeterStyleSelector, &levelMeterStyleSelector.label,
+            &levelMeterBandsSelector, &levelMeterBandsSelector.label, &levelMeterPeakHoldToggle });
 
-        sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+        simpleViewCat.setVisible(open && simpleOn);
 
-        simpleCustomVisible = simpleViewCat.isDetailVisible();
+        bool simpleCustomVisible = false;
+
+        if (open)
+        {
+            auto rowSimpleView = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+            // 非表示中の区分をバイパスの左端は、壁紙ファイルの入力欄にそろえる
+            simpleViewToggle.setBounds(rowSimpleView.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+            bypassHiddenBtn.setBounds(rowSimpleView.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+
+            if (simpleOn)
+            {
+                sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+                auto simpleCatRow = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+                // 見出しだけラベル幅では窮屈なので、行の中で広めに取る
+                simpleViewCat.setBounds(simpleCatRow.removeFromLeft(SettingsGuiValue::Settings::LabelWidth * 3));
+
+                simpleCustomVisible = simpleViewCat.isDetailVisible();
+            }
+        }
+
+        for (int i = 0; i < SimpleView::Size; ++i)
+        {
+            auto& toggle = simpleViewShowToggles[(size_t)i];
+
+            toggle.setVisible(simpleCustomVisible);
+
+            if (!simpleCustomVisible) continue;
+
+            if (i == 0) sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+            auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+            toggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
+        }
+
+        if (open)
+        {
+            // ツールチップを表示
+            auto rowTooltip = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+            tooltipToggle.setBounds(rowTooltip.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
+
+            sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+            // 仮想 MIDI キーボード表示
+            auto rowVirtualMidiKeyboard = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+            virtualMidiKeyboardToggle.setBounds(rowVirtualMidiKeyboard.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
+
+            sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+            // レベルメーター (4.4.0)。1 行に、出すか・速さ・描き方・帯の数・ピークホールド
+            auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+            // 速さの左端は、壁紙ファイルの入力欄・トグルボタン配置の選択にそろえる
+            levelMeterToggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+            levelMeterFpsSelector.label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LiveFpsLabelWidth));
+            levelMeterFpsSelector.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LiveFpsSelectorWidth));
+            row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
+            levelMeterStyleSelector.label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LevelMeterLabelWidth));
+            levelMeterStyleSelector.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LevelMeterStyleSelectorWidth));
+            row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
+            levelMeterBandsSelector.label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LevelMeterLabelWidth));
+            levelMeterBandsSelector.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LevelMeterBandsSelectorWidth));
+            row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth * 2);
+            levelMeterPeakHoldToggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LevelMeterPeakHoldWidth));
+
+            sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+            // トグルボタン配置。ラベルは壁紙ファイルの行と同じ幅
+            auto rowToggleAlign = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+            toggleAlignSelector.label.setBounds(rowToggleAlign.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+            toggleAlignSelector.setBounds(rowToggleAlign.removeFromLeft(SettingsGuiValue::Settings::ToggleAlignSelectorWidth));
+        }
+
+        displayMajorCat.endMajor(sRect);
     }
 
-    for (int i = 0; i < SimpleView::Size; ++i)
+    // [[ヘッドルーム設定]]。入り切りとゲインを 1 行に
     {
-        auto& toggle = simpleViewShowToggles[(size_t)i];
+        const bool open = layoutMajorCategory(headroomMajorCat, sRect, true);
 
-        toggle.setVisible(simpleCustomVisible);
+        showAll(open, { &useHeadroomToggle, &headroomGainSlider, &headroomGainSlider.label });
 
-        if (!simpleCustomVisible) continue;
+        if (open)
+        {
+            auto rowHeadroom = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+            // ヘッドルームゲインの左端は、壁紙ファイルの入力欄にそろえる
+            useHeadroomToggle.setBounds(rowHeadroom.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+            headroomGainSlider.label.setBounds(rowHeadroom.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+            headroomGainSlider.setBounds(rowHeadroom.removeFromLeft(SettingsGuiValue::Settings::HeadroomGainSliderWidth));
+        }
 
-        auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-        toggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
+        headroomMajorCat.endMajor(sRect);
     }
 
-    separatorSimple.layoutComponent(sRect);
-
-    // トグルボタン配置
-    auto rowToggleAlign = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-    toggleAlignSelector.label.setBounds(rowToggleAlign.removeFromLeft(SettingsGuiValue::Settings::ToggleAlignLabelWidth));
-    toggleAlignSelector.setBounds(rowToggleAlign.removeFromLeft(SettingsGuiValue::Settings::ToggleAlignSelectorWidth));
-
-    separatorToggleAlign.layoutComponent(sRect);
-
-    // 18. Tooltip Visible Row
-    auto rowTooltip = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-    tooltipToggle.setBounds(rowTooltip.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
-
-    separator4.layoutComponent(sRect);
-
-    // 19. Headroom Row
-    auto rowHeadroom = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-    useHeadroomToggle.setBounds(rowHeadroom.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
-
-    sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
-
-    // 20. Headroom Gain Row
-    auto rowHeadroomGain = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-    headroomGainSlider.label.setBounds(rowHeadroomGain.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
-    headroomGainSlider.setBounds(rowHeadroomGain.removeFromLeft(SettingsGuiValue::Settings::HeadroomGainSliderWidth));
-
-    separatorLiveDetune.layoutComponent(sRect);
-
-    // 23-1. MUL/DET・FIX を鳴らしながら反映
-    auto rowLiveDetune = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-    liveDetuneToggle.setBounds(rowLiveDetune.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
-
-    separatorFmN88.layoutComponent(sRect);
-
-    // 23-2. 一部の FM パラメータ表示を N88-BASIC(86) 準拠に
-    auto rowFmN88 = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-    fmN88Toggle.setBounds(rowFmN88.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
-
-    separatorLiveGraph.layoutComponent(sRect);
-
-    // 23-3. グラフの、鳴っている位置を動かして見せる (4.3.0)。同じ行に速さ (FPS)
-    for (auto [toggle, selector] : std::initializer_list<std::pair<GuiToggleButton*, GuiComboBox*>>{ { &tapLiveToggle, &tapLiveFpsSelector }, { &paramEnvLiveToggle, &paramEnvLiveFpsSelector }, { &envLiveToggle, &envLiveFpsSelector } }) {
-        auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-
-        toggle->setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
-        row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
-        selector->label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LiveFpsLabelWidth));
-        selector->setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LiveFpsSelectorWidth));
-    }
-
-    separatorLevelMeter.layoutComponent(sRect);
-
-    // レベルメーター (4.4.0)。1 行に、出すか・速さ・描き方・帯の数・ピークホールド
+    // [[FM パラメーター関連設定]]。MUL/DET・FIX のリアルタイム反映・N88-BASIC(86) の表示・実機のレートと DT
     {
-        auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+        const bool open = layoutMajorCategory(fmMajorCat, sRect, true);
 
-        levelMeterToggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
-        row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
-        levelMeterFpsSelector.label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LiveFpsLabelWidth));
-        levelMeterFpsSelector.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LiveFpsSelectorWidth));
-        row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
-        levelMeterStyleSelector.label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LevelMeterLabelWidth));
-        levelMeterStyleSelector.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LevelMeterStyleSelectorWidth));
-        row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
-        levelMeterBandsSelector.label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LevelMeterLabelWidth));
-        levelMeterBandsSelector.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LevelMeterBandsSelectorWidth));
-        row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth * 2);
-        levelMeterPeakHoldToggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LevelMeterPeakHoldWidth));
+        showAll(open, { &liveDetuneToggle, &voiceThreadsToggle, &voiceThreadsSelector, &voiceThreadsSelector.label, &fmN88Toggle, &fmHwToggle });
+
+        if (open)
+        {
+            for (auto* toggle : { &liveDetuneToggle, &fmN88Toggle, &fmHwToggle }) {
+                if (toggle != &liveDetuneToggle) sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+                auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+                toggle->setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
+
+                // MUL/DET・FIX の行に、声を CPU スレッドで分けて鳴らすか (4.5.0) とスレッド数
+                if (toggle == &liveDetuneToggle) {
+                    row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
+                    voiceThreadsToggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::VoiceThreadsToggleWidth));
+                    row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
+                    voiceThreadsSelector.label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::VoiceThreadsLabelWidth));
+                    voiceThreadsSelector.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::VoiceThreadsSelectorWidth));
+                }
+            }
+        }
+
+        fmMajorCat.endMajor(sRect);
     }
 
-    separatorStageAuto.layoutComponent(sRect);
-
-    // 生成過程プレビューの自動生成 (4.4.1)。1 行に、入り切りと待ち時間
+    // [[各種 FPS 設定]]。グラフの、鳴っている位置を動かして見せる (4.3.0)。同じ行に速さ (FPS)
     {
-        auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+        const bool open = layoutMajorCategory(fpsMajorCat, sRect, true);
 
-        stageAutoToggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
-        row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
-        stageAutoIntervalSlider.label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::StageAutoLabelWidth));
-        stageAutoIntervalSlider.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::StageAutoSliderWidth));
+        bool first = true;
+
+        for (auto [toggle, selector] : std::initializer_list<std::pair<GuiToggleButton*, GuiComboBox*>>{ { &tapLiveToggle, &tapLiveFpsSelector }, { &paramEnvLiveToggle, &paramEnvLiveFpsSelector }, { &envLiveToggle, &envLiveFpsSelector } }) {
+            showAll(open, { toggle, selector, &selector->label });
+
+            if (!open) continue;
+
+            if (!first) sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+            first = false;
+
+            auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+            toggle->setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
+            row.removeFromLeft(SettingsGuiValue::Settings::PaddingWidth);
+            selector->label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LiveFpsLabelWidth));
+            selector->setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LiveFpsSelectorWidth));
+        }
+
+        fpsMajorCat.endMajor(sRect);
     }
 
-    // ファイルブラウザーのプレビューの自動生成 (4.4.1)
+    // [[ファイルブラウザー設定]]。フォルダを開いたときのプレビューの自動生成 (4.4.1)
     {
-        auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+        const bool open = layoutMajorCategory(browserMajorCat, sRect, true);
 
-        browserAutoToggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::BrowserAutoToggleWidth));
+        showAll(open, { &browserAutoToggle });
+
+        if (open)
+        {
+            auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+            browserAutoToggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
+        }
+
+        browserMajorCat.endMajor(sRect);
     }
 
-    // 生成過程プレビューの窓を必ず最前面にする (4.4.1)
+    // [[生成過程プレビュー設定]]。自動作成と待ち時間 (4.4.1)・最前面 (4.4.1)・即再生 (4.5.0)・壁紙 (4.5.0)
     {
-        auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+        const bool open = layoutMajorCategory(stageMajorCat, sRect, true);
 
-        stageOnTopToggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::BrowserAutoToggleWidth));
+        showAll(open, { &stageAutoToggle, &stageAutoIntervalSlider, &stageAutoIntervalSlider.label, &stageOnTopToggle, &stageAutoPlayToggle,
+            &stageWallpaperLabel, &stageWallpaperPathLabel, &stageWallpaperBrowseBtn, &stageWallpaperClearBtn, &stageWallpaperModeSelector, &stageWallpaperModeSelector.label });
+
+        if (open)
+        {
+            {
+                auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+                // 待ち時間の左端は、壁紙ファイルの入力欄にそろえる
+                stageAutoToggle.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+                stageAutoIntervalSlider.label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::StageAutoLabelWidth));
+                stageAutoIntervalSlider.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::StageAutoSliderWidth));
+            }
+
+            for (auto* toggle : { &stageOnTopToggle, &stageAutoPlayToggle }) {
+                sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+                auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+                toggle->setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
+            }
+
+            sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+            // 壁紙と、その並べ方。プラグインの画面の壁紙の 2 行と同じ形
+            {
+                auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+                stageWallpaperLabel.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+                stageWallpaperClearBtn.setBounds(row.removeFromRight(SettingsGuiValue::Settings::ClearButtonWidth));
+                stageWallpaperBrowseBtn.setBounds(row.removeFromRight(SettingsGuiValue::Settings::BrowseButtonWidth));
+                stageWallpaperPathLabel.setBounds(row);
+            }
+
+            sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+            {
+                auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+                stageWallpaperModeSelector.label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+                stageWallpaperModeSelector.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ModeSelectorWidth));
+            }
+        }
+
+        stageMajorCat.endMajor(sRect);
     }
 
-    separator5.layoutComponent(sRect);
+    // [[3D 波形プレビュー設定]]。3D 波形表示の窓の壁紙と、その並べ方 (4.5.0)
+    {
+        const bool open = layoutMajorCategory(wave3dMajorCat, sRect, true);
 
-    // 21. Virtual Keyboard Row
-    auto rowVirtualMidiKeyboard = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
-    virtualMidiKeyboardToggle.setBounds(rowVirtualMidiKeyboard.removeFromLeft(SettingsGuiValue::Settings::ToggleWidth));
+        showAll(open, { &wave3dWallpaperLabel, &wave3dWallpaperPathLabel, &wave3dWallpaperBrowseBtn, &wave3dWallpaperClearBtn, &wave3dWallpaperModeSelector, &wave3dWallpaperModeSelector.label });
+
+        if (open)
+        {
+            {
+                auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+                wave3dWallpaperLabel.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+                wave3dWallpaperClearBtn.setBounds(row.removeFromRight(SettingsGuiValue::Settings::ClearButtonWidth));
+                wave3dWallpaperBrowseBtn.setBounds(row.removeFromRight(SettingsGuiValue::Settings::BrowseButtonWidth));
+                wave3dWallpaperPathLabel.setBounds(row);
+            }
+
+            sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+            {
+                auto row = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+
+                wave3dWallpaperModeSelector.label.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+                wave3dWallpaperModeSelector.setBounds(row.removeFromLeft(SettingsGuiValue::Settings::ModeSelectorWidth));
+            }
+        }
+
+        wave3dMajorCat.endMajor(sRect);
+    }
 
     separator6.layoutComponent(sRect);
 
-    // 22. Config IO Buttons (Fixed Layout)
+    // 設定ファイルの読み書き
     auto rowIoBtns = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
 
     layoutRowSettingsIo({ .rect = rowIoBtns, .loadSettingsBtn = &loadSettingsBtn, .saveSettingsBtn = &saveSettingsBtn, .saveStartupSettingsBtn = &saveStartupSettingsBtn, .rowHeight = SettingsGuiValue::Settings::RowHeight });
 
     separator7.layoutComponent(sRect);
 
-    // 23. Clear Undo/Redo History Button
+    // アンドゥ・リドゥ履歴の初期化
     auto rowClearHistoryBtns = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
     layoutRow({ .rowRect = rowClearHistoryBtns, .component = &clearUndoHistoryBtn, .rowHeight = SettingsGuiValue::Settings::RowHeight});
 
     separator8.layoutComponent(sRect);
 
-    // 27. Clear All Wave Previews
+    // プレビュー波形の全削除
     auto rowClearPreviewBtns = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
     layoutRow({ .rowRect = rowClearPreviewBtns, .component = &clearWavePreviewsBtn, .rowHeight = SettingsGuiValue::Settings::RowHeight});
+
+    // 下の余白を足して、欄の高さを決める
+    const int usedHeight = CoreGuiValue::Canvas::layoutHeight - sRect.getHeight();
+
+    mainGroup.setContentHeight(usedHeight + categoryContentTrailingPadding);
 }
 
 // レベルメーターの行。切っているあいだは、ほかの項目を選べない (4.4.0)
@@ -1464,7 +1760,11 @@ void GuiSettings::setSettings()
     headroomGainSlider.setValue(pluginOf(ctx).headroomGain, juce::dontSendNotification);
     headroomGainSlider.setEnabledWithLabel(pluginOf(ctx).useHeadroom);
     liveDetuneToggle.setToggleState(pluginOf(ctx).liveDetune, juce::dontSendNotification);
+    voiceThreadsToggle.setToggleState(pluginOf(ctx).voiceThreadsSetting.use, juce::dontSendNotification);
+    voiceThreadsSelector.setSelectedId(pluginOf(ctx).voiceThreadsSetting.count, juce::dontSendNotification);
+    voiceThreadsSelector.setEnabledWithLabel(pluginOf(ctx).voiceThreadsSetting.use);
     fmN88Toggle.setToggleState(pluginOf(ctx).fmN88Display, juce::dontSendNotification);
+    fmHwToggle.setToggleState(pluginOf(ctx).fmHwValues, juce::dontSendNotification);
     tapLiveToggle.setToggleState(pluginOf(ctx).tapLiveGraph, juce::dontSendNotification);
     tapLiveFpsSelector.setSelectedId(LiveGraph::clampFps(pluginOf(ctx).tapLiveFps), juce::dontSendNotification);
     tapLiveFpsSelector.setEnabledWithLabel(pluginOf(ctx).tapLiveGraph);
@@ -1487,6 +1787,13 @@ void GuiSettings::setSettings()
     stageAutoIntervalSlider.setEnabledWithLabel(pluginOf(ctx).stageAutoGenerate);
     browserAutoToggle.setToggleState(pluginOf(ctx).browserAutoGenerate, juce::dontSendNotification);
     stageOnTopToggle.setToggleState(pluginOf(ctx).stageAlwaysOnTop, juce::dontSendNotification);
+    stageAutoPlayToggle.setToggleState(pluginOf(ctx).stageAutoPlay, juce::dontSendNotification);
+    stageWallpaperPathLabel.setText(pluginOf(ctx).stageWallpaperPath.isEmpty()
+        ? Io::empty : juce::File(pluginOf(ctx).stageWallpaperPath).getFileName(), juce::dontSendNotification);
+    stageWallpaperModeSelector.setSelectedId(pluginOf(ctx).stageWallpaperMode + 1, juce::dontSendNotification);
+    wave3dWallpaperPathLabel.setText(pluginOf(ctx).wave3dWallpaperPath.isEmpty()
+        ? Io::empty : juce::File(pluginOf(ctx).wave3dWallpaperPath).getFileName(), juce::dontSendNotification);
+    wave3dWallpaperModeSelector.setSelectedId(pluginOf(ctx).wave3dWallpaperMode + 1, juce::dontSendNotification);
 
     // 設定を読み込み直したときも、つまみの見せ方を合わせる
     if (auto* editor = dynamic_cast<juce::Component*>(&ctx.editor)) GuiSlider::refreshN88Display(*editor);

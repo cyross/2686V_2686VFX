@@ -230,7 +230,7 @@ if(CY_TESTS_RUNNABLE)
 endif()
 
 # ==============================================================================
-# 画面 (12 本すべて)
+# 画面 (13 本すべて)
 # ==============================================================================
 # 本物のプロセッサと画面を立ち上げて、部品の止め方などを確かめる。
 #
@@ -240,7 +240,7 @@ endif()
 #
 # 本ごとに 1 つずつ作る (GuiTests_2686V など)。本へ展開したときの取りこぼし
 # を拾うため。どの区分も持つ 2686V でだけ「区分が見つからない」を失敗にする。
-set(CY_GUI_TEST_PLUGINS 2686V 2686VLight 26V 2686VOrigin OPZX7S 2686VFX OPNV OPLV OPMV WTV PCMV PULSEV)
+set(CY_GUI_TEST_PLUGINS 2686V 2686VLight 26V 2686VOrigin OPZX7S OP24V 2686VFX OPNV OPLV OPMV WTV PCMV PULSEV)
 
 foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
     if(NOT TARGET ${CY_PLUGIN})
@@ -263,6 +263,8 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
         "${CMAKE_CURRENT_SOURCE_DIR}/gui/ParamModLayoutTest.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/gui/GroupFoldTest.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/gui/HoverTest.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/gui/AlgMatrixDialogTest.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/gui/AlgFbFileTest.cpp"
     )
 
     target_include_directories(${CY_GUI_TEST} PRIVATE
@@ -278,6 +280,14 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
 
     if(CY_PLUGIN STREQUAL "2686V")
         target_compile_definitions(${CY_GUI_TEST} PRIVATE GUI_TEST_REQUIRE_ALL)
+    endif()
+
+    # OP24V にしかない機能 (声を CPU スレッドで分けて鳴らす・GPU で鳴らす・メイングループの OP 図)
+    if(CY_PLUGIN STREQUAL "OP24V")
+        target_sources(${CY_GUI_TEST} PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/Op24ThreadsTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/Op24GpuTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/Op24MainGroupTest.cpp")
     endif()
 
     # 2686VFX にしかない機能 (変調を動かす鍵盤の割り当て、出力の LEVEL と全体のバイパス)
@@ -296,9 +306,22 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/VoicePitchTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/TapSeqVoiceTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/TapSeqLayoutTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/PatternTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/ShowHideTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/SlotClickTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/PcmOneSecGuiTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/PcmToneFitVoiceTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/ParamModTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/InitRedrawTest.cpp"
-            "${CMAKE_CURRENT_SOURCE_DIR}/gui/StageWaveTest.cpp")
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/StageWaveTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/AttackLevelGuiTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/Wave3DTest.cpp")
+    endif()
+
+    # SETTINGS の「声を CPU スレッドで分けて鳴らす」。OP24V は OP24 の負荷の画面で分け方を持つので
+    # Op24ThreadsTest で見る
+    if(NOT CY_PLUGIN STREQUAL "2686VFX" AND NOT CY_PLUGIN STREQUAL "OP24V")
+        target_sources(${CY_GUI_TEST} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/gui/VoiceThreadsTest.cpp")
     endif()
 
     target_link_libraries(${CY_GUI_TEST} PRIVATE ${CY_PLUGIN})
@@ -313,5 +336,44 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
 
     if(CY_TESTS_RUNNABLE)
         doctest_discover_tests(${CY_GUI_TEST})
+    endif()
+endforeach()
+
+# ------------------------------------------------------------------------------
+# 音を作る処理の重さを測る (4.5.0)
+# ------------------------------------------------------------------------------
+# テストではないので AllTests へは入れず、既定のビルドからも外す。測るときだけ
+# Release で組む。
+#
+#   cmake --build out/b --config Release --target SynthBench_OPZX7S
+set(CY_BENCH_PLUGINS OPZX7S)
+
+foreach(CY_PLUGIN IN LISTS CY_BENCH_PLUGINS)
+    if(NOT TARGET ${CY_PLUGIN})
+        continue()
+    endif()
+
+    set(CY_BENCH SynthBench_${CY_PLUGIN})
+
+    add_executable(${CY_BENCH}
+        "${CMAKE_CURRENT_SOURCE_DIR}/bench/SynthBench.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/bench/BenchProfiler.cpp")
+
+    target_include_directories(${CY_BENCH} PRIVATE
+        $<TARGET_PROPERTY:${CY_PLUGIN},INCLUDE_DIRECTORIES>
+        "${CMAKE_SOURCE_DIR}/${CY_PLUGIN}/Source"
+    )
+
+    target_compile_definitions(${CY_BENCH} PRIVATE
+        $<TARGET_PROPERTY:${CY_PLUGIN},COMPILE_DEFINITIONS>
+    )
+
+    target_link_libraries(${CY_BENCH} PRIVATE ${CY_PLUGIN})
+    target_compile_features(${CY_BENCH} PRIVATE cxx_std_20)
+
+    set_target_properties(${CY_BENCH} PROPERTIES EXCLUDE_FROM_ALL TRUE)
+
+    if(MSVC)
+        target_compile_options(${CY_BENCH} PRIVATE /utf-8 /FS)
     endif()
 endforeach()

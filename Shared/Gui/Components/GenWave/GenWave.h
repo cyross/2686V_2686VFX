@@ -7,6 +7,7 @@
 #include "Shared/Core/Gui/GuiContext.h"
 #include "Shared/Core/Gui/GuiParamTouch.h"
 #include "Shared/Gui/Components/StageWave/StageWave.h"
+#include "Shared/Gui/Components/Wave3D/Wave3D.h"
 
 // ============================================================================
 // 生成中の波形の窓を開くボタン (4.4.0)
@@ -17,8 +18,12 @@
 //
 // 窓はこの部品が持つ。エディタを閉じる・作り直すときは窓も一緒に閉じる。
 //
+// 4.5.0 から、その下に 3D 波形表示 (GuiWave3D) の窓を開け閉めするボタンも置く。
+//
 // 窓の自動生成 (4.4.1) のために、エディタが開いているあいだパラメータを触った履歴を取る
-// (ParamTouchWatch)。履歴はプロセッサ (paramTouches) に残るので、窓を閉じていても溜まる。
+// (ParamTouchWatch)。履歴はプロセッサ (paramTouches) に残るので、生成過程プレビューの窓を
+// 閉じていても溜まる。ただし見張るのはこの部品 (エディタ) があるあいだだけで、エディタを
+// 閉じているあいだの変更 (オートメーションなど) は数えない。
 class GuiGenWave : public juce::Component
 {
 public:
@@ -32,12 +37,24 @@ public:
     static constexpr int separatorGap = separatorPad * 2 + separatorHeight;
 
     // 置き場に要る高さ。エディタ側はこれを見て区画を取る。
-    static constexpr int totalHeight = separatorGap + labelHeight + gap + buttonHeight;
+    static constexpr int totalHeight = separatorGap + labelHeight + gap + buttonHeight + gap + buttonHeight;
 
     explicit GuiGenWave(const GuiContext& context);
     ~GuiGenWave() override;
 
+    // ボタンの写し (3DV・過程) も parent (エディタ) へ置く
     void setup(juce::Component& parent);
+
+    // MIDI ランプの右に置く写しのボタン (4.5.0)。ランプの右端・上端・高さを渡す。
+    // 左から「3DV」「過程」の順に、ランプから shortcutGap 空けて並べる
+    void layoutShortcuts(int lampRight, int y, int height);
+
+    // 写しを出すか。ランプと同じく、音源のタブを開いているときだけ出す
+    // (ADV・PRESET・SETTINGS・COLORS・ABOUT では隠す)
+    void setShortcutsVisible(bool visible);
+
+    static constexpr int shortcutGap = 4;
+    static constexpr int shortcutWidth = 40;
 
     // 左上の位置と幅を渡す。高さは totalHeight で決まっている。
     void layout(int x, int y, int width);
@@ -54,13 +71,25 @@ public:
 
     GuiStageWave* stageWave() { return m_window != nullptr ? &m_window->content() : nullptr; }
 
+    // 3D 波形表示 (4.5.0) の窓を開け閉めする
+    void setWave3DOpen(bool open);
+    bool isWave3DOpen() const { return m_wave3d != nullptr; }
+
+    GuiWave3D* wave3D() { return m_wave3d != nullptr ? &m_wave3d->content() : nullptr; }
+
 private:
     GuiContext ctx;
 
     juce::Label title;
     juce::TextButton openBtn;
+    juce::TextButton wave3dBtn;
+
+    // MIDI ランプの右に置く写し (4.5.0)。押すと上の 2 つと同じく窓を開け閉めする
+    juce::TextButton wave3dShortBtn;
+    juce::TextButton stageShortBtn;
 
     std::unique_ptr<GuiStageWaveWindow> m_window;
+    std::unique_ptr<GuiWave3DWindow> m_wave3d;
 
     // パラメータを触った履歴を取る (エディタが開いているあいだ)
     ParamTouchWatch m_touchWatch;
