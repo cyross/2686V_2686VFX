@@ -44,16 +44,6 @@ namespace
         inline const juce::String peakTo10 = u8"1.0 (Up)";
     }
 
-    // 列の見出し。チャンネルの区分と見分けられるよう、頭に SSG を付ける
-    const char* columnTitles[GuiComponentOpSsgWave::ColumnCount] = {
-        "SSG FORM", "SSG OPTIONAL", "SSG DUTY", "SSG DUTY RATIO ENVELOPE",
-        "SSG TRIANGLE / SAW", "SSG PEAK RATIO ENVELOPE", "SSG NOISE",
-    };
-
-    const char* foldNames[GuiComponentOpSsgWave::ColumnCount] = {
-        "ssgForm", "ssgOptional", "ssgDuty", "ssgDutyEnv", "ssgTri", "ssgPeakEnv", "ssgNoise",
-    };
-
     std::vector<SelectItem> formItems = {
         {.name = "0: Pulse(Rect)",    .value = 1 },
         {.name = "1: Triangle / Saw", .value = 2 },
@@ -89,13 +79,6 @@ namespace
 
 GuiComponentOpSsgWave::GuiComponentOpSsgWave(const GuiContext& context) :
     ctx(context),
-    colForm(context),
-    colOptional(context),
-    colDuty(context),
-    colDutyEnv(context),
-    colTri(context),
-    colPeakEnv(context),
-    colNoise(context),
     formCat(context),
     waveSelector(context),
     formSeparator(context),
@@ -136,33 +119,11 @@ GuiComponentOpSsgWave::GuiComponentOpSsgWave(const GuiContext& context) :
 {
 }
 
-GuiScrollGroup& GuiComponentOpSsgWave::column(Column c)
-{
-    switch (c) {
-    case Form: return colForm;
-    case Optional: return colOptional;
-    case Duty: return colDuty;
-    case DutyEnv: return colDutyEnv;
-    case Tri: return colTri;
-    case PeakEnv: return colPeakEnv;
-    default: return colNoise;
-    }
-}
-
-const char* GuiComponentOpSsgWave::foldName(Column c)
-{
-    return foldNames[(size_t)juce::jlimit(0, (int)ColumnCount - 1, (int)c)];
-}
-
-void GuiComponentOpSsgWave::setupComponent(juce::Component& strip, const juce::String& code, int& tabOrder,
+void GuiComponentOpSsgWave::setupComponent(juce::Component& parent, const juce::String& code, int& tabOrder,
     juce::String& dir, std::function<void()> changedFn)
 {
     paramDir = &dir;
     onChanged = std::move(changedFn);
-
-    for (int i = 0; i < ColumnCount; ++i) {
-        column((Column)i).setup(strip, juce::String(columnTitles[i]));
-    }
 
     // 波形の形が変わる値は、動いたらプレビューを描き直す
     auto watchSlider = [this](GuiSlider& s) { s.onValueChange = [this] { changed(); }; };
@@ -177,7 +138,7 @@ void GuiComponentOpSsgWave::setupComponent(juce::Component& strip, const juce::S
         };
 
     // ---------------------------------------------------------------- FORM
-    auto& formCanvas = colForm.contentCanvas;
+    auto& formCanvas = parent;
 
     formCat.setupHwCategory({ .parent = formCanvas, .title = Text::form, .detailVisible = true, .enableChangeDetailVisible = true });
     formCat.onImport = [this] { importFile(EditorGuiText::ParamBrowser::kindToneNoise, [this](const juce::File& f) {
@@ -226,7 +187,7 @@ void GuiComponentOpSsgWave::setupComponent(juce::Component& strip, const juce::S
     focus(mixSetNoise);
 
     // ---------------------------------------------------------------- OPTIONAL
-    auto& optionalCanvas = colOptional.contentCanvas;
+    auto& optionalCanvas = parent;
 
     optionalCat.setupHwCategory({ .parent = optionalCanvas, .title = Text::optional, .detailVisible = true, .enableChangeDetailVisible = true });
     optionalCat.onImport = [this] { importFile(EditorGuiText::ParamBrowser::kindSsgOptional, [this](const juce::File& f) {
@@ -242,11 +203,11 @@ void GuiComponentOpSsgWave::setupComponent(juce::Component& strip, const juce::S
 
     waveHold.setupComponent(optionalCanvas, code, tabOrder, WaveHoldUnit::Level, [this] { changed(); });
 
-    // 列は PSG/SSG を選んだときだけ並べるので、並べるのを待たずに使える状態にしておく
+    // 区分は PSG/SSG を選んだときだけ並べるので、並べるのを待たずに使える状態にしておく
     waveHold.setEnables(true);
 
     // ---------------------------------------------------------------- DUTY
-    auto& dutyCanvas = colDuty.contentCanvas;
+    auto& dutyCanvas = parent;
 
     dutyCat.setupHwCategory({ .parent = dutyCanvas, .title = Text::duty, .detailVisible = true, .enableChangeDetailVisible = true });
     dutyCat.onImport = [this] { importFile(EditorGuiText::ParamBrowser::kindSsgDuty, [this](const juce::File& f) {
@@ -312,12 +273,12 @@ void GuiComponentOpSsgWave::setupComponent(juce::Component& strip, const juce::S
     focus(dutyInvertButton);
 
     // ---------------------------------------------------------------- DUTY RATIO ENVELOPE
-    dutyEnv.setupComponent(colDutyEnv.contentCanvas, code, tabOrder, ValueEnv::duty().keys.enable, "Enable", true);
+    dutyEnv.setupComponent(parent, code, tabOrder, ValueEnv::duty().keys.enable, "Enable", true);
     dutyEnv.category().onImport = [this] { dutyEnv.importParams(); };
     dutyEnv.category().onExport = [this] { dutyEnv.exportParams(); };
 
     // ---------------------------------------------------------------- TRIANGLE / SAW
-    auto& triCanvas = colTri.contentCanvas;
+    auto& triCanvas = parent;
 
     triCat.setupHwCategory({ .parent = triCanvas, .title = Text::tri, .detailVisible = true, .enableChangeDetailVisible = true });
     triCat.onImport = [this] { importFile(EditorGuiText::ParamBrowser::kindSsgTri, [this](const juce::File& f) {
@@ -356,12 +317,12 @@ void GuiComponentOpSsgWave::setupComponent(juce::Component& strip, const juce::S
     focus(triSetSawUp);
 
     // ---------------------------------------------------------------- PEAK RATIO ENVELOPE
-    peakEnv.setupComponent(colPeakEnv.contentCanvas, code, tabOrder, ValueEnv::peak().keys.enable, "Enable", true);
+    peakEnv.setupComponent(parent, code, tabOrder, ValueEnv::peak().keys.enable, "Enable", true);
     peakEnv.category().onImport = [this] { peakEnv.importParams(); };
     peakEnv.category().onExport = [this] { peakEnv.exportParams(); };
 
     // ---------------------------------------------------------------- NOISE
-    auto& noiseCanvas = colNoise.contentCanvas;
+    auto& noiseCanvas = parent;
 
     noiseCat.setupHwCategory({ .parent = noiseCanvas, .title = Text::noise, .detailVisible = true, .enableChangeDetailVisible = true });
     noiseCat.onImport = [this] { importFile(EditorGuiText::ParamBrowser::kindSsgNoise, [this](const juce::File& f) {
@@ -408,173 +369,183 @@ void GuiComponentOpSsgWave::rebind(const juce::String& code)
     noiseMoreFcButton.rebind(code + CPK::SsgNoise::moreFc);
 }
 
-bool GuiComponentOpSsgWave::isColumnShown(Column c) const
+// ---------------------------------------------------------------- 並べ方
+void GuiComponentOpSsgWave::layoutComponent(juce::Rectangle<int>& rect, bool show)
 {
-    switch (c) {
-    case Duty:
-    case DutyEnv:
-        return isPulse();
-    case Tri:
-    case PeakEnv:
-        return !isPulse();
-    default:
-        return true;
-    }
+    const bool pulse = isPulse();
+
+    layoutForm(rect, show);
+    layoutOptional(rect, show);
+
+    layoutDuty(rect, show && pulse);
+    dutyEnv.setCategoryVisible(show && pulse);
+    dutyEnv.layoutComponent(rect);
+
+    layoutTri(rect, show && !pulse);
+    peakEnv.setCategoryVisible(show && !pulse);
+    peakEnv.layoutComponent(rect);
+
+    layoutNoise(rect, show);
 }
 
-// ---------------------------------------------------------------- 並べ方
-void GuiComponentOpSsgWave::layoutColumn(Column c, juce::Rectangle<int>& rect)
+void GuiComponentOpSsgWave::layoutForm(juce::Rectangle<int>& rect, bool show)
 {
-    switch (c) {
-    case Form: {
-        layoutRowCategory({ .rowRect = rect, .component = &formCat });
+    formCat.setHidden(!show);
+    formCat.setVisible(show);
 
-        const bool visible = formCat.isDetailVisible();
+    layoutRowCategory({ .rowRect = rect, .component = &formCat });
 
-        waveSelector.setVisibleWithLabel(visible);
-        formSeparator.setVisible(visible);
-        toneSlider.setVisibleWithLabel(visible);
-        noiseSlider.setVisibleWithLabel(visible);
-        noiseFreqSlider.setVisibleWithLabel(visible);
-        toneNoiseValue.setVisibles(visible);
-        noiseOnNoteButton.setVisible(visible);
-        mixSlider.setVisibleWithLabel(visible);
-        mixSetTone.setVisible(visible);
-        mixSetMix.setVisible(visible);
-        mixSetNoise.setVisible(visible);
+    const bool visible = formCat.isDetailVisible();
 
-        if (!visible) break;
+    waveSelector.setVisibleWithLabel(visible);
+    formSeparator.setVisible(visible);
+    toneSlider.setVisibleWithLabel(visible);
+    noiseSlider.setVisibleWithLabel(visible);
+    noiseFreqSlider.setVisibleWithLabel(visible);
+    toneNoiseValue.setVisibles(visible);
+    noiseOnNoteButton.setVisible(visible);
+    mixSlider.setVisibleWithLabel(visible);
+    mixSetTone.setVisible(visible);
+    mixSetMix.setVisible(visible);
+    mixSetNoise.setVisible(visible);
 
-        layoutRow({ .rowRect = rect, .label = &waveSelector.label, .component = &waveSelector });
-        formSeparator.layoutComponent(rect);
-        layoutRow({ .rowRect = rect, .label = &toneSlider.label, .component = &toneSlider });
-        layoutRow({ .rowRect = rect, .label = &noiseSlider.label, .component = &noiseSlider });
-        layoutRow({ .rowRect = rect, .label = &noiseFreqSlider.label, .component = &noiseFreqSlider });
-        toneNoiseValue.layoutComponentRow(rect);
-        layoutRow({ .rowRect = rect, .component = &noiseOnNoteButton });
-        layoutRow({ .rowRect = rect, .label = &mixSlider.label, .component = &mixSlider });
-        layoutRowThreeComps({ .rect = rect, .comp1 = &mixSetTone, .comp2 = &mixSetMix, .comp3 = &mixSetNoise });
+    if (!visible) return;
 
-        rect.removeFromTop(CoreGuiValue::Category::gapBelow);
-        break;
-    }
-    case Optional: {
-        layoutRowCategory({ .rowRect = rect, .component = &optionalCat });
+    layoutRow({ .rowRect = rect, .label = &waveSelector.label, .component = &waveSelector });
+    formSeparator.layoutComponent(rect);
+    layoutRow({ .rowRect = rect, .label = &toneSlider.label, .component = &toneSlider });
+    layoutRow({ .rowRect = rect, .label = &noiseSlider.label, .component = &noiseSlider });
+    layoutRow({ .rowRect = rect, .label = &noiseFreqSlider.label, .component = &noiseFreqSlider });
+    toneNoiseValue.layoutComponentRow(rect);
+    layoutRow({ .rowRect = rect, .component = &noiseOnNoteButton });
+    layoutRow({ .rowRect = rect, .label = &mixSlider.label, .component = &mixSlider });
+    layoutRowThreeComps({ .rect = rect, .comp1 = &mixSetTone, .comp2 = &mixSetMix, .comp3 = &mixSetNoise });
 
-        const bool visible = optionalCat.isDetailVisible();
+    rect.removeFromTop(CoreGuiValue::Category::gapBelow);
+}
 
-        speedSlider.setVisibleWithLabel(visible);
-        waveHold.setVisibles(visible);
+void GuiComponentOpSsgWave::layoutOptional(juce::Rectangle<int>& rect, bool show)
+{
+    optionalCat.setHidden(!show);
+    optionalCat.setVisible(show);
 
-        if (!visible) break;
+    layoutRowCategory({ .rowRect = rect, .component = &optionalCat });
 
-        layoutRow({ .rowRect = rect, .label = &speedSlider.label, .component = &speedSlider });
-        waveHold.layoutComponentRow(rect);
+    const bool visible = optionalCat.isDetailVisible();
 
-        rect.removeFromTop(CoreGuiValue::Category::gapBelow);
-        break;
-    }
-    case Duty: {
-        layoutRowCategory({ .rowRect = rect, .component = &dutyCat });
+    speedSlider.setVisibleWithLabel(visible);
+    waveHold.setVisibles(visible);
 
-        const bool visible = dutyCat.isDetailVisible();
-        const bool preset = dutyModeSelector.getSelectedItemIndex() == 0;
+    if (!visible) return;
 
-        dutyModeSelector.setVisibleWithLabel(visible);
-        dutyPresetSelector.setVisibleWithLabel(visible && preset);
-        dutyVarSlider.setVisibleWithLabel(visible && !preset);
-        dutyFcButton.setVisible(visible);
-        dutyFcFlucSlider.setVisibleWithLabel(visible);
-        dutyMoreFcButton.setVisible(visible);
-        dutyMoreNesButton.setVisible(visible);
-        dutyMoreSsgButton.setVisible(visible);
-        dutyInvertButton.setVisible(visible);
+    layoutRow({ .rowRect = rect, .label = &speedSlider.label, .component = &speedSlider });
+    waveHold.layoutComponentRow(rect);
 
-        // More Real SSG は実機の音色の表で鳴らすので、デューティ比は使わない
-        const bool ssgReal = dutyMoreSsgButton.getToggleState();
+    rect.removeFromTop(CoreGuiValue::Category::gapBelow);
+}
 
-        dutyModeSelector.setEnabledWithLabel(!ssgReal);
-        dutyPresetSelector.setEnabledWithLabel(!ssgReal);
-        dutyVarSlider.setEnabledWithLabel(!ssgReal);
-        dutyInvertButton.setEnabled(!ssgReal);
-        dutyEnv.setEnabled(!ssgReal);
+void GuiComponentOpSsgWave::layoutDuty(juce::Rectangle<int>& rect, bool show)
+{
+    dutyCat.setHidden(!show);
+    dutyCat.setVisible(show);
 
-        if (!visible) break;
+    layoutRowCategory({ .rowRect = rect, .component = &dutyCat });
 
-        layoutRow({ .rowRect = rect, .label = &dutyModeSelector.label, .component = &dutyModeSelector });
+    const bool visible = dutyCat.isDetailVisible();
+    const bool preset = dutyModeSelector.getSelectedItemIndex() == 0;
 
-        if (preset) layoutRow({ .rowRect = rect, .label = &dutyPresetSelector.label, .component = &dutyPresetSelector });
-        else layoutRow({ .rowRect = rect, .label = &dutyVarSlider.label, .component = &dutyVarSlider });
+    dutyModeSelector.setVisibleWithLabel(visible);
+    dutyPresetSelector.setVisibleWithLabel(visible && preset);
+    dutyVarSlider.setVisibleWithLabel(visible && !preset);
+    dutyFcButton.setVisible(visible);
+    dutyFcFlucSlider.setVisibleWithLabel(visible);
+    dutyMoreFcButton.setVisible(visible);
+    dutyMoreNesButton.setVisible(visible);
+    dutyMoreSsgButton.setVisible(visible);
+    dutyInvertButton.setVisible(visible);
 
-        layoutRow({ .rowRect = rect, .component = &dutyFcButton });
-        layoutRow({ .rowRect = rect, .label = &dutyFcFlucSlider.label, .component = &dutyFcFlucSlider });
-        layoutRow({ .rowRect = rect, .component = &dutyMoreFcButton });
-        layoutRow({ .rowRect = rect, .component = &dutyMoreNesButton });
-        layoutRow({ .rowRect = rect, .component = &dutyMoreSsgButton });
-        layoutRow({ .rowRect = rect, .component = &dutyInvertButton });
+    // More Real SSG は実機の音色の表で鳴らすので、デューティ比は使わない
+    const bool ssgReal = dutyMoreSsgButton.getToggleState();
 
-        rect.removeFromTop(CoreGuiValue::Category::gapBelow);
-        break;
-    }
-    case DutyEnv:
-        dutyEnv.setCategoryVisible(true);
-        dutyEnv.layoutComponent(rect);
-        break;
-    case Tri: {
-        layoutRowCategory({ .rowRect = rect, .component = &triCat });
+    dutyModeSelector.setEnabledWithLabel(!ssgReal);
+    dutyPresetSelector.setEnabledWithLabel(!ssgReal);
+    dutyVarSlider.setEnabledWithLabel(!ssgReal);
+    dutyInvertButton.setEnabled(!ssgReal);
+    dutyEnv.setEnabled(!ssgReal);
 
-        const bool visible = triCat.isDetailVisible();
-        const bool keyTrack = triKeyTrackButton.getToggleState();
+    if (!visible) return;
 
-        triKeyTrackButton.setVisible(visible);
-        triFreqSlider.setVisibleWithLabel(visible && !keyTrack);
-        triMoreFcButton.setVisible(visible);
-        triPeakSlider.setVisibleWithLabel(visible);
-        triSetSawDown.setVisible(visible);
-        triSetTri.setVisible(visible);
-        triSetSawUp.setVisible(visible);
+    layoutRow({ .rowRect = rect, .label = &dutyModeSelector.label, .component = &dutyModeSelector });
 
-        // More Real FC は FC の三角波 (32 段) で鳴らすので、頂点は使わない
-        const bool triFc = triMoreFcButton.getToggleState();
+    if (preset) layoutRow({ .rowRect = rect, .label = &dutyPresetSelector.label, .component = &dutyPresetSelector });
+    else layoutRow({ .rowRect = rect, .label = &dutyVarSlider.label, .component = &dutyVarSlider });
 
-        triPeakSlider.setEnabledWithLabel(!triFc);
-        triSetSawDown.setEnabled(!triFc);
-        triSetTri.setEnabled(!triFc);
-        triSetSawUp.setEnabled(!triFc);
-        peakEnv.setEnabled(!triFc);
+    layoutRow({ .rowRect = rect, .component = &dutyFcButton });
+    layoutRow({ .rowRect = rect, .label = &dutyFcFlucSlider.label, .component = &dutyFcFlucSlider });
+    layoutRow({ .rowRect = rect, .component = &dutyMoreFcButton });
+    layoutRow({ .rowRect = rect, .component = &dutyMoreNesButton });
+    layoutRow({ .rowRect = rect, .component = &dutyMoreSsgButton });
+    layoutRow({ .rowRect = rect, .component = &dutyInvertButton });
 
-        if (!visible) break;
+    rect.removeFromTop(CoreGuiValue::Category::gapBelow);
+}
 
-        layoutRow({ .rowRect = rect, .component = &triKeyTrackButton });
+void GuiComponentOpSsgWave::layoutTri(juce::Rectangle<int>& rect, bool show)
+{
+    triCat.setHidden(!show);
+    triCat.setVisible(show);
 
-        if (!keyTrack) layoutRow({ .rowRect = rect, .label = &triFreqSlider.label, .component = &triFreqSlider });
+    layoutRowCategory({ .rowRect = rect, .component = &triCat });
 
-        layoutRow({ .rowRect = rect, .component = &triMoreFcButton });
-        layoutRow({ .rowRect = rect, .label = &triPeakSlider.label, .component = &triPeakSlider });
-        layoutRowThreeComps({ .rect = rect, .comp1 = &triSetSawDown, .comp2 = &triSetTri, .comp3 = &triSetSawUp });
+    const bool visible = triCat.isDetailVisible();
+    const bool keyTrack = triKeyTrackButton.getToggleState();
 
-        rect.removeFromTop(CoreGuiValue::Category::gapBelow);
-        break;
-    }
-    case PeakEnv:
-        peakEnv.setCategoryVisible(true);
-        peakEnv.layoutComponent(rect);
-        break;
-    default: {
-        layoutRowCategory({ .rowRect = rect, .component = &noiseCat });
+    triKeyTrackButton.setVisible(visible);
+    triFreqSlider.setVisibleWithLabel(visible && !keyTrack);
+    triMoreFcButton.setVisible(visible);
+    triPeakSlider.setVisibleWithLabel(visible);
+    triSetSawDown.setVisible(visible);
+    triSetTri.setVisible(visible);
+    triSetSawUp.setVisible(visible);
 
-        const bool visible = noiseCat.isDetailVisible();
+    // More Real FC は FC の三角波 (32 段) で鳴らすので、頂点は使わない
+    const bool triFc = triMoreFcButton.getToggleState();
 
-        noiseMoreFcButton.setVisible(visible);
+    triPeakSlider.setEnabledWithLabel(!triFc);
+    triSetSawDown.setEnabled(!triFc);
+    triSetTri.setEnabled(!triFc);
+    triSetSawUp.setEnabled(!triFc);
+    peakEnv.setEnabled(!triFc);
 
-        if (!visible) break;
+    if (!visible) return;
 
-        layoutRow({ .rowRect = rect, .component = &noiseMoreFcButton });
+    layoutRow({ .rowRect = rect, .component = &triKeyTrackButton });
 
-        rect.removeFromTop(CoreGuiValue::Category::gapBelow);
-        break;
-    }
-    }
+    if (!keyTrack) layoutRow({ .rowRect = rect, .label = &triFreqSlider.label, .component = &triFreqSlider });
+
+    layoutRow({ .rowRect = rect, .component = &triMoreFcButton });
+    layoutRow({ .rowRect = rect, .label = &triPeakSlider.label, .component = &triPeakSlider });
+    layoutRowThreeComps({ .rect = rect, .comp1 = &triSetSawDown, .comp2 = &triSetTri, .comp3 = &triSetSawUp });
+
+    rect.removeFromTop(CoreGuiValue::Category::gapBelow);
+}
+
+void GuiComponentOpSsgWave::layoutNoise(juce::Rectangle<int>& rect, bool show)
+{
+    noiseCat.setHidden(!show);
+    noiseCat.setVisible(show);
+
+    layoutRowCategory({ .rowRect = rect, .component = &noiseCat });
+
+    const bool visible = noiseCat.isDetailVisible();
+
+    noiseMoreFcButton.setVisible(visible);
+
+    if (!visible) return;
+
+    layoutRow({ .rowRect = rect, .component = &noiseMoreFcButton });
+
+    rect.removeFromTop(CoreGuiValue::Category::gapBelow);
 }
 
 // ---------------------------------------------------------------- 区分のファイル

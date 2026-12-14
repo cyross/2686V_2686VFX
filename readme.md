@@ -374,7 +374,7 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
   - GUI のテストにも OP24V を加えた (`GuiTests_OP24V`)。FM の音源を並べて調べるテストと、マトリックスで使っていない OP を見分けるテストは、OP24 も見る
 - **OPZX7・OP24: オペレーターの波形 (WAVE SHAPE) に「73 ★★ PSG/SSG」を追加**
   - 選ぶと、そのオペレーターを SSG チャンネルと同じ鳴り方の波形 (矩形波 / 三角波・ノコギリ波 + ノイズ) で鳴らす。FM の変調は位相へ掛かる
-  - 選んでいるときだけ、WAVE SHAPE の右へ SSG の区分を列で並べる。どれもオペレーター (TARGET) ごとに持つ
+  - 選んでいるときだけ、PCM・WT と同じく WAVE SHAPE のグループの中へ、WAVE SHAPE の区分に続けて SSG の区分を並べる。どれもオペレーター (TARGET) ごとに持つ
     - FORM: SSG チャンネルの FORM と同じ (FORM・T.LEVEL・N.LEVEL・N.FREQ・TONE / NOISE の VALUE・Noise On Note・MIX)
     - OPTIONAL: SPEED とホールド。SPEED はオペレーターの SPEED (WT / PCM と同じもの)
     - DUTY: SSG チャンネルの「矩形波(デューティ比)設定」と同じ。FORM が 0: Pulse のときだけ出す
@@ -390,10 +390,11 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
   - 2686V・2686VLight・OPZX7S・OP24V
 - **(開発向け) PSG/SSG の波形のための共有のコード**
   - 鳴らす部分は `FmSsgWave` (`Shared/Core/Fm`)。SSG チャンネル (`SsgCore`) の波形の作り方を、オペレーター 1 つぶんとして移した。OPZX7 と OP24 のオペレーターが持つ
-  - 区分の画面は `GuiComponentOpSsgWave` (`Shared/Gui/Components/OpSsgWave`)。4 つのタブはこれを置くだけ
+  - 区分の画面は `GuiComponentOpSsgWave` (`Shared/Gui/Components/OpSsgWave`)。4 つのタブはこれを WAVE SHAPE のグループに置き、`layoutComponent` で並べるだけ
   - SSG のデューティ比の表 (`SsgCore::dutyPresets`) をヘッダーの `constexpr` にした (`FmSsgWave` も引くため)
   - `CommonParams.h` が `<array>` を読んでいなかったのを足した
   - 波形プレビュー (`WavePreviewSource::opzx7Ws`) は PSG/SSG の設定を受け取れる。テストに PSG/SSG の形を確かめるものを足した
+  - STEPS のテスト (`StepSnapTest`) は、DUTY と PEAK の区分が同じ板に並んでも、箱と同じ区分のつまみを選ぶようにした
 - **版数を 4.5.0 にした**
 
 ### 3-0-2. v4.4.1での追加・変更

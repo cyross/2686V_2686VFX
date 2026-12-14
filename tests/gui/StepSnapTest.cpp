@@ -267,17 +267,29 @@ TEST_CASE("STEPS (DUTY / PEAK RATIO ENVELOPE): 区分の値のつまみの下に
 
 	for (auto* box : boxes)
 	{
-		// 同じ区分の値のつまみ (名前が DUTY / PEAK)。三角波の PEAK (パラメータ) は除く
+		// 同じ区分の値のつまみ (名前が DUTY / PEAK)。三角波の PEAK (パラメータ) は除く。
+		// OPZX7 / OP24 の PSG/SSG (4.5.0) では DUTY と PEAK の区分が同じ板 (WAVE SHAPE) に並ぶので、
+		// 板へ足した順で、この箱より前にあるうちいちばん近いものを、同じ区分のつまみとする
+		auto* parent = box->getParentComponent();
+		const int boxIndex = parent->getIndexOfChildComponent(box);
+		int valueIndex = -1;
 		GuiSlider* value = nullptr;
 
-		for (auto* s : findAll<GuiSlider>(*box->getParentComponent(), [](GuiSlider&) { return true; }))
+		for (auto* s : findAll<GuiSlider>(*parent, [](GuiSlider&) { return true; }))
 		{
-			if (s->getParentComponent() != box->getParentComponent()) continue;
+			if (s->getParentComponent() != parent) continue;
 			if (s->getComponentID().endsWith(CPK::SsgTri::peak)) continue;
 
 			const auto name = s->label.getText();
 
-			if (name == "DUTY" || name == "PEAK") value = s;
+			if (name != "DUTY" && name != "PEAK") continue;
+
+			const int index = parent->getIndexOfChildComponent(s);
+
+			if (index < boxIndex && index > valueIndex) {
+				valueIndex = index;
+				value = s;
+			}
 		}
 
 		if (value == nullptr) continue;

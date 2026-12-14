@@ -17,7 +17,8 @@
 // FM のオペレーターの波形「PSG/SSG」の区分 (4.5.0)
 // ============================================================================
 // OPZX7 / OP24 の WAVE SHAPE で「73 ★★ PSG/SSG」を選んだときに出す区分を、
-// SSG チャンネルから移してまとめたもの。1 区分を 1 列にして、タブの帯へ横に並べる。
+// SSG チャンネルから移してまとめたもの。ほかの波形 (PCM / WT) の設定と同じく、
+// WAVE SHAPE のグループの中へ、WAVE SHAPE の区分に続けて縦に並べる。
 //
 //   FORM                  : FORM (Pulse / Triangle・Saw)・T.LEVEL・N.LEVEL・N.FREQ・VALUE・MIX
 //   OPTIONAL              : SPEED (オペレーターの SPEED) とホールド
@@ -32,27 +33,19 @@
 class GuiComponentOpSsgWave
 {
 public:
-    enum Column { Form, Optional, Duty, DutyEnv, Tri, PeakEnv, Noise, ColumnCount };
-
     explicit GuiComponentOpSsgWave(const GuiContext& context);
 
-    // strip は列を並べる板。code はオペレーターの頭 (OPZX7_OP0 など)。
+    // parent は WAVE SHAPE のグループの中身の板。code はオペレーターの頭 (OPZX7_OP0 など)。
     // paramDir は区分のファイルの置き場 (TONE/NOISE と同じところ)。
     // onChanged は波形の形が変わりうる値が動いたときに呼ぶ (プレビューの描き直し)
-    void setupComponent(juce::Component& strip, const juce::String& code, int& tabOrder,
+    void setupComponent(juce::Component& parent, const juce::String& code, int& tabOrder,
         juce::String& paramDir, std::function<void()> onChanged);
 
     void rebind(const juce::String& code);
 
-    GuiScrollGroup& column(Column c);
-
-    // 列の畳み具合を覚える名前
-    static const char* foldName(Column c);
-
-    // FORM で出す列が変わる。WAVE SHAPE が PSG/SSG でないときは、どの列も出さない
-    bool isColumnShown(Column c) const;
-
-    void layoutColumn(Column c, juce::Rectangle<int>& rect);
+    // 区分を上から積む。show が偽 (WAVE SHAPE が PSG/SSG でない) なら、見出しごと隠して場所も取らない。
+    // FORM が Pulse なら DUTY の 2 区分、Triangle / Saw なら TRIANGLE / SAW の 2 区分を出す
+    void layoutComponent(juce::Rectangle<int>& rect, bool show);
 
     // オペレーターのパラメータファイルの中身 ("ssg" のまとまり)
     void readParams(const Io::ParamReader& reader);
@@ -67,14 +60,6 @@ private:
 
     juce::String* paramDir = nullptr;
     std::function<void()> onChanged;
-
-    GuiScrollGroup colForm;
-    GuiScrollGroup colOptional;
-    GuiScrollGroup colDuty;
-    GuiScrollGroup colDutyEnv;
-    GuiScrollGroup colTri;
-    GuiScrollGroup colPeakEnv;
-    GuiScrollGroup colNoise;
 
     // ---- FORM
     GuiCategoryLabel formCat;
@@ -130,6 +115,13 @@ private:
     void changed() { if (onChanged) onChanged(); }
 
     bool isPulse() const { return waveSelector.getSelectedItemIndex() == 0; }
+
+    // 区分ごとの並べ方。show が偽なら見出しを隠す
+    void layoutForm(juce::Rectangle<int>& rect, bool show);
+    void layoutOptional(juce::Rectangle<int>& rect, bool show);
+    void layoutDuty(juce::Rectangle<int>& rect, bool show);
+    void layoutTri(juce::Rectangle<int>& rect, bool show);
+    void layoutNoise(juce::Rectangle<int>& rect, bool show);
 
     // 区分ごとのファイル
     void importFile(const juce::String& kind, std::function<void(const juce::File&)> apply);
