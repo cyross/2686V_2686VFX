@@ -374,7 +374,7 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - OP24V is part of the GUI tests too (`GuiTests_OP24V`). Tests that go through the FM chips, and the test that finds unused OPs in the matrix, check OP24 as well
 - **OPZX7 / OP24: added "73 ★★ PSG/SSG" to the operator waveform (WAVE SHAPE)**
   - When chosen, the operator plays the same waveform as the SSG channel (pulse / triangle-saw plus noise). FM modulation is applied to its phase
-  - Only while it is chosen, SSG sections are laid out as columns to the right of WAVE SHAPE. Each operator (TARGET) has its own settings
+  - Only while it is chosen, SSG sections appear inside the WAVE SHAPE group, below the WAVE SHAPE section, just like the PCM and WT settings. Each operator (TARGET) has its own settings
     - FORM: the same as the SSG channel's FORM (FORM, T.LEVEL, N.LEVEL, N.FREQ, the TONE / NOISE VALUE, Noise On Note, MIX)
     - OPTIONAL: SPEED and hold. SPEED is the operator's SPEED (the same one WT / PCM use)
     - DUTY: the same as the SSG channel's "Pulse wave (duty)" settings. Shown only when FORM is 0: Pulse
@@ -390,10 +390,11 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - 2686V, 2686VLight, OPZX7S, OP24V
 - **(For developers) Shared code for the PSG/SSG waveform**
   - The sound comes from `FmSsgWave` (`Shared/Core/Fm`), which carries the SSG channel's (`SsgCore`) waveform generation over to a single operator. OPZX7 and OP24 operators each hold one
-  - The sections' UI is `GuiComponentOpSsgWave` (`Shared/Gui/Components/OpSsgWave`); the four tabs just place it
+  - The sections' UI is `GuiComponentOpSsgWave` (`Shared/Gui/Components/OpSsgWave`); the four tabs just place it in the WAVE SHAPE group and lay it out with `layoutComponent`
   - The SSG duty table (`SsgCore::dutyPresets`) is now a `constexpr` in the header, since `FmSsgWave` uses it too
   - `CommonParams.h` now includes `<array>`, which it was missing
   - The waveform preview (`WavePreviewSource::opzx7Ws`) can take PSG/SSG settings, and a test now checks the PSG/SSG shapes
+  - The STEPS test (`StepSnapTest`) now picks the slider from the box's own section even when the DUTY and PEAK sections share one panel
 - **The version is now 4.5.0**
 
 ### 3-0-2. What v4.4.1 adds and changes

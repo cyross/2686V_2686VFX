@@ -1524,8 +1524,9 @@ void GuiOpzx7::setup()
     ssgHwEnvOp.setupComponent(colSsgHwEnv.contentCanvas, paramPrefix, tabOrder);
     wtModOp.setupComponent(colMod.contentCanvas, paramPrefix, tabOrder);
 
-    // PSG/SSG (4.5.0)。値が動いたら WAVE SHAPE のプレビューを描き直す
-    opSsgWave.setupComponent(stripCanvas, paramPrefix, tabOrder, pluginOf(ctx).defaultToneNoiseParamDir,
+    // PSG/SSG (4.5.0)。ほかの波形の設定と同じく WAVE SHAPE のグループに置く。
+    // 値が動いたら WAVE SHAPE のプレビューを描き直す
+    opSsgWave.setupComponent(colWs.contentCanvas, paramPrefix, tabOrder, pluginOf(ctx).defaultToneNoiseParamDir,
         [this] { updateWsPreview(); });
 
     lfo.setupComponent(colLfo.contentCanvas, paramPrefix, tabOrder);
@@ -1571,20 +1572,6 @@ void GuiOpzx7::setup()
         groupFolds.add(*group, foldName);
 
         for (auto* child : group->contentCanvas.getChildren())
-        {
-            if (auto* cat = dynamic_cast<GuiCategoryLabel*>(child)) cat->setDetailVisible(true);
-        }
-    }
-
-    // PSG/SSG (4.5.0) の列も、畳み具合を覚えて、中身を開いておく
-    for (int c = 0; c < GuiComponentOpSsgWave::ColumnCount; ++c)
-    {
-        const auto col = (GuiComponentOpSsgWave::Column)c;
-        auto& group = opSsgWave.column(col);
-
-        groupFolds.add(group, GuiComponentOpSsgWave::foldName(col));
-
-        for (auto* child : group.contentCanvas.getChildren())
         {
             if (auto* cat = dynamic_cast<GuiCategoryLabel*>(child)) cat->setDetailVisible(true);
         }
@@ -2705,17 +2692,14 @@ void GuiOpzx7::layoutOpPanel(juce::Rectangle<int> area)
         opTapParam.layoutComponent(rect);
         });
 
-    layoutCol(colWs, true, [&](juce::Rectangle<int>& rect) { layoutOpWsCat(rect, selectedWs); });
+    layoutCol(colWs, true, [&](juce::Rectangle<int>& rect) {
+        layoutOpWsCat(rect, selectedWs);
 
-    // PSG/SSG (4.5.0) を選んでいるときだけ、SSG の区分を WAVE SHAPE の右へ並べる。
-    // DUTY と TRIANGLE / SAW は FORM で出し分ける
-    for (int c = 0; c < GuiComponentOpSsgWave::ColumnCount; ++c)
-    {
-        const auto col = (GuiComponentOpSsgWave::Column)c;
-
-        layoutCol(opSsgWave.column(col), selectedWs == Opzx7PrValue::ssgIndex && opSsgWave.isColumnShown(col),
-            [&](juce::Rectangle<int>& rect) { opSsgWave.layoutColumn(col, rect); });
-    }
+        // PSG/SSG (4.5.0) を選んでいるときだけ、SSG の区分を WAVE SHAPE の区分に続けて並べる。
+        // PCM・WT の設定と同じく、WAVE SHAPE の区分を畳んだら一緒に隠す。
+        // DUTY と TRIANGLE / SAW は FORM で出し分ける
+        opSsgWave.layoutComponent(rect, selectedWs == Opzx7PrValue::ssgIndex && catWaveShape.isDetailVisible());
+        });
 
     layoutCol(colSsgHwEnv, shown(SimpleView::SsgHwAmpEnv), [&](juce::Rectangle<int>& rect) {
         ssgHwEnvOp.setCategoryVisible(true);
