@@ -374,7 +374,7 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
   - GUI のテストにも OP24V を加えた (`GuiTests_OP24V`)。FM の音源を並べて調べるテストと、マトリックスで使っていない OP を見分けるテストは、OP24 も見る
 - **OPZX7・OP24: オペレーターの波形 (WAVE SHAPE) に「73 ★★ PSG/SSG」を追加**
   - 選ぶと、そのオペレーターを SSG チャンネルと同じ鳴り方の波形 (矩形波 / 三角波・ノコギリ波 + ノイズ) で鳴らす。FM の変調は位相へ掛かる
-  - 選んでいるときだけ、PCM・WT と同じく WAVE SHAPE のグループの中へ、WAVE SHAPE の区分に続けて SSG の区分を並べる。どれもオペレーター (TARGET) ごとに持つ
+  - 選んでいるときだけ、PCM・WT と同じく WAVE SHAPE のグループの中へ、WAVE SHAPE の区分に続けて SSG の区分を並べる。どれもオペレーター (TARGET) ごとに持つ。PSG/SSG へ切り替えたとき (PSG/SSG でないオペレーターから TARGET を移したときも) は、SSG の区分をすべて閉じた状態から始める
     - FORM: SSG チャンネルの FORM と同じ (FORM・T.LEVEL・N.LEVEL・N.FREQ・TONE / NOISE の VALUE・Noise On Note・MIX)
     - OPTIONAL: SPEED とホールド。SPEED はオペレーターの SPEED (WT / PCM と同じもの)
     - DUTY: SSG チャンネルの「矩形波(デューティ比)設定」と同じ。FORM が 0: Pulse のときだけ出す

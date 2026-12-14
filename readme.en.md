@@ -374,7 +374,7 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - OP24V is part of the GUI tests too (`GuiTests_OP24V`). Tests that go through the FM chips, and the test that finds unused OPs in the matrix, check OP24 as well
 - **OPZX7 / OP24: added "73 ★★ PSG/SSG" to the operator waveform (WAVE SHAPE)**
   - When chosen, the operator plays the same waveform as the SSG channel (pulse / triangle-saw plus noise). FM modulation is applied to its phase
-  - Only while it is chosen, SSG sections appear inside the WAVE SHAPE group, below the WAVE SHAPE section, just like the PCM and WT settings. Each operator (TARGET) has its own settings
+  - Only while it is chosen, SSG sections appear inside the WAVE SHAPE group, below the WAVE SHAPE section, just like the PCM and WT settings. Each operator (TARGET) has its own settings. When you switch to PSG/SSG (including moving TARGET from an operator that is not on PSG/SSG), all the SSG sections start closed
     - FORM: the same as the SSG channel's FORM (FORM, T.LEVEL, N.LEVEL, N.FREQ, the TONE / NOISE VALUE, Noise On Note, MIX)
     - OPTIONAL: SPEED and hold. SPEED is the operator's SPEED (the same one WT / PCM use)
     - DUTY: the same as the SSG channel's "Pulse wave (duty)" settings. Shown only when FORM is 0: Pulse
