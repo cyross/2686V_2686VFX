@@ -125,6 +125,10 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - Only the current pattern's preview is now kept per file: rebuilding a file deletes its previews from earlier patterns, and "Delete all previews" removes those too, not only the current pattern's
   - Going back to an earlier pattern means rebuilding at that point
   - Every plugin except 2686VFX
+- **Fixed: SSG DUTY PRESET played a different duty from the one shown**
+  - The table that is played has nine entries (50% / 43.75% / 37.5% / 31.25% / 25% / 20% / 18.75% / 12.5% / 6.25%), but the list had only eight, missing 43.75%. So from the second entry on, each one was off by one ("1: 3:5 (37.5%)" played 43.75%, and so on), and 6.25% could not be chosen
+  - Added "1: 7:9 (43.75%)" to make nine entries and renumbered them (up to "8: 1:15 (6.25%)"). Saved patches still play the same duty as before; the list now shows that value
+  - Every plugin with SSG (2686V, 2686VLight, 26V, 2686VOrigin, PULSEV)
 - **Groups can now be hidden**
   - Right-clicking a group's title shows "Hide group". Clicking it hides that group. Below it, after a separator, the checklist of that group's sections (next item) is also shown
   - Right-clicking an empty spot of the strip where groups line up shows a checklist of the groups. Groups that are shown are ticked. Ticking a group shows it (folded), unticking hides it. "Show all groups" and "Hide all groups" are also there. Clicking does not close the checklist; press ESC or click outside it to close it

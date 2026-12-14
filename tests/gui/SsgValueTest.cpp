@@ -15,6 +15,7 @@
 #include "Shared/Core/Gui/GuiComponents.h"
 #include "Shared/Core/Processor/ProcessorHelper.h"
 #include "Shared/Core/Synth/SsgRegister.h"
+#include "Shared/Synth/Ssg/SynthSsg.h"
 #include "Shared/Gui/Components/ValueNudge/ValueNudge.h"
 #include "./EditorTestAccess.h"
 
@@ -428,5 +429,45 @@ TEST_CASE("SSG の More Real: More Real SSG / 三角波・ノイズの More Real
 		setReal(apvts, "SSG" + CPK::Tn::mix, c.mix);
 
 		CHECK(playSsg(*processor) > 1.0e-4);
+	}
+}
+
+// DUTY の PRESET は、選択肢の並びと % が音の側の表 (SsgCore::dutyPresets) と同じであること。
+// 4.5.0 までは 43.75% が選択肢から抜けていて、「1: 3:5 (37.5%)」が 43.75% で鳴るなど 1 つずつずれていた
+TEST_CASE("SSG の DUTY PRESET: 選択肢が鳴らす表と 1 対 1 で合う")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	EditorTestAccess::materializeAll(*static_cast<AudioPlugin2686VEditor*>(editor.get()));
+
+	auto combos = findAll<GuiComboBox>(*editor, [](GuiComboBox& c) { return c.getComponentID().endsWith(CPK::SsgDuty::preset); });
+
+	// SSG のチャンネルも PSG/SSG の波形も持たないプラグインは飛ばす
+	if (combos.empty()) return;
+
+	for (auto* combo : combos)
+	{
+		INFO(combo->getComponentID().toStdString());
+
+		REQUIRE(combo->getNumItems() == (int)SsgCore::dutyPresets.size());
+
+		// 選べる値の幅も表の数と同じ
+		auto* param = dynamic_cast<juce::RangedAudioParameter*>(processor->apvts.getParameter(combo->getComponentID()));
+		REQUIRE(param != nullptr);
+		CHECK(param->getNormalisableRange().end == doctest::Approx((float)SsgCore::dutyPresets.size() - 1.0f));
+
+		for (int i = 0; i < combo->getNumItems(); ++i)
+		{
+			const auto text = combo->getItemText(i);
+
+			INFO(text.toStdString());
+
+			CHECK(text.startsWith(juce::String(i) + ":"));
+
+			const double percent = text.fromLastOccurrenceOf("(", false, false).upToFirstOccurrenceOf("%", false, false).getDoubleValue();
+
+			CHECK(percent == doctest::Approx(SsgCore::dutyPresets[(size_t)i] * 100.0));
+		}
 	}
 }
