@@ -545,8 +545,8 @@ void GuiPreset::setup()
                 .withIconType(juce::MessageBoxIconType::WarningIcon)
                 .withTitle(PresetGuiText::Preset::Dialog::deletePreset)
                 .withMessage(PresetGuiText::Preset::Dialog::deletePresetNotice + file.getFileName() + "?")
-                .withButton(PresetGuiText::Preset::Dialog::deletePresetSuccedBtn)
-                .withButton(PresetGuiText::Preset::Dialog::deletePresetCancelBtn),
+                .withButton(PresetGuiText::Preset::Dialog::deletePresetSuccedBtn, 1)
+                .withButton(PresetGuiText::Preset::Dialog::deletePresetCancelBtn, 0),
                 [this, file](int result) {
                     if (result == 1) { // Delete
                         file.deleteFile();

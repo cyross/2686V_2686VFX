@@ -28,6 +28,8 @@ set(YAML_CPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(YAML_CPP_INSTALL OFF CACHE BOOL "" FORCE)
 set(YAML_CPP_FORMAT_SOURCE OFF CACHE BOOL "" FORCE)
 set(YAML_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+# yaml-cpp は静的に組むと既定で静的ランタイム (/MT) になる。JUCE などと同じ /MD にそろえる
+set(YAML_MSVC_SHARED_RT ON CACHE BOOL "" FORCE)
 add_subdirectory(external/yaml-cpp)
 
 # ==============================================================================
