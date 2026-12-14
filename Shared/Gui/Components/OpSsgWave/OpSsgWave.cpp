@@ -370,8 +370,15 @@ void GuiComponentOpSsgWave::rebind(const juce::String& code)
 }
 
 // ---------------------------------------------------------------- 並べ方
-void GuiComponentOpSsgWave::layoutComponent(juce::Rectangle<int>& rect, bool show)
+void GuiComponentOpSsgWave::layoutComponent(juce::Rectangle<int>& rect, bool selected, bool wsOpen)
 {
+    // PSG/SSG へ切り替えたら、区分は閉じた状態から始める (開いたままだと縦に長くなりすぎる)。
+    // TARGET を移して PSG/SSG のオペレーターになったときも同じ
+    if (selected && !wasSelected) closeSections();
+
+    wasSelected = selected;
+
+    const bool show = selected && wsOpen;
     const bool pulse = isPulse();
 
     layoutForm(rect, show);
@@ -386,6 +393,17 @@ void GuiComponentOpSsgWave::layoutComponent(juce::Rectangle<int>& rect, bool sho
     peakEnv.layoutComponent(rect);
 
     layoutNoise(rect, show);
+}
+
+void GuiComponentOpSsgWave::closeSections()
+{
+    formCat.setDetailVisible(false);
+    optionalCat.setDetailVisible(false);
+    dutyCat.setDetailVisible(false);
+    dutyEnv.setCategoryOpen(false);
+    triCat.setDetailVisible(false);
+    peakEnv.setCategoryOpen(false);
+    noiseCat.setDetailVisible(false);
 }
 
 void GuiComponentOpSsgWave::layoutForm(juce::Rectangle<int>& rect, bool show)

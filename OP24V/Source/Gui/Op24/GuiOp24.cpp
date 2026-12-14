@@ -2438,8 +2438,8 @@ void GuiOp24::layoutOpPanel(juce::Rectangle<int> area)
 
         // PSG/SSG (4.5.0) を選んでいるときだけ、SSG の区分を WAVE SHAPE の区分に続けて並べる。
         // PCM・WT の設定と同じく、WAVE SHAPE の区分を畳んだら一緒に隠す。
-        // DUTY と TRIANGLE / SAW は FORM で出し分ける
-        opSsgWave.layoutComponent(rect, selectedWs == Op24PrValue::ssgIndex && catWaveShape.isDetailVisible());
+        // DUTY と TRIANGLE / SAW は FORM で出し分ける。PSG/SSG へ切り替えたときは区分を閉じる
+        opSsgWave.layoutComponent(rect, selectedWs == Op24PrValue::ssgIndex, catWaveShape.isDetailVisible());
         });
 
     layoutCol(colSsgHwEnv, shown(SimpleView::SsgHwAmpEnv), [&](juce::Rectangle<int>& rect) {

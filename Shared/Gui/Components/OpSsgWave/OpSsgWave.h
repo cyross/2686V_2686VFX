@@ -43,9 +43,11 @@ public:
 
     void rebind(const juce::String& code);
 
-    // 区分を上から積む。show が偽 (WAVE SHAPE が PSG/SSG でない) なら、見出しごと隠して場所も取らない。
-    // FORM が Pulse なら DUTY の 2 区分、Triangle / Saw なら TRIANGLE / SAW の 2 区分を出す
-    void layoutComponent(juce::Rectangle<int>& rect, bool show);
+    // 区分を上から積む。selected は WAVE SHAPE で PSG/SSG を選んでいるか、wsOpen は WAVE SHAPE の
+    // 区分が開いているか。どちらかが偽なら、見出しごと隠して場所も取らない。
+    // FORM が Pulse なら DUTY の 2 区分、Triangle / Saw なら TRIANGLE / SAW の 2 区分を出す。
+    // PSG/SSG でない波形から PSG/SSG へ変わったときは、区分をすべて閉じてから並べる
+    void layoutComponent(juce::Rectangle<int>& rect, bool selected, bool wsOpen);
 
     // オペレーターのパラメータファイルの中身 ("ssg" のまとまり)
     void readParams(const Io::ParamReader& reader);
@@ -115,6 +117,12 @@ private:
     void changed() { if (onChanged) onChanged(); }
 
     bool isPulse() const { return waveSelector.getSelectedItemIndex() == 0; }
+
+    // 前に並べたとき PSG/SSG を選んでいたか。PSG/SSG へ変わったのを見分けるのに使う
+    bool wasSelected = false;
+
+    // 区分をすべて閉じる
+    void closeSections();
 
     // 区分ごとの並べ方。show が偽なら見出しを隠す
     void layoutForm(juce::Rectangle<int>& rect, bool show);
