@@ -362,6 +362,13 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - The GPU now renders each voice with 32 threads. Operators that do not use each other's output run at the same time, and only dependent ones run in order. The same case now takes about 0.4 ms
   - Only the connected parts of the modulation table are sent to the GPU
   - The sound is unchanged (the difference from CPU rendering is within rounding)
+- **OP24V: the process preview now shows all 24 operators**
+  - Until now, rows 1 (before modulation) and 2 (after modulation) were only built and shown for OP1-OP8
+  - The frames still take the width of 8, and OP9-OP24 are reached by scrolling sideways. The scroll bar sits to the right of the row 1 heading and moves rows 1 and 2 together, so the OPs stay lined up
+  - A horizontal wheel (or Shift + wheel) over rows 1 and 2 scrolls them too
+  - Plugins whose frames fit in 8 show no scroll bar and are unchanged
+  - The limit for picking up intermediate signals (`StageProbe::maxOps`) went from 8 to 24. Only as many operators or pads as the chip has are picked up
+  - The test (`StageWaveTest`) now checks that all 24 are picked up and that the rows scroll sideways
 - **(For developers) Shared limits raised for the 24-operator OP24**
   - The per-operator set limit used by PARAM ENV and others (`ParamMod::maxOps`) went from 8 to 24
   - The algorithm matrix state (`FmAlgState`) and its diagram hold up to 24 operators. Only `numOps` entries are used, so the saved form for chips with 8 operators or fewer is unchanged

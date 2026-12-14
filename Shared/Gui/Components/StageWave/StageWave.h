@@ -24,7 +24,8 @@
 //   第 2 段: FM だけ。変調後の各オペレーター
 //   第 3 段: ① 加工前 ② 音源の加工後 ③ ユニゾン後 ④ CHIP DAC 後 ⑤ FX 後 (完成)
 //
-// 枠は横に 8 個。縦・横の倍率は全部の枠で同じ。枠は窓の大きさに合わせて伸び縮みする
+// 枠は横に 8 個。OP24 の 24 個のオペレーターのように 8 を超えるときは、第 1 段・第 2 段を
+// 横のスクロールバー (第 1 段の見出しの右。2 段で共有) で送る (4.5.0)。縦・横の倍率は全部の枠で同じ。枠は窓の大きさに合わせて伸び縮みする
 // (最小は最初の大きさの縦横半分)。窓の最小も最初の大きさ (contentWidth / contentHeight)
 // の縦横半分で、操作の段が窓に収まらないときは、操作の段だけを横へずらすスクロールバーを出す。
 // 「生成」を押したときだけ作り、作ったものの上を窓が動いていく (従来の生成波形と同じ)。
@@ -74,6 +75,9 @@ public:
 
 	// 操作の段を横へずらすスクロールバーの太さ
 	static constexpr int controlScrollHeight = 12;
+
+	// 第 1 段・第 2 段を横へずらすスクロールバーの左端 (段の左端から。見出しの右に置く。4.5.0)
+	static constexpr int opScrollLeft = 260;
 
 	// 窓の幅の選択肢 (周期数)。RHYTHM は 1 周期を 10ms とみなす
 	static constexpr std::array<int, 4> cycleChoices{ 1, 2, 5, 10 };
@@ -156,6 +160,11 @@ public:
 	int controlScroll() const { return m_controlScroll; }
 	void setControlScroll(int x);
 
+	// 第 1 段・第 2 段 (オペレーター・パッド) の横へのずらし (4.5.0)。8 枠を超えるときだけ出す
+	bool isOpScrollShown() const { return m_opScrollBar.isVisible(); }
+	int opScroll() const { return m_opScroll; }
+	void setOpScroll(int x);
+
 	void paint(juce::Graphics& g) override;
 	void resized() override;
 	void mouseDown(const juce::MouseEvent& event) override;
@@ -219,7 +228,7 @@ private:
 
 	// 描画を 3D にしたときの段。枠ごとに持ち、作り直したら捨てる (4.5.0)
 	Wave3DRowMaker m_rowMaker;
-	std::array<std::array<Wave3DRows, StageWaveRender::viewsPerRow>, 3> m_rows3d;
+	std::array<std::array<Wave3DRows, StageProbe::maxOps>, 3> m_rows3d;
 
 	void clearRows3d();
 
@@ -254,6 +263,14 @@ private:
 	juce::ScrollBar m_controlScrollBar{ false };
 	int m_controlScroll = 0;
 	int m_controlsWidth = 0;
+
+	// 第 1 段・第 2 段を横へずらす。オペレーター・パッドが 8 を超えるときだけ出す (4.5.0)
+	juce::ScrollBar m_opScrollBar{ false };
+	int m_opScroll = 0;
+
+	// 第 1 段・第 2 段に並べる枠の数と、全部並べたときの幅
+	int opColumns() const;
+	int opRowsWidth() const;
 
 	void scrollBarMoved(juce::ScrollBar* bar, double newRangeStart) override;
 

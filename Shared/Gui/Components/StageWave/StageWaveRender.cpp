@@ -15,6 +15,9 @@ namespace
 		std::vector<float> core;
 		std::array<std::vector<float>, StageProbe::maxOps> ops;
 
+		// 拾うオペレーター・パッドの数 (音源が持っている数。それより後ろは拾わない)
+		int opCount = 0;
+
 		std::vector<float> unisonL, unisonR;
 		std::vector<float> dacL, dacR;
 		std::vector<float> fxL, fxR;
@@ -107,7 +110,7 @@ namespace
 				out.raw.push_back(clip(probe.raw[(size_t)i]));
 				out.core.push_back(clip(probe.core[(size_t)i]));
 
-				for (int op = 0; op < StageProbe::maxOps; ++op) {
+				for (int op = 0; op < out.opCount; ++op) {
 					if (!out.skipOp[(size_t)op]) out.ops[(size_t)op].push_back(clip(probe.ops[(size_t)op][(size_t)i]));
 				}
 
@@ -442,7 +445,11 @@ StageWaveRender::Result StageWaveRender::run(Job& job)
 
 	bool truncated = false;
 
+	const int ops = juce::jlimit(0, StageProbe::maxOps, info.opCount);
+
 	Collected main;
+
+	main.opCount = ops;
 
 	if (isFm) main.skipOp = info.opUnused;
 
@@ -455,6 +462,8 @@ StageWaveRender::Result StageWaveRender::run(Job& job)
 
 	Collected extra;
 
+	extra.opCount = ops;
+
 	if (isFm) extra.skipOp = info.opUnused;
 
 	if (job.extra != nullptr)
@@ -465,8 +474,6 @@ StageWaveRender::Result StageWaveRender::run(Job& job)
 
 		runPass(*job.extra, buildEvents(pattern, keys, renderRate, cut), gate, extra, stopAt);
 	}
-
-	const int ops = juce::jlimit(0, viewsPerRow, info.opCount);
 
 	if (isFm)
 	{
