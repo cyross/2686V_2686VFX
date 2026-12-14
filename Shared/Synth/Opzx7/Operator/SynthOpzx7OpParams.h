@@ -13,6 +13,7 @@
 #include "Shared/Generator/Fm/Fix/FmFixParams.h"
 #include "Shared/Core/Synth/CommonParams.h"
 #include "Shared/Generator/WtMod/GenWtAmpModulator.h"
+#include "Shared/Core/Fm/FmSsgWaveParams.h"
 
 struct Opzx7OpParams
 {
@@ -43,6 +44,9 @@ struct Opzx7OpParams
     SsgEgParams se;
     PcmParams pcm;
     LoopPointParams lp;
+
+    // WS が PSG/SSG のときの鳴り方 (4.5.0)
+    FmSsgWaveParams ssg;
 
     // Wave Select (0:Sine, 1:Half, 2:Abs, 3:Quarter)
     int waveSelect = 0;

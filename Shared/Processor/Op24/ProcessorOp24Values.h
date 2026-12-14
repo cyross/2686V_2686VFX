@@ -13,8 +13,11 @@ namespace Op24PrValue
 
 	// オペレーター (0 始まり) が使う CURVE の位置 (CurveParams::Position。Common = 0、OP1 = 1)
 	inline constexpr int curvePosition(int opIndex) { return opIndex % curveOps + 1; }
-	inline constexpr int waveShapes = 73;
+	inline constexpr int waveShapes = 74;
 	inline constexpr int pcmIndex = 31;
 	inline constexpr int wtIndex = 15;
 	inline constexpr int wt2Index = 23;
+
+	// PSG/SSG (4.5.0)。SSG チャンネルと同じ作り方の波形
+	inline constexpr int ssgIndex = 73;
 }

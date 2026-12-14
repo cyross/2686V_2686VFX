@@ -69,6 +69,11 @@ void Opzx7Processor::createLayout(juce::AudioProcessorValueTreeState::ParameterL
         PrHelper::addOpOpzx7LfoParameters(layout, opPrefix, opPrefixName);
         PrHelper::addDelayParameters(layout, opPrefix, opPrefixName);
         PrHelper::addOpMaskParameters(layout, opPrefix, opPrefixName);
+
+        // WS が PSG/SSG のときの鳴り方 (4.5.0)
+        PrHelper::addOpSsgWaveParameters(layout, opPrefix, opPrefixName);
+        ValueEnv::addParameters(layout, opPrefix, opPrefixName, ValueEnv::duty());
+        ValueEnv::addParameters(layout, opPrefix, opPrefixName, ValueEnv::peak());
     }
 }
 
@@ -122,6 +127,10 @@ void Opzx7Processor::init(juce::AudioProcessorValueTreeState& apvts, WtModWaveSt
         PrHelper::setupWtMod(apvts, p, pOpWtMod[op], modWaves);
 
         pOpMask[op] = PrHelper::setupOpMaskPtr(apvts, p);
+
+        PrHelper::setupOpSsgWavePtrs(apvts, p, pOpSsgWave[op]);
+        ValueEnv::setupPtrs(apvts, p, ValueEnv::duty(), pOpSsgDutyEnv[op], stepTables);
+        ValueEnv::setupPtrs(apvts, p, ValueEnv::peak(), pOpSsgPeakEnv[op], stepTables);
         pOpDelay[op] = apvts.getRawParameterValue(p + CPK::delay);
     }
 }
@@ -200,6 +209,9 @@ void Opzx7Processor::applyOp(Opzx7Params& p, int op)
     PrHelper::applyWtAmpMod(pOpWtAmpMod[op], p.op[op].wtAmpMod);
     PrHelper::applySsgHwEnv(pOpSsgHwEnv[op], p.op[op].ssgHwEnv);
     PrHelper::applyWtMod(pOpWtMod[op], p.op[op].wtMod);
+    PrHelper::applyOpSsgWave(pOpSsgWave[op], p.op[op].ssg);
+    ValueEnv::apply(pOpSsgDutyEnv[op], p.op[op].ssg.dutyEnv, p.op[op].ssg.dutyEnvEnable);
+    ValueEnv::apply(pOpSsgPeakEnv[op], p.op[op].ssg.peakEnv, p.op[op].ssg.peakEnvEnable);
 
     p.op[op].waveSelect = PrHelper::getInt(pOpWs[op].waveSelect);
     p.op[op].mask = PrHelper::getBool(pOpMask[op]);
@@ -259,6 +271,8 @@ void Opzx7Processor::limitOp(Opzx7Params& p, int op) const
         o.ssgHwEnv.enable = false;
         o.ssgHwPEnv.enable = false;
         o.tlEnvEnable = false;
+        o.ssg.dutyEnvEnable = false;
+        o.ssg.peakEnvEnable = false;
         p.paramMod.envs[op + 1].enable = false;
     }
 

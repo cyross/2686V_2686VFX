@@ -5,6 +5,8 @@
 
 #include "Shared/Core/Synth/WaveHold.h"
 
+struct FmSsgWaveParams;
+
 // ============================================================================
 // 波形プレビューへ渡すものを作る
 // ============================================================================
@@ -62,8 +64,9 @@ namespace WavePreviewSource
     //
     // offsetMs / ratio / sampleRate は PCM の切り出しに使う。
     // それ以外の番号では無視される。
+    // ssg は「PSG/SSG」(4.5.0) の設定。渡さなければ初期値で描く。
     std::vector<float> opzx7Ws(int shapeIndex, std::vector<float>& wt, std::vector<float>& wt2, std::vector<float>& pcm,
-        float offsetMs = 0.0f, float ratio = 1.0f, double sampleRate = 44100.0);
+        float offsetMs = 0.0f, float ratio = 1.0f, double sampleRate = 44100.0, const FmSsgWaveParams* ssg = nullptr);
 
     // ---- OPZX7 LFO ----
     std::vector<float> opzx7LfoPm(int shapeIndex, const WaveHoldParams& hold = {});

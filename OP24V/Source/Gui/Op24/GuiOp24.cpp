@@ -169,6 +169,7 @@ static std::vector<SelectItem> opzx7WsItems = {
     {.name = "70 [EX038]Cubic Triangle",            .value = 71},
     {.name = "71 [EX039]Inverse Circle",            .value = 72},
     {.name = "72 [EX040]Exponential Spike",         .value = 73},
+    {.name = u8"73 ★★ PSG/SSG",                     .value = 74},
 };
 
 // 音色モードの端折り方 (4.5.0)。値は CPV::Pcm::ToneFit の並び
@@ -312,6 +313,7 @@ GuiOp24::GuiOp24(const GuiContext& context) :
     colTapParam(context),
     colLfo(context),
     colMask(context),
+    opSsgWave(context),
     mulDetune(context),
     catAmp(context),
     tl(context),
@@ -1342,6 +1344,10 @@ void GuiOp24::setup()
     ssgHwEnvOp.setupComponent(colSsgHwEnv.contentCanvas, paramPrefix, tabOrder);
     wtModOp.setupComponent(colMod.contentCanvas, paramPrefix, tabOrder);
 
+    // PSG/SSG (4.5.0)。値が動いたら WAVE SHAPE のプレビューを描き直す
+    opSsgWave.setupComponent(stripCanvas, paramPrefix, tabOrder, pluginOf(ctx).defaultToneNoiseParamDir,
+        [this] { updateWsPreview(); });
+
     lfo.setupComponent(colLfo.contentCanvas, paramPrefix, tabOrder);
 
     fix.setupComponent(colKs.contentCanvas, paramPrefix, tabOrder, Op24GuiText::Fm::Op::Op24FreqTo440, 440);
@@ -1385,6 +1391,20 @@ void GuiOp24::setup()
         groupFolds.add(*group, foldName);
 
         for (auto* child : group->contentCanvas.getChildren())
+        {
+            if (auto* cat = dynamic_cast<GuiCategoryLabel*>(child)) cat->setDetailVisible(true);
+        }
+    }
+
+    // PSG/SSG (4.5.0) の列も、畳み具合を覚えて、中身を開いておく
+    for (int c = 0; c < GuiComponentOpSsgWave::ColumnCount; ++c)
+    {
+        const auto col = (GuiComponentOpSsgWave::Column)c;
+        auto& group = opSsgWave.column(col);
+
+        groupFolds.add(group, GuiComponentOpSsgWave::foldName(col));
+
+        for (auto* child : group.contentCanvas.getChildren())
         {
             if (auto* cat = dynamic_cast<GuiCategoryLabel*>(child)) cat->setDetailVisible(true);
         }
@@ -1787,6 +1807,10 @@ void GuiOp24::fillWsPreview(GuiWavePreview& preview, int opIndex)
         ? loopPointEnable.getToggleState()
         : GuiGraphValues::flag(apvts, code + CPK::lpEnable);
 
+    // PSG/SSG (4.5.0) は FORM やデューティ比で形が変わる。選んでいるときだけ設定を引く
+    const bool isSsg = shape == Op24PrValue::ssgIndex;
+    const FmSsgWaveParams ssgParams = isSsg ? GuiComponentOpSsgWave::paramsOf(apvts, code) : FmSsgWaveParams{};
+
     // 波形そのものは処理側が持っている。
     // 波形メモリと PCM は未読込なら空。音源側と同じくサイン波になる。
     // PCM のときだけ P.OF / P.RT で切り出す範囲が変わるので、一緒に渡す。
@@ -1798,7 +1822,8 @@ void GuiOp24::fillWsPreview(GuiWavePreview& preview, int opIndex)
             pluginOf(ctx).opzx7PcmBuffers[opIndex],
             offset,
             ratio,
-            pluginOf(ctx).getSampleRate()),
+            pluginOf(ctx).getSampleRate(),
+            isSsg ? &ssgParams : nullptr),
         true);
 
     // 同じ枠が波形メモリとオーディオファイルの両方を映すので、
@@ -2106,6 +2131,7 @@ void GuiOp24::rebind(int opIndex)
     opTapParam.rebind(code);
     ssgHwEnvOp.rebind(code);
     wtModOp.rebind(code);
+    opSsgWave.rebind(code);
     lfo.rebind(code);
     fix.rebind(code);
 
@@ -2421,6 +2447,16 @@ void GuiOp24::layoutOpPanel(juce::Rectangle<int> area)
         });
 
     layoutCol(colWs, true, [&](juce::Rectangle<int>& rect) { layoutOpWsCat(rect, selectedWs); });
+
+    // PSG/SSG (4.5.0) を選んでいるときだけ、SSG の区分を WAVE SHAPE の右へ並べる。
+    // DUTY と TRIANGLE / SAW は FORM で出し分ける
+    for (int c = 0; c < GuiComponentOpSsgWave::ColumnCount; ++c)
+    {
+        const auto col = (GuiComponentOpSsgWave::Column)c;
+
+        layoutCol(opSsgWave.column(col), selectedWs == Op24PrValue::ssgIndex && opSsgWave.isColumnShown(col),
+            [&](juce::Rectangle<int>& rect) { opSsgWave.layoutColumn(col, rect); });
+    }
 
     layoutCol(colSsgHwEnv, shown(SimpleView::SsgHwAmpEnv), [&](juce::Rectangle<int>& rect) {
         ssgHwEnvOp.setCategoryVisible(true);
@@ -4034,6 +4070,7 @@ void GuiOp24::readOpParams(int opIndex, const Io::ParamReader& r) {
     opTapParam.readParams(r, "tapParam");
     ssgHwEnvOp.readParams(r, "ssgHwEnv");
     wtModOp.readParams(r, "wtMod");
+    opSsgWave.readParams(r);
 }
 
 void GuiOp24::writeOpParams(int opIndex, Io::ParamWriter& w) {
@@ -4119,6 +4156,7 @@ void GuiOp24::writeOpParams(int opIndex, Io::ParamWriter& w) {
     opTapParam.writeParams(w, "tapParam");
     ssgHwEnvOp.writeParams(w, "ssgHwEnv");
     wtModOp.writeParams(w, "wtMod");
+    opSsgWave.writeParams(w);
 }
 
 // 3.0.0 より前の形式を読む。移行のときに当時の読み手ごと書き換えて

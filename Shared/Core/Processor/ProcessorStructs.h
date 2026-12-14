@@ -575,6 +575,17 @@ struct PrPtrsSsgBasic {
     std::atomic<float>* waveform = nullptr;
 };
 
+// FM のオペレーターの波形「PSG/SSG」 (4.5.0)。SSG チャンネルの FORM・OPTIONAL・
+// 矩形波・三角波・NOISE と同じもの。DUTY / PEAK RATIO ENV は ValueEnv::Ptrs で持つ
+struct PrPtrsFmSsgWave {
+    std::atomic<float>* waveform = nullptr;
+    PrPtrsWaveHold hold;
+    PrPtrsToneNoise tn;
+    PrPtrsSsgDuty duty;
+    PrPtrsSsgTri tri;
+    PrPtrsSsgNoise noise;
+};
+
 struct PrPtrsOplAdsr {
     // 鳴っている位置を書く先 (グラフの縦線。4.3.0)。StepTableStore::position
     LivePosition* live = nullptr;

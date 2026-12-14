@@ -45,6 +45,11 @@ class Op24Processor : public PrBase, public ParamMod::Applier
     std::array<PrPtrsWtAmpMod, Op24PrValue::ops> pOpWtAmpMod;
     std::array<PrPtrsSsgHwEnv, Op24PrValue::ops> pOpSsgHwEnv;
     std::array<PrPtrsWtMod, Op24PrValue::ops> pOpWtMod;
+
+    // WS が PSG/SSG のときの鳴り方 (4.5.0)
+    std::array<PrPtrsFmSsgWave, Op24PrValue::ops> pOpSsgWave;
+    std::array<ValueEnv::Ptrs, Op24PrValue::ops> pOpSsgDutyEnv;
+    std::array<ValueEnv::Ptrs, Op24PrValue::ops> pOpSsgPeakEnv;
     // 押してから鳴り始めるまでの間 (秒)。オペレーター 1 本ごと。
     std::array<std::atomic<float>*, Op24PrValue::ops> pOpDelay = { nullptr };
 

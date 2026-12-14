@@ -285,7 +285,7 @@ namespace Opzx7Gpu
 			if (o.ssgHwEnv.enable || o.ssgHwEnv.smooth) return false;
 			if (o.ssgHwPEnv.enable || o.ssgHwPEnv.smooth) return false;
 			if (o.wtMod.enable || o.wtAmpMod.enable) return false;
-			if (o.waveSelect == Opzx7PrValue::pcmIndex || o.waveSelect == Opzx7PrValue::wtIndex || o.waveSelect == Opzx7PrValue::wt2Index) return false;
+			if (o.waveSelect == Opzx7PrValue::pcmIndex || o.waveSelect == Opzx7PrValue::wtIndex || o.waveSelect == Opzx7PrValue::wt2Index || o.waveSelect == Opzx7PrValue::ssgIndex) return false;
 		}
 
 		// 音源の中の状態

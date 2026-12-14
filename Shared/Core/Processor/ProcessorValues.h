@@ -2730,14 +2730,14 @@ namespace CPV
 	namespace Opzx7Ws
 	{
 		inline constexpr int min = 0;
-		inline constexpr int max = 72;
+		inline constexpr int max = 73;
 		inline constexpr int initial = 0;
 	}
 
 	namespace Op24Ws
 	{
 		inline constexpr int min = 0;
-		inline constexpr int max = 72;
+		inline constexpr int max = 73;
 		inline constexpr int initial = 0;
 	}
 }

@@ -29,7 +29,8 @@ class SsgCore : public SynthCore
 public:
     SsgCore();
 
-    static const std::array<float, 9> dutyPresets;
+    // FM のオペレーターの PSG/SSG (FmSsgWave) も引くので、ここで中身まで決める
+    static constexpr std::array<float, 9> dutyPresets = { 0.5f, 0.4375f, 0.375f, 0.3125f, 0.25f, 0.20f, 0.1875f, 0.125f, 0.0625f };
 
     void prepare(double sampleRate) override;
     void setSampleRate(double sampleRate) override;

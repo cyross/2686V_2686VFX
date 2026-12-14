@@ -98,6 +98,10 @@ namespace
         { ".pcmquality", EditorGuiText::ParamBrowser::kindPcmQuality },
         { ".pcmplay", EditorGuiText::ParamBrowser::kindPcmPlay },
         { ".tonenoise", EditorGuiText::ParamBrowser::kindToneNoise },
+        { ".ssgoptional", EditorGuiText::ParamBrowser::kindSsgOptional },
+        { ".ssgduty", EditorGuiText::ParamBrowser::kindSsgDuty },
+        { ".ssgtri", EditorGuiText::ParamBrowser::kindSsgTri },
+        { ".ssgnoise", EditorGuiText::ParamBrowser::kindSsgNoise },
         { ".wtmod", EditorGuiText::ParamBrowser::kindWtMod },
         { ".wtampmod", EditorGuiText::ParamBrowser::kindWtAmpMod },
         };
