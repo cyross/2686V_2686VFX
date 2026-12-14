@@ -235,6 +235,11 @@ GuiStageWave::GuiStageWave(const GuiContext& context) : ctx(context)
 	m_controlScrollBar.addListener(this);
 	addChildComponent(m_controlScrollBar);
 
+	// 第 1 段・第 2 段を横へずらすスクロールバー (4.5.0)
+	m_opScrollBar.setAutoHide(false);
+	m_opScrollBar.addListener(this);
+	addChildComponent(m_opScrollBar);
+
 	// 縦の倍率は再生の段に置かず、周期のボタンの右に置く
 	m_player.setZoomInRow(false);
 
@@ -299,6 +304,7 @@ void GuiStageWave::applyColours()
 	using namespace GuiColor::GenWave;
 
 	m_controlScrollBar.setColour(juce::ScrollBar::thumbColourId, GuiColor::ScrollBar::Thumb);
+	m_opScrollBar.setColour(juce::ScrollBar::thumbColourId, GuiColor::ScrollBar::Thumb);
 
 	generateBtn.setColour(juce::TextButton::buttonColourId, GenerateBg);
 	generateBtn.setColour(juce::TextButton::textColourOffId, GenerateText);
@@ -626,12 +632,34 @@ void GuiStageWave::resized()
 	padsLabel.setBounds(x, y, 90, rowLabelHeight);
 	x += 90;
 
-	const int padWidth = juce::jlimit(60, 104, (strip.getRight() - x) / StageProbe::maxOps);
+	const int padWidth = juce::jlimit(60, 104, (strip.getRight() - x) / juce::jlimit(1, StageProbe::maxOps, m_info.opCount));
 
 	for (auto& t : padToggles)
 	{
 		t.setBounds(x, y, padWidth, rowLabelHeight);
 		x += padWidth;
+	}
+
+	// ---- 第 1 段・第 2 段が窓に収まらないとき (OP24 など) は、第 1 段の見出しの右に横のスクロールバーを出す
+	{
+		const auto row = rowArea(0);
+		const int visible = row.getWidth();
+		const int total = opRowsWidth();
+		const bool opShown = total > visible;
+
+		m_opScrollBar.setVisible(opShown);
+
+		m_opScroll = opShown ? juce::jlimit(0, total - visible, m_opScroll) : 0;
+
+		if (opShown)
+		{
+			const int left = row.getX() + opScrollLeft;
+
+			m_opScrollBar.setBounds(left, row.getY() + (rowLabelHeight - controlScrollHeight) / 2,
+				juce::jmax(0, row.getRight() - left), controlScrollHeight);
+			m_opScrollBar.setRangeLimits(0.0, (double)total, juce::dontSendNotification);
+			m_opScrollBar.setCurrentRange((double)m_opScroll, (double)visible, juce::dontSendNotification);
+		}
 	}
 
 	// 枠の大きさが変わるので描き直す
@@ -648,9 +676,37 @@ void GuiStageWave::setControlScroll(int newScroll)
 	resized();
 }
 
-void GuiStageWave::scrollBarMoved(juce::ScrollBar*, double newRangeStart)
+void GuiStageWave::scrollBarMoved(juce::ScrollBar* bar, double newRangeStart)
 {
-	setControlScroll((int)std::lround(newRangeStart));
+	if (bar == &m_opScrollBar) setOpScroll((int)std::lround(newRangeStart));
+	else setControlScroll((int)std::lround(newRangeStart));
+}
+
+int GuiStageWave::opColumns() const
+{
+	const bool many = m_info.kind == StageProbe::Kind::fm || m_info.kind == StageProbe::Kind::rhythm;
+
+	return many ? juce::jlimit(0, StageProbe::maxOps, m_info.opCount) : 1;
+}
+
+int GuiStageWave::opRowsWidth() const
+{
+	const int n = opColumns();
+
+	return n <= 0 ? 0 : n * currentViewWidth() + (n - 1) * viewGap;
+}
+
+void GuiStageWave::setOpScroll(int newScroll)
+{
+	const int clamped = juce::jlimit(0, juce::jmax(0, opRowsWidth() - rowArea(0).getWidth()), newScroll);
+
+	if (clamped == m_opScroll) return;
+
+	m_opScroll = clamped;
+
+	m_opScrollBar.setCurrentRange((double)m_opScroll, (double)rowArea(0).getWidth(), juce::dontSendNotification);
+
+	repaint();
 }
 
 void GuiStageWave::addDivider(int leftEdge, int rightEdge, int y)
@@ -715,7 +771,10 @@ juce::Rectangle<int> GuiStageWave::viewArea(int row, int column) const
 
 	const int w = currentViewWidth();
 
-	return { area.getX() + column * (w + viewGap), area.getY() + rowLabelHeight, w, area.getHeight() - rowLabelHeight };
+	// 第 1 段・第 2 段は、横のスクロールのぶんだけ左へずらす
+	const int shift = row < 2 ? m_opScroll : 0;
+
+	return { area.getX() + column * (w + viewGap) - shift, area.getY() + rowLabelHeight, w, area.getHeight() - rowLabelHeight };
 }
 
 juce::Rectangle<int> GuiStageWave::cycleArea() const
@@ -1037,6 +1096,18 @@ void GuiStageWave::mouseWheelMove(const juce::MouseEvent& event, const juce::Mou
 		}
 	}
 
+	// 第 1 段・第 2 段の上の横ホイール (Shift + ホイール) は、その 2 段を横へずらす (4.5.0)
+	if (m_opScrollBar.isVisible() && (rowArea(0).contains(event.getPosition()) || rowArea(1).contains(event.getPosition())))
+	{
+		const float delta = wheel.deltaX != 0.0f ? wheel.deltaX : (event.mods.isShiftDown() ? wheel.deltaY : 0.0f);
+
+		if (delta != 0.0f)
+		{
+			setOpScroll(m_opScroll - (int)std::lround(delta * 120.0f));
+			return;
+		}
+	}
+
 	// 倍率の欄と枠の上のホイールは縦の倍率 (全部の枠で同じ)
 	if ((zoomBox().contains(event.getPosition()) || event.getPosition().y >= rowArea(0).getY()) && wheel.deltaY != 0.0f)
 	{
@@ -1178,19 +1249,31 @@ void GuiStageWave::paint(juce::Graphics& g)
 
 		g.setColour(GuiColor::GenWave::RowText);
 		g.setFont(juce::FontOptions(12.0f));
-		g.drawText(title, rowArea(row).withHeight(rowLabelHeight).withWidth(rhythm && row == 2 ? 216 : 600),
+		// 第 1 段の見出しは、横のスクロールバーを出しているときはその手前まで
+		const int titleWidth = rhythm && row == 2 ? 216 : (row == 0 && m_opScrollBar.isVisible() ? opScrollLeft - 4 : 600);
+
+		g.drawText(title, rowArea(row).withHeight(rowLabelHeight).withWidth(titleWidth),
 			juce::Justification::centredLeft, true);
 	}
 
 	// ---- 第 1 段・第 2 段
-	const int columns = (fm || rhythm) ? juce::jlimit(0, viewsPerRow, m_info.opCount) : 1;
+	const int columns = opColumns();
 
 	for (int row = 0; row < 2; ++row)
 	{
 		if (row == 1 && !fm) continue;
 
+		// 横へずらした枠は、段の幅からはみ出したところを描かない
+		const auto rowRect = rowArea(row);
+
+		juce::Graphics::ScopedSaveState rowClip(g);
+
+		g.reduceClipRegion(rowRect);
+
 		for (int c = 0; c < columns; ++c)
 		{
+			if (!viewArea(row, c).intersects(rowRect)) continue;
+
 			const auto& w = row == 0 ? m_result.row1[(size_t)c] : m_result.row2[(size_t)c];
 
 			// アルゴリズムで出力へ届かない OP は作らない (4.5.0)

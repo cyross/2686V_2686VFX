@@ -681,6 +681,49 @@ TEST_CASE("生成中の波形: エディタのボタンから別の窓を開け�
 		CHECK_FALSE(stage.isControlScrollShown());
 		CHECK(stage.controlScroll() == 0);
 
+		// 第 1 段・第 2 段は、オペレーター・パッドが 8 を超えるとき (OP24 の 24 個) だけ横へずらせる (4.5.0)
+		{
+			stage.refreshInfo();
+			stage.resized();
+
+			const auto& info = stage.info();
+			const bool many = (info.kind == StageProbe::Kind::fm || info.kind == StageProbe::Kind::rhythm)
+				&& info.opCount > StageWaveRender::viewsPerRow;
+
+			CHECK(stage.isOpScrollShown() == many);
+			CHECK(stage.opScroll() == 0);
+
+			if (many)
+			{
+				// OP24 は 24 個とも拾う
+				CHECK(info.opCount == StageProbe::maxOps);
+
+				stage.setOpScroll(100);
+
+				CHECK(stage.opScroll() == 100);
+
+				// ずらしすぎは詰める。24 枠のうち右の 8 枠ぶんが見えるところまで
+				stage.setOpScroll(100000);
+
+				const int w = stage.currentViewWidth();
+				const int total = info.opCount * w + (info.opCount - 1) * GuiStageWave::viewGap;
+
+				CHECK(stage.opScroll() == total - (stage.getWidth() - GuiStageWave::margin * 2));
+
+				// 枠は窓の幅に合わせて伸びるので、窓を広げても 8 枠ぶんずつ見せる (スクロールバーは残る)
+				stage.setSize(GuiStageWave::contentWidth * 2, GuiStageWave::contentHeight);
+
+				CHECK(stage.isOpScrollShown());
+
+				// 左端へ戻せる
+				stage.setOpScroll(-100);
+
+				CHECK(stage.opScroll() == 0);
+
+				stage.setSize(GuiStageWave::contentWidth, GuiStageWave::contentHeight);
+			}
+		}
+
 		// 見た目を確かめたいときは、置き場を環境変数で渡すと窓の中身を PNG に書き出す
 		if (const auto dir = juce::SystemStats::getEnvironmentVariable("STAGE_WAVE_SNAPSHOT_DIR", {}); dir.isNotEmpty())
 		{

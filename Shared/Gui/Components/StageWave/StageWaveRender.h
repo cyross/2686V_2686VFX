@@ -22,7 +22,7 @@ namespace StageWaveRender
 {
 	inline constexpr double renderRate = 44100.0;
 
-	// 貯めるときは 1 つおきに間引く (22.05kHz)。30 秒を 21 枠ぶん持っても重くならないように
+	// 貯めるときは 1 つおきに間引く (22.05kHz)。30 秒を何十枠ぶん (OP24 は 53 枠) 持っても重くならないように
 	inline constexpr int storeStep = 2;
 
 	// 打鍵の並びの長さの上限。超えたぶんは打ち切る
@@ -39,8 +39,19 @@ namespace StageWaveRender
 	// 「鳴っていない」とみなす大きさ
 	inline constexpr float silenceLevel = 1.0e-4f;
 
-	// 枠の数 (1 段あたり)
+	// 窓に一度に見せる枠の数 (1 段あたり)。第 1 段・第 2 段はオペレーター・パッドの数
+	// (最大 StageProbe::maxOps) だけ並び、8 を超えるぶんは横へスクロールして見せる (4.5.0)
 	inline constexpr int viewsPerRow = 8;
+
+	// 全部のパッドを混ぜる
+	inline std::array<bool, StageProbe::maxOps> allPads()
+	{
+		std::array<bool, StageProbe::maxOps> pads{};
+
+		pads.fill(true);
+
+		return pads;
+	}
 
 	// 途中の段は 1 を超えることがある (FM は搬送波を足した和、TL が大きいとき)。
 	// ±1 で切ると、窓の倍率を下げても本当の山が見えず、音は割れていないのに
@@ -102,7 +113,7 @@ namespace StageWaveRender
 		StageSwitch::Mask off = 0;
 
 		// RHYTHM の第 3 段に混ぜるパッド
-		std::array<bool, StageProbe::maxOps> padChecked{ true, true, true, true, true, true, true, true };
+		std::array<bool, StageProbe::maxOps> padChecked = allPads();
 
 		// 最後に離したあとの余韻 (リリース) まで作るか。切ると打鍵の並びのちょうどの長さで止める
 		bool releaseTail = true;
@@ -127,8 +138,8 @@ namespace StageWaveRender
 		GuiStageInfo info;
 
 		// 第 1 段・第 2 段 (FM はオペレーター、RHYTHM はパッド、その他は第 1 段の 1 枠だけ)
-		std::array<GenWaveRender::Wave, viewsPerRow> row1;
-		std::array<GenWaveRender::Wave, viewsPerRow> row2;
+		std::array<GenWaveRender::Wave, StageProbe::maxOps> row1;
+		std::array<GenWaveRender::Wave, StageProbe::maxOps> row2;
 
 		// 第 3 段。① ② は真ん中だけ、③ から L / R を持つ
 		std::array<GenWaveRender::Wave, stageCount> stages;

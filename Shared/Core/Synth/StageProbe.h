@@ -22,7 +22,9 @@
 // 重なって鳴った別の音 (打鍵が重なったとき) は足し合わせる。
 struct StageProbe
 {
-	static constexpr int maxOps = 8;
+	// FM のオペレーター (OP24 の 24 個まで) と RHYTHM のパッドの数の上限。
+	// 4.5.0 で 8 から 24 にした (OP24 の 9〜24 個目も拾う)
+	static constexpr int maxOps = 24;
 
 	enum class Kind { other = 0, fm = 1, rhythm = 2 };
 
