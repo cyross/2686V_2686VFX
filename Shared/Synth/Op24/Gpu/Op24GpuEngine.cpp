@@ -284,7 +284,7 @@ namespace Op24Gpu
 			if (o.ssgHwEnv.enable || o.ssgHwEnv.smooth) return false;
 			if (o.ssgHwPEnv.enable || o.ssgHwPEnv.smooth) return false;
 			if (o.wtMod.enable || o.wtAmpMod.enable) return false;
-			if (o.waveSelect == Op24PrValue::pcmIndex || o.waveSelect == Op24PrValue::wtIndex || o.waveSelect == Op24PrValue::wt2Index) return false;
+			if (o.waveSelect == Op24PrValue::pcmIndex || o.waveSelect == Op24PrValue::wtIndex || o.waveSelect == Op24PrValue::wt2Index || o.waveSelect == Op24PrValue::ssgIndex) return false;
 		}
 
 		// 音源の中の状態

@@ -125,6 +125,10 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - Only the current pattern's preview is now kept per file: rebuilding a file deletes its previews from earlier patterns, and "Delete all previews" removes those too, not only the current pattern's
   - Going back to an earlier pattern means rebuilding at that point
   - Every plugin except 2686VFX
+- **Fixed: SSG DUTY PRESET played a different duty from the one shown**
+  - The table that is played has nine entries (50% / 43.75% / 37.5% / 31.25% / 25% / 20% / 18.75% / 12.5% / 6.25%), but the list had only eight, missing 43.75%. So from the second entry on, each one was off by one ("1: 3:5 (37.5%)" played 43.75%, and so on), and 6.25% could not be chosen
+  - Added "1: 7:9 (43.75%)" to make nine entries and renumbered them (up to "8: 1:15 (6.25%)"). Saved patches still play the same duty as before; the list now shows that value
+  - Every plugin with SSG (2686V, 2686VLight, 26V, 2686VOrigin, PULSEV). The DUTY of the PSG/SSG waveform on OPZX7 and OP24 is fixed the same way
 - **Groups can now be hidden**
   - Right-clicking a group's title shows "Hide group". Clicking it hides that group. Below it, after a separator, the checklist of that group's sections (next item) is also shown
   - Right-clicking an empty spot of the strip where groups line up shows a checklist of the groups. Groups that are shown are ticked. Ticking a group shows it (folded), unticking hides it. "Show all groups" and "Hide all groups" are also there. Clicking does not close the checklist; press ESC or click outside it to close it
@@ -368,6 +372,28 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - The shared parameter definitions, saving code and copy structures also have Op24 copies of their OPZX7 entries, and the parameters passed to the synth gained `op24`
   - Exported LFO files use the `.lfoOp24` extension
   - OP24V is part of the GUI tests too (`GuiTests_OP24V`). Tests that go through the FM chips, and the test that finds unused OPs in the matrix, check OP24 as well
+- **OPZX7 / OP24: added "73 ★★ PSG/SSG" to the operator waveform (WAVE SHAPE)**
+  - When chosen, the operator plays the same waveform as the SSG channel (pulse / triangle-saw plus noise). FM modulation is applied to its phase
+  - Only while it is chosen, SSG sections are laid out as columns to the right of WAVE SHAPE. Each operator (TARGET) has its own settings
+    - FORM: the same as the SSG channel's FORM (FORM, T.LEVEL, N.LEVEL, N.FREQ, the TONE / NOISE VALUE, Noise On Note, MIX)
+    - OPTIONAL: SPEED and hold. SPEED is the operator's SPEED (the same one WT / PCM use)
+    - DUTY: the same as the SSG channel's "Pulse wave (duty)" settings. Shown only when FORM is 0: Pulse
+    - DUTY RATIO ENVELOPE: shown only when FORM is 0: Pulse
+    - TRIANGLE / SAW: the same as the SSG channel's "Triangle wave" settings. Shown only when FORM is 1: Triangle / Saw
+    - PEAK RATIO ENVELOPE: shown only when FORM is 1: Triangle / Saw
+    - NOISE: the same as the SSG channel's NOISE
+  - Right-clicking a section copies / pastes it via the clipboard and exports / imports it as a file (there are no buttons in UTILITY). FORM uses `.toneNoise`, the same as the SSG channel's TONE/NOISE, so either can read the other (only the operator side reads and writes FORM and Noise On Note). OPTIONAL uses `.ssgOptional`, DUTY `.ssgDuty`, TRIANGLE / SAW `.ssgTri`, NOISE `.ssgNoise`, and the envelopes use `.dutyEnv` / `.peakEnv` as on the SSG channel. They are kept in the same folder as TONE/NOISE
+  - Operator parameter files save these under an `ssg` group. Older files leave the current values as they are
+  - The WAVE SHAPE preview (including the cells in the TARGET strip) follows FORM, the duty, PEAK and so on
+  - Even with the GPU on, voices with an operator set to PSG/SSG play on the CPU
+  - These are new values, so existing patches sound the same
+  - 2686V, 2686VLight, OPZX7S, OP24V
+- **(For developers) Shared code for the PSG/SSG waveform**
+  - The sound comes from `FmSsgWave` (`Shared/Core/Fm`), which carries the SSG channel's (`SsgCore`) waveform generation over to a single operator. OPZX7 and OP24 operators each hold one
+  - The sections' UI is `GuiComponentOpSsgWave` (`Shared/Gui/Components/OpSsgWave`); the four tabs just place it
+  - The SSG duty table (`SsgCore::dutyPresets`) is now a `constexpr` in the header, since `FmSsgWave` uses it too
+  - `CommonParams.h` now includes `<array>`, which it was missing
+  - The waveform preview (`WavePreviewSource::opzx7Ws`) can take PSG/SSG settings, and a test now checks the PSG/SSG shapes
 - **The version is now 4.5.0**
 
 ### 3-0-2. What v4.4.1 adds and changes

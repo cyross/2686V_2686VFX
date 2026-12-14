@@ -334,7 +334,7 @@ std::vector<float> WavePreviewSource::wtAmpMod(int shapeIndex, const std::array<
 // OPZX7 WS (オペレータの波形)
 // ============================================================================
 std::vector<float> WavePreviewSource::opzx7Ws(int shapeIndex, std::vector<float>& wt, std::vector<float>& wt2, std::vector<float>& pcm,
-    float offsetMs, float ratio, double sampleRate)
+    float offsetMs, float ratio, double sampleRate, const FmSsgWaveParams* ssg)
 {
     // calcWaveform は波形メモリと PCM のときだけメンバを見る。それ以外は
     // 位相と番号だけで決まるので、オペレータを 1 つ組んで呼ぶだけでよい。
@@ -346,6 +346,9 @@ std::vector<float> WavePreviewSource::opzx7Ws(int shapeIndex, std::vector<float>
     op.m_params.waveSelect = shapeIndex;
     op.m_params.pcm.offset = offsetMs;
     op.m_params.pcm.ratio = ratio;
+
+    // PSG/SSG は FORM やデューティ比で形が変わるので、設定ごと渡す
+    if (ssg != nullptr) op.setSsgWaveParameters(*ssg);
 
     op.setWtBuffer(wt.empty() ? nullptr : &wt);
     op.setWt2Buffer(wt2.empty() ? nullptr : &wt2);

@@ -10,6 +10,7 @@ void Opzx7Operator::prepare(int opIndex, double sampleRate) {
     m_ssgSwPenv256.prepare(opIndex, sampleRate);
     m_ssgHwPEnv.prepare(sampleRate);
     m_ssgHwEnv.prepare(sampleRate);
+    m_ssgWave.prepare(sampleRate);
 
     m_lfo.prepare(sampleRate);
 
@@ -40,6 +41,13 @@ void Opzx7Operator::setSampleRate(double sampleRate) {
     m_ssgSwPenv256.updateSampleRate(sampleRate);
     m_ssgHwPEnv.updateSampleRate(sampleRate);
     m_ssgHwEnv.updateSampleRate(sampleRate);
+    m_ssgWave.setSampleRate(sampleRate);
+}
+
+void Opzx7Operator::setSsgWaveParameters(const FmSsgWaveParams& params)
+{
+    m_params.ssg = params;
+    m_ssgWave.setParameters(params);
 }
 
 void Opzx7Operator::setParameters(const Opzx7OpParams& params, float feedback)
@@ -60,6 +68,7 @@ void Opzx7Operator::setParameters(const Opzx7OpParams& params, float feedback)
     m_wtAmpMod.setParameters(params.wtAmpMod);
     m_ssgHwEnv.setParameters(params.ssgHwEnv);
     m_wtMod.setParameters(params.wtMod);
+    m_ssgWave.setParameters(params.ssg);
     m_lfo.setParameters(params.lfo);
     m_loopPointEnable = params.lp.enable;
     m_lpCount = params.lp.count;
@@ -131,6 +140,13 @@ void Opzx7Operator::updateFrequency()
             baseFreq = originalHz * pitchRatio;
         }
     }
+    else if (m_params.waveSelect == Opzx7PrValue::ssgIndex)
+    {
+        // PSG/SSG (4.5.0)。三角波で Key Track を切っているときは、FIX と同じく鍵盤によらず FREQ で鳴らす。
+        // FORM の TONE の VALUE を入れていれば、To から決まる倍率を掛ける
+        baseFreq = m_ssgWave.usesManualFreq() ? m_ssgWave.manualFreq() : m_fixMode.noteOn(frequency);
+        baseFreq *= m_ssgWave.toneRatio();
+    }
     else
     {
         baseFreq = m_fixMode.noteOn(frequency);
@@ -138,6 +154,9 @@ void Opzx7Operator::updateFrequency()
 
     // 基本周波数にデチューン成分を加算
     float finalFreq = m_detune.noteOn(baseFreq);
+
+    // PSG/SSG のノイズ (Noise On Note は鳴らす周波数に合わせる)
+    m_ssgWave.updateFrequency(finalFreq);
 
     // 1 サンプルあたり何周進むか (サイクル単位)
     m_phaseDelta = finalFreq / m_sampleRate;
@@ -181,6 +200,9 @@ void Opzx7Operator::noteOn(float frequency, float velocity, int noteNumber, bool
 
     // 音色モードの表 (4.5.0) は押したときに受け取る
     if (!isLegato) acquireToneTable();
+
+    // PSG/SSG (4.5.0)。ホールドを数え直し、DUTY / PEAK RATIO ENV を頭から流す
+    m_ssgWave.noteOn(isLegato);
 
     if (!isLegato)
     {
@@ -266,6 +288,8 @@ void Opzx7Operator::noteOff()
     if (m_params.ssgPEnv256Enable) {
         m_ssgSwPenv256.noteOff();
     }
+
+    m_ssgWave.noteOff();
 }
 
 void Opzx7Operator::getSample(float& output, float modulator, float feedbackModulator, Opzx7LfoCore& glLfo, const Opzx7GlobalLfoMod& glMod, float modWheel)
@@ -488,6 +512,11 @@ void Opzx7Operator::getSample(float& output, float modulator, float feedbackModu
     // WT PITCH MOD。速さは搬送波との比なので、素の位相増分を渡す。
     currentPhaseDelta *= m_wtMod.process(m_phaseDelta);
 
+    // PSG/SSG (4.5.0)。2A03 の鳴り方では周波数をタイマーの刻みへ寄せる
+    const bool ssgWave = m_params.waveSelect == Opzx7PrValue::ssgIndex;
+
+    if (ssgWave) currentPhaseDelta = m_ssgWave.advance(currentPhaseDelta, m_params.pcm.speed);
+
     // WT AMP MOD。切ってあるときは MAX がそのまま返る。
     envVal *= m_wtAmpMod.process(m_phaseDelta);
 
@@ -525,8 +554,11 @@ void Opzx7Operator::getSample(float& output, float modulator, float feedbackModu
     // 位相の変調
     double modulatedPhase = m_phase + (modulator * fmModIndex) + feedbackPhaseOffset;
 
-    // エンベロープが「掛かる前」の生の波形を取得
-    float rawWave = calcWaveform(modulatedPhase, m_params.waveSelect);
+    // エンベロープが「掛かる前」の生の波形を取得。PSG/SSG はノイズなどの状態を持つので別に引く
+    float rawWave = ssgWave ? m_ssgWave.sample(modulatedPhase) : calcWaveform(modulatedPhase, m_params.waveSelect);
+
+    // PSG/SSG の音量の曲がり (2A03 の 4bit・More Real SSG の対数の表)
+    if (ssgWave) envVal = m_ssgWave.volume(envVal);
 
     // 最後にエンベロープを掛けて出力とする
     output = rawWave * envVal * m_targetLevel;
@@ -563,7 +595,12 @@ void Opzx7Operator::getSample(float& output, float modulator, float feedbackModu
     }
     else {
         // 通常のオシレータのループ、またはリリース後のPCM再生
-        while (m_phase >= 1.0) m_phase -= 1.0;
+        while (m_phase >= 1.0) {
+            m_phase -= 1.0;
+
+            // PSG/SSG のホールドは位相が 1 周した回数を数える
+            if (ssgWave) m_ssgWave.countCycle();
+        }
         while (m_phase < 0.0) m_phase += 1.0;
     }
 }
@@ -735,6 +772,12 @@ float Opzx7Operator::calcWaveform(double phase, int wave)
 
         return s; // データが無い場合はサイン波を返す
     }
+
+    // =================================================================
+    // PSG/SSG (4.5.0)。ここでは形だけを返す (プレビュー用)。鳴らすときは getSample が
+    // ノイズなどの状態ごと m_ssgWave から引く
+    // =================================================================
+    if (wave == Opzx7PrValue::ssgIndex) return m_ssgWave.shape(phase);
 
     // =================================================================
     // ストラテジーによる高速な波形計算

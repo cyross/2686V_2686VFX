@@ -36,6 +36,7 @@
 #include "Shared/Gui/Components/NudgeButtons/NudgeButtons.h"
 #include "Shared/Gui/Components/NudgeSlider/NudgeSliderFloat.h"
 #include "Shared/Gui/Components/Separator/NormalSeparator.h"
+#include "Shared/Gui/Components/OpSsgWave/OpSsgWave.h"
 #include "Shared/Gui/Components/Separator/ShortSeparator.h"
 #include "Shared/Gui/Components/Quality/Quality.h"
 #include "Shared/Gui/Components/SsgSwEnv256/SsgSwEnv256.h"
@@ -217,6 +218,9 @@ class GuiOpzx7 : public GuiBase
     GuiScrollGroup colTapParam;
     GuiScrollGroup colLfo;
     GuiScrollGroup colMask;
+
+    // WAVE SHAPE の「PSG/SSG」(4.5.0) の区分。選んでいるときだけ WAVE SHAPE の右へ列で並べる
+    GuiComponentOpSsgWave opSsgWave;
     // Operator Sliders
     // dr => d1r, sl => d1l, sr => d2r
     GuiComponentMulDetune mulDetune;
