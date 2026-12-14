@@ -1020,8 +1020,8 @@ void AudioPlugin2686VEditor::askInitialSettings()
             .withIconType(juce::MessageBoxIconType::QuestionIcon)
             .withTitle(I18n::pick(u8"初期設定", u8"First run"))
             .withMessage(I18n::pick(u8"パラメータを簡易表示モード(必要最低限のパラメータのみ表示)で表示しますか？", u8"Show the parameters in simple view (only the ones you need)?"))
-            .withButton(I18n::pick(u8"はい", u8"Yes"))
-            .withButton(I18n::pick(u8"いいえ", u8"No"))
+            .withButton(I18n::pick(u8"はい", u8"Yes"), 1)
+            .withButton(I18n::pick(u8"いいえ", u8"No"), 0)
             .withAssociatedComponent(safe),
             [safe](int result) {
                 asking = false;
@@ -1382,8 +1382,8 @@ void AudioPlugin2686VEditor::saveCurrentPreset()
             .withIconType(juce::MessageBoxIconType::WarningIcon)
             .withTitle(I18n::pick(u8"プリセットの上書き", u8"Overwrite the preset"))
             .withMessage(I18n::pick(u8"プリセットファイルの内容を指定したファイルに上書きしてもいいですか？\n\n", u8"Overwrite this file with the preset?\n\n") + saveFile.getFileName())
-            .withButton(I18n::pick(u8"上書き", u8"Overwrite"))
-            .withButton(I18n::pick(u8"キャンセル", u8"Cancel")),
+            .withButton(I18n::pick(u8"上書き", u8"Overwrite"), 1)
+            .withButton(I18n::pick(u8"キャンセル", u8"Cancel"), 0),
             [this, saveFile](int result) {
                 if (result == 1) {
                     audioProcessor.savePreset(saveFile);

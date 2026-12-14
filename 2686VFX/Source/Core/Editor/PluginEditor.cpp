@@ -934,8 +934,8 @@ void AudioPlugin2686VEditor::askInitialSettings()
             .withIconType(juce::MessageBoxIconType::QuestionIcon)
             .withTitle(I18n::pick(u8"初期設定", u8"First run"))
             .withMessage(I18n::pick(u8"パラメータを簡易表示モード(必要最低限のパラメータのみ表示)で表示しますか？", u8"Show the parameters in simple view (only the ones you need)?"))
-            .withButton(I18n::pick(u8"はい", u8"Yes"))
-            .withButton(I18n::pick(u8"いいえ", u8"No"))
+            .withButton(I18n::pick(u8"はい", u8"Yes"), 1)
+            .withButton(I18n::pick(u8"いいえ", u8"No"), 0)
             .withAssociatedComponent(safe),
             [safe](int result) {
                 asking = false;

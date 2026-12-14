@@ -172,8 +172,8 @@ void GuiPreset::setup()
             .withIconType(juce::MessageBoxIconType::WarningIcon)
             .withTitle(PresetKey::View::Dialog::clearTitle)
             .withMessage(PresetKey::View::Dialog::clearMessage)
-            .withButton(PresetKey::View::Dialog::clearOk)
-            .withButton(PresetKey::View::Dialog::clearCancel),
+            .withButton(PresetKey::View::Dialog::clearOk, 1)
+            .withButton(PresetKey::View::Dialog::clearCancel, 0),
             [this](int result) {
                 if (result != 1) return;
 
@@ -471,8 +471,8 @@ void GuiPreset::setup()
             .withIconType(juce::MessageBoxIconType::WarningIcon)
             .withTitle(PresetGuiText::Preset::Dialog::initPreset)
             .withMessage(PresetGuiText::Preset::Dialog::initPresetNotice)
-            .withButton(PresetGuiText::Preset::Dialog::initPresetSuccedBtn)
-            .withButton(PresetGuiText::Preset::Dialog::initPresetCancelBtn),
+            .withButton(PresetGuiText::Preset::Dialog::initPresetSuccedBtn, 1)
+            .withButton(PresetGuiText::Preset::Dialog::initPresetCancelBtn, 0),
             [this](int result) {
                 if (result == 1) { // Initializeボタンが押された
                     // 1. プロセッサ側の初期化実行
