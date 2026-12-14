@@ -33,13 +33,14 @@ namespace
 
 static std::vector<SelectItem> ssgPrItems = {
     {.name = "0: 1:1 (50%)",     .value = 1 },
-    {.name = "1: 3:5 (37.5%)",   .value = 2 },
-    {.name = "2: 5:11 (31.25%)", .value = 3 },
-    {.name = "3: 1:3 (25%)",     .value = 4 },
-    {.name = "4: 1:4 (20%)",     .value = 5 },
-    {.name = "5: 3:13 (18.75%)", .value = 6 },
-    {.name = "6: 1:7 (12.5%)",   .value = 7 },
-    {.name = "7: 1:15 (6.25%)",  .value = 8 },
+    {.name = "1: 7:9 (43.75%)",  .value = 2 },
+    {.name = "2: 3:5 (37.5%)",   .value = 3 },
+    {.name = "3: 5:11 (31.25%)", .value = 4 },
+    {.name = "4: 1:3 (25%)",     .value = 5 },
+    {.name = "5: 1:4 (20%)",     .value = 6 },
+    {.name = "6: 3:13 (18.75%)", .value = 7 },
+    {.name = "7: 1:7 (12.5%)",   .value = 8 },
+    {.name = "8: 1:15 (6.25%)",  .value = 9 },
 };
 
 static std::vector<SelectItem> ssgWsItems = {

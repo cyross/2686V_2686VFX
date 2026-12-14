@@ -47,6 +47,11 @@ class Opzx7Processor : public PrBase, public ParamMod::Applier
     std::array<PrPtrsWtAmpMod, Opzx7PrValue::ops> pOpWtAmpMod;
     std::array<PrPtrsSsgHwEnv, Opzx7PrValue::ops> pOpSsgHwEnv;
     std::array<PrPtrsWtMod, Opzx7PrValue::ops> pOpWtMod;
+
+    // WS が PSG/SSG のときの鳴り方 (4.5.0)
+    std::array<PrPtrsFmSsgWave, Opzx7PrValue::ops> pOpSsgWave;
+    std::array<ValueEnv::Ptrs, Opzx7PrValue::ops> pOpSsgDutyEnv;
+    std::array<ValueEnv::Ptrs, Opzx7PrValue::ops> pOpSsgPeakEnv;
     // 押してから鳴り始めるまでの間 (秒)。オペレーター 1 本ごと。
     std::array<std::atomic<float>*, Opzx7PrValue::ops> pOpDelay = { nullptr };
 

@@ -134,6 +134,11 @@ namespace EditorGuiText
 		static inline const juce::String kindPcmQuality = "PCM QUALITY";
 		static inline const juce::String kindPcmPlay = "PCM PLAY";
 		static inline const juce::String kindToneNoise = "TONE/NOISE";
+		// FM のオペレーターの波形「PSG/SSG」の区分 (4.5.0)。FORM は TONE/NOISE
+		static inline const juce::String kindSsgOptional = "SSG OPTIONAL";
+		static inline const juce::String kindSsgDuty = "SSG DUTY";
+		static inline const juce::String kindSsgTri = "SSG TRIANGLE/SAW";
+		static inline const juce::String kindSsgNoise = "SSG NOISE";
 		static inline const juce::String kindWtMod = "WT MOD";
 		static inline const juce::String kindWtAmpMod = "WT AMP MOD";
 		static inline const juce::String kindCurve = "CURVE";

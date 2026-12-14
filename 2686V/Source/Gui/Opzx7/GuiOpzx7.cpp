@@ -301,6 +301,7 @@ static std::vector<SelectItem> opzx7WsItems = {
     {.name = "70 [EX038]Cubic Triangle",            .value = 71},
     {.name = "71 [EX039]Inverse Circle",            .value = 72},
     {.name = "72 [EX040]Exponential Spike",         .value = 73},
+    {.name = u8"73 ★★ PSG/SSG",                     .value = 74},
 };
 
 // 音色モードの端折り方 (4.5.0)。値は CPV::Pcm::ToneFit の並び
@@ -456,6 +457,7 @@ GuiOpzx7::GuiOpzx7(const GuiContext& context) :
     colTapParam(context),
     colLfo(context),
     colMask(context),
+    opSsgWave(context),
     mulDetune(context),
     catAmp(context),
     tl(context),
@@ -1522,6 +1524,11 @@ void GuiOpzx7::setup()
     ssgHwEnvOp.setupComponent(colSsgHwEnv.contentCanvas, paramPrefix, tabOrder);
     wtModOp.setupComponent(colMod.contentCanvas, paramPrefix, tabOrder);
 
+    // PSG/SSG (4.5.0)。ほかの波形の設定と同じく WAVE SHAPE のグループに置く。
+    // 値が動いたら WAVE SHAPE のプレビューを描き直す
+    opSsgWave.setupComponent(colWs.contentCanvas, paramPrefix, tabOrder, pluginOf(ctx).defaultToneNoiseParamDir,
+        [this] { updateWsPreview(); });
+
     lfo.setupComponent(colLfo.contentCanvas, paramPrefix, tabOrder);
 
     fix.setupComponent(colKs.contentCanvas, paramPrefix, tabOrder, Opzx7GuiText::Fm::Op::Opzx7FreqTo440, 440);
@@ -2010,6 +2017,10 @@ void GuiOpzx7::fillWsPreview(GuiWavePreview& preview, int opIndex)
         ? loopPointEnable.getToggleState()
         : GuiGraphValues::flag(apvts, code + CPK::lpEnable);
 
+    // PSG/SSG (4.5.0) は FORM やデューティ比で形が変わる。選んでいるときだけ設定を引く
+    const bool isSsg = shape == Opzx7PrValue::ssgIndex;
+    const FmSsgWaveParams ssgParams = isSsg ? GuiComponentOpSsgWave::paramsOf(apvts, code) : FmSsgWaveParams{};
+
     // 波形そのものは処理側が持っている。
     // 波形メモリと PCM は未読込なら空。音源側と同じくサイン波になる。
     // PCM のときだけ P.OF / P.RT で切り出す範囲が変わるので、一緒に渡す。
@@ -2021,7 +2032,8 @@ void GuiOpzx7::fillWsPreview(GuiWavePreview& preview, int opIndex)
             pluginOf(ctx).opzx7PcmBuffers[opIndex],
             offset,
             ratio,
-            pluginOf(ctx).getSampleRate()),
+            pluginOf(ctx).getSampleRate(),
+            isSsg ? &ssgParams : nullptr),
         true);
 
     // 同じ枠が波形メモリとオーディオファイルの両方を映すので、
@@ -2364,6 +2376,7 @@ void GuiOpzx7::rebind(int opIndex)
     opTapParam.rebind(code);
     ssgHwEnvOp.rebind(code);
     wtModOp.rebind(code);
+    opSsgWave.rebind(code);
     lfo.rebind(code);
     fix.rebind(code);
 
@@ -2679,7 +2692,14 @@ void GuiOpzx7::layoutOpPanel(juce::Rectangle<int> area)
         opTapParam.layoutComponent(rect);
         });
 
-    layoutCol(colWs, true, [&](juce::Rectangle<int>& rect) { layoutOpWsCat(rect, selectedWs); });
+    layoutCol(colWs, true, [&](juce::Rectangle<int>& rect) {
+        layoutOpWsCat(rect, selectedWs);
+
+        // PSG/SSG (4.5.0) を選んでいるときだけ、SSG の区分を WAVE SHAPE の区分に続けて並べる。
+        // PCM・WT の設定と同じく、WAVE SHAPE の区分を畳んだら一緒に隠す。
+        // DUTY と TRIANGLE / SAW は FORM で出し分ける。PSG/SSG へ切り替えたときは区分を閉じる
+        opSsgWave.layoutComponent(rect, selectedWs == Opzx7PrValue::ssgIndex, catWaveShape.isDetailVisible());
+        });
 
     layoutCol(colSsgHwEnv, shown(SimpleView::SsgHwAmpEnv), [&](juce::Rectangle<int>& rect) {
         ssgHwEnvOp.setCategoryVisible(true);
@@ -4325,6 +4345,7 @@ void GuiOpzx7::readOpParams(int opIndex, const Io::ParamReader& r) {
     opTapParam.readParams(r, "tapParam");
     ssgHwEnvOp.readParams(r, "ssgHwEnv");
     wtModOp.readParams(r, "wtMod");
+    opSsgWave.readParams(r);
 }
 
 void GuiOpzx7::writeOpParams(int opIndex, Io::ParamWriter& w) {
@@ -4410,6 +4431,7 @@ void GuiOpzx7::writeOpParams(int opIndex, Io::ParamWriter& w) {
     opTapParam.writeParams(w, "tapParam");
     ssgHwEnvOp.writeParams(w, "ssgHwEnv");
     wtModOp.writeParams(w, "wtMod");
+    opSsgWave.writeParams(w);
 }
 
 // 3.0.0 より前の形式を読む。移行のときに当時の読み手ごと書き換えて

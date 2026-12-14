@@ -118,6 +118,12 @@ namespace Io
 		static inline const juce::String PcmPlayParam = "pcmPlay";
 		static inline const juce::String ToneNoiseParam = "toneNoise";
 
+		// FM のオペレーターの波形「PSG/SSG」の区分 (4.5.0)。FORM は ToneNoiseParam
+		static inline const juce::String SsgOptionalParam = "ssgOptional";
+		static inline const juce::String SsgDutyParam = "ssgDuty";
+		static inline const juce::String SsgTriParam = "ssgTri";
+		static inline const juce::String SsgNoiseParam = "ssgNoise";
+
 		static inline const juce::String ColorSetting = "ccolor";
 	};
 
@@ -170,6 +176,10 @@ namespace Io
 		static inline const juce::String PcmQualityParam = "*.pcmQuality.json;*.pcmQuality.yaml;*.pcmQuality";
 		static inline const juce::String PcmPlayParam = "*.pcmPlay.json;*.pcmPlay.yaml;*.pcmPlay";
 		static inline const juce::String ToneNoiseParam = "*.toneNoise.json;*.toneNoise.yaml;*.toneNoise";
+		static inline const juce::String SsgOptionalParam = "*.ssgOptional.json;*.ssgOptional.yaml;*.ssgOptional";
+		static inline const juce::String SsgDutyParam = "*.ssgDuty.json;*.ssgDuty.yaml;*.ssgDuty";
+		static inline const juce::String SsgTriParam = "*.ssgTri.json;*.ssgTri.yaml;*.ssgTri";
+		static inline const juce::String SsgNoiseParam = "*.ssgNoise.json;*.ssgNoise.yaml;*.ssgNoise";
 		static inline const juce::String ColorSetting = "*.ccolor.json;*.ccolor.yaml;*.ccolor";
 	};
 

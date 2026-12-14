@@ -16,6 +16,7 @@
 #include "Shared/Effect/Envelope/Amp/SsgHw/EnvSsgHw.h"
 #include "Shared/Generator/WtMod/GenWtAmpModulator.h"
 #include "Shared/Generator/WtMod/GenWtModulator.h"
+#include "../../../Core/Fm/FmSsgWave.h"
 
 // グローバル LFO の倍率 (4.5.0)。8 つのオペレーターが同じ pow をそれぞれ解いていたのを、
 // コアがサンプルごとに 1 回だけ解いて渡す。式は以前オペレーターが解いていたものと同じ
@@ -40,6 +41,9 @@ public:
 	void prepare(int opIndex, double sampleRate);
 	void setSampleRate(double sampleRate) override;
 	void setParameters(const Opzx7OpParams& params, float feedback);
+
+	// 波形「PSG/SSG」(4.5.0) の設定だけを入れる。波形のプレビューで使う
+	void setSsgWaveParameters(const FmSsgWaveParams& params);
 
 	// SETTINGS の「FM のレートと DT を実機の値にする」(4.5.0)。レートを実機の値にする
 	void setHardwareValues(bool on) { m_ampAdsr.setHardwareRates(on); }
@@ -109,6 +113,9 @@ private:
 	// オペレーターごとにも 1 つずつ持つ。両方を同時に掛けられる。
 	SsgHwEnv m_ssgHwEnv;
 	WtModulator m_wtMod;
+
+	// WS が PSG/SSG のときの波形 (4.5.0)。SSG チャンネルと同じ作り方をオペレーターごとに持つ
+	FmSsgWave m_ssgWave;
 
 	// OPZX7 の外部 PCM データ用
 	std::vector<float>* m_pcmBuffer = nullptr;

@@ -14,6 +14,7 @@
 #include "./ProcessorPattern.h"
 
 #include "Shared/Core/Synth/CommonParams.h"
+#include "Shared/Core/Fm/FmSsgWaveParams.h"
 #include "Shared/Effect/Envelope/Amp/OplAdsr/EnvOplAdsrParams.h"
 #include "Shared/Effect/Envelope/Amp/FmRgAdddr/EnvFmRgAdddrParams.h"
 #include "Shared/Effect/Envelope/Amp/FmRgAdssr/EnvFmRgAdssrParams.h"
@@ -675,6 +676,16 @@ namespace PrHelper {
 		ptPtrs.pan = apvts.getRawParameterValue(prefix + CPK::pan);
 		ptPtrs.noteNumber = apvts.getRawParameterValue(prefix + CPK::note);
 		ptPtrs.isOneShot = apvts.getRawParameterValue(prefix + CPK::oneShot);
+	}
+
+	// FM のオペレーターの波形「PSG/SSG」 (4.5.0)。DUTY / PEAK RATIO ENV は ValueEnv で別に組む
+	static inline void setupOpSsgWavePtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsFmSsgWave& ptPtrs){
+		ptPtrs.waveform = apvts.getRawParameterValue(prefix + CPK::ssgWaveform);
+		setupWaveHoldPtrs(apvts, prefix, ptPtrs.hold);
+		setupToneNoise(apvts, prefix, ptPtrs.tn);
+		setupSsgDuty(apvts, prefix, ptPtrs.duty);
+		setupSsgTri(apvts, prefix, ptPtrs.tri);
+		setupSsgNoise(apvts, prefix, ptPtrs.noise);
 	}
 
 	static inline void setupSsgBasicPtrs(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, PrPtrsSsgBasic& ptPtrs){
@@ -1400,6 +1411,16 @@ namespace PrHelper {
 		params.pan = PrHelper::getFloat(ptPtrs.pan);
 		params.noteNumber = PrHelper::getInt(ptPtrs.noteNumber);
 		params.isOneShot = PrHelper::getBool(ptPtrs.isOneShot);
+	}
+
+	// FM のオペレーターの波形「PSG/SSG」 (4.5.0)
+	static inline void applyOpSsgWave(PrPtrsFmSsgWave& ptPtrs, FmSsgWaveParams& params){
+		params.waveform = PrHelper::getInt(ptPtrs.waveform);
+		applyWaveHold(ptPtrs.hold, params.hold);
+		applyToneNoise(ptPtrs.tn, params.tn);
+		applySsgDuty(ptPtrs.duty, params.duty);
+		applySsgTri(ptPtrs.tri, params.tri);
+		applySsgNoise(ptPtrs.noise, params.noise);
 	}
 
 	static inline void applySsgBasic(PrPtrsSsgBasic& ptPtrs, SsgParams& params){
@@ -4529,6 +4550,16 @@ namespace PrHelper {
 			prefixName + CPN::SsgNoise::moreFc,
 			CPV::SsgNoise::MoreFc::initial
 		); // More Real FC
+	}
+
+	// FM のオペレーターの波形「PSG/SSG」 (4.5.0)。SSG チャンネルと同じキーをオペレーターの頭の下へ置く。
+	// OPTIONAL の SPEED はオペレーターの SPEED を使い、DUTY / PEAK RATIO ENV は ValueEnv で別に足す
+	static inline void addOpSsgWaveParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName) {
+		PrHelper::addSsgBasicParameters(layout, prefix, prefixName + " SSG");
+		PrHelper::addTnParameters(layout, prefix, prefixName + " SSG");
+		PrHelper::addSsgDutyParameters(layout, prefix, prefixName + " SSG");
+		PrHelper::addSsgTriParameters(layout, prefix, prefixName + " SSG");
+		PrHelper::addSsgNoiseParameters(layout, prefix, prefixName + " SSG");
 	}
 
 	static inline void addSsgHwEnvParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName) {

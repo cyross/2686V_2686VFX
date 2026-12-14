@@ -1,5 +1,7 @@
 ﻿#include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include "Shared/Gui/Components/WavePreview/WavePreviewSource.h"
@@ -7,6 +9,7 @@
 #include "Shared/Core/Synth/CommonParams.h"
 #include "Shared/Generator/Fds/GenFdsModTable.h"
 #include "Shared/Processor/Opzx7/ProcessorOpzx7Values.h"
+#include "Shared/Core/Fm/FmSsgWaveParams.h"
 
 // ============================================================================
 // 波形プレビューの折れ線
@@ -173,8 +176,8 @@ TEST_CASE("Opzx7 WS preview draws every waveform")
     // 波形メモリ / PCM は読み込んでいない状態
     std::vector<float> empty;
 
-    // 73 種すべてを一巡させる。番号を足したときに落ちないよう上限も見る。
-    constexpr int wsCount = 73;
+    // すべてを一巡させる。番号を足したときに落ちないよう上限も見る。
+    constexpr int wsCount = Opzx7PrValue::waveShapes;
 
     for (int ws = 0; ws < wsCount; ++ws) {
         CAPTURE(ws);
@@ -190,6 +193,49 @@ TEST_CASE("Opzx7 WS preview draws every waveform")
             CHECK(std::isfinite(x));
         }
     }
+}
+
+// PSG/SSG (4.5.0) は SSG チャンネルの FORM とデューティ比で形が決まる
+TEST_CASE("Opzx7 WS preview draws PSG/SSG from its settings")
+{
+    std::vector<float> empty;
+
+    auto highRatio = [](const std::vector<float>& v) {
+        int high = 0;
+
+        for (float x : v) if (x > 0.0f) ++high;
+
+        return (float)high / (float)v.size();
+        };
+
+    FmSsgWaveParams ssg;
+
+    // Pulse / RATIO 25%
+    ssg.waveform = 0;
+    ssg.duty.mode = 1;
+    ssg.duty.var = 0.25f;
+
+    const auto pulse = WavePreviewSource::opzx7Ws(Opzx7PrValue::ssgIndex, empty, empty, empty, 0.0f, 1.0f, 44100.0, &ssg);
+
+    REQUIRE(pulse.size() == (size_t)WavePreviewSource::points);
+    CHECK(std::abs(highRatio(pulse) - 0.25f) < 0.02f);
+
+    // Invert Phrase で上下の割合が入れ替わる
+    ssg.duty.invert = true;
+
+    const auto inverted = WavePreviewSource::opzx7Ws(Opzx7PrValue::ssgIndex, empty, empty, empty, 0.0f, 1.0f, 44100.0, &ssg);
+
+    CHECK(std::abs(highRatio(inverted) - 0.75f) < 0.02f);
+
+    // Triangle / Saw は PEAK で頂点が動く。0.5 なら三角波で、まん中が一番高い
+    ssg.waveform = 1;
+    ssg.tri.peak = 0.5f;
+
+    const auto tri = WavePreviewSource::opzx7Ws(Opzx7PrValue::ssgIndex, empty, empty, empty, 0.0f, 1.0f, 44100.0, &ssg);
+    const auto peakAt = std::max_element(tri.begin(), tri.end()) - tri.begin();
+
+    CHECK(std::abs((int)peakAt - WavePreviewSource::points / 2) <= 2);
+    CHECK(hasSwing(tri));
 }
 
 TEST_CASE("Opzx7 WS preview follows the loaded wave memory")
