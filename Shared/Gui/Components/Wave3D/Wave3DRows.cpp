@@ -3,10 +3,41 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 #include "./Wave3DMath.h"
 #include "./Wave3DPaint.h"
 #include "Shared/Core/Editor/EditorWave3DText.h"
+#include "Shared/Core/Gui/GuiColor.h"
+
+// ---------------------------------------------------------------------------
+// 「描画」の選択肢
+// ---------------------------------------------------------------------------
+void addWave3DStyleItems(juce::ComboBox& box)
+{
+	box.addItem(EditorGuiText::Wave3D::style2D, 1);
+	box.addItem(EditorGuiText::Wave3D::modeWaterfall, 2);
+	box.addItem(EditorGuiText::Wave3D::styleCyclesAmplitude, 3);
+	box.addItem(EditorGuiText::Wave3D::styleCyclesFrequency, 4);
+}
+
+int wave3DStyleBoxWidth(juce::ComboBox& box, int minimum)
+{
+	const auto font = box.getLookAndFeel().getComboBoxFont(box);
+
+	int widest = 0;
+
+	for (int i = 0; i < box.getNumItems(); ++i)
+		widest = juce::jmax(widest, juce::GlyphArrangement::getStringWidthInt(font, box.getItemText(i)));
+
+	// 字の左の余白と、右の矢印のぶん
+	return juce::jmax(minimum, widest + 44);
+}
+
+juce::Colour wave3DPreviewLine(Wave3DStyle style)
+{
+	return style == Wave3DStyle::harmonics ? GuiColor::Wave3D::PreviewFrequencyLine.get() : GuiColor::Wave3D::PreviewLine.get();
+}
 
 // ---------------------------------------------------------------------------
 // 1 段を作る
@@ -104,9 +135,97 @@ std::vector<float> Wave3DRowMaker::cycles(const GenWaveRender::Wave& wave, doubl
 	return row.empty() ? flat : row;
 }
 
+double Wave3DRowMaker::harmonicTopHz(const GenWaveRender::Wave& wave, int harmonicCount)
+{
+	const double nyquist = wave.sampleRate * 0.5;
+
+	if (wave.noteHz <= 0.0) return nyquist;
+
+	return juce::jmin(nyquist, wave.noteHz * (double)juce::jmax(1, harmonicCount));
+}
+
+std::vector<float> Wave3DRowMaker::harmonics(const GenWaveRender::Wave& wave, double end, int harmonicCount, int columns)
+{
+	gatherMid(wave, (int)std::lround(end), fftSize);
+
+	for (int i = 0; i < fftSize; ++i) m_fftData[(size_t)i] = m_samples[(size_t)i] * m_window[(size_t)i];
+
+	std::fill(m_fftData.begin() + fftSize, m_fftData.end(), 0.0f);
+
+	m_fft.performFrequencyOnlyForwardTransform(m_fftData.data(), true);
+
+	// 正弦波の振幅がそのまま読めるようにする (ウォーターフォールと同じ)
+	const float scale = 4.0f / (float)fftSize;
+	const int bins = fftSize / 2;
+
+	for (int i = 0; i < bins; ++i) m_fftData[(size_t)i] *= scale;
+
+	return Wave3DMath::spectrumRowLinear(m_fftData.data(), bins, wave.sampleRate, fftSize, columns, harmonicTopHz(wave, harmonicCount));
+}
+
 // ---------------------------------------------------------------------------
 // 枠 1 つぶんの段
 // ---------------------------------------------------------------------------
+int Wave3DRows::harmonicsFor(int cycleCount)
+{
+	if (cycleCount <= 1) return 8;
+	if (cycleCount <= 2) return 16;
+	if (cycleCount <= 5) return 32;
+
+	return 64;
+}
+
+bool Wave3DRows::hitTest(juce::Rectangle<int> area, int topInset, Wave3DStyle style, float zoom, juce::Point<float> point,
+	float& position, float& value, float tolerance) const
+{
+	if (style == Wave3DStyle::flat || m_rows.empty() || area.isEmpty()) return false;
+
+	// paint と同じ面に写す
+	const bool bipolar = isBipolar(style);
+	const auto plot = area.toFloat().reduced(3.0f).withTrimmedTop((float)topInset);
+	const auto frame = Wave3DPaint::makeCompactFrame(plot, bipolar);
+	const float scale = bipolar ? zoom : 1.0f;
+	const float last = (float)juce::jmax(1, rowCount - 1);
+
+	// 手前の段から見ていく。それまでの段のいちばん上より下は、手前の段に隠れている
+	float horizon = std::numeric_limits<float>::max();
+
+	const int n = juce::jmin((int)m_rows.size(), rowCount);
+
+	for (int k = 0; k < n; ++k)
+	{
+		const auto& values = m_rows[(size_t)k];
+		const int count = (int)values.size();
+
+		if (count < 2) continue;
+
+		const float depth = (float)k / last;
+		const float x0 = frame.at(depth, 0.0f, 0.0f).x;
+		const float x1 = frame.at(depth, 1.0f, 0.0f).x;
+
+		if (point.x < x0 || point.x > x1 || x1 <= x0) continue;
+
+		const float at = (point.x - x0) / (x1 - x0);
+		const float index = at * (float)(count - 1);
+		const int i0 = juce::jlimit(0, count - 2, (int)index);
+		const float t = index - (float)i0;
+		const float raw = values[(size_t)i0] + (values[(size_t)i0 + 1] - values[(size_t)i0]) * t;
+		const float y = frame.at(depth, 0.0f, raw * scale).y;
+
+		if (y <= horizon + 0.5f && std::abs(y - point.y) <= tolerance)
+		{
+			position = at;
+			value = raw;
+
+			return true;
+		}
+
+		horizon = juce::jmin(horizon, y);
+	}
+
+	return false;
+}
+
 void Wave3DRows::clear()
 {
 	m_key = {};
@@ -168,6 +287,7 @@ const std::vector<std::vector<float>>& Wave3DRows::update(Wave3DRowMaker& maker,
 			const double at = (double)k * step;
 
 			auto row = style == Wave3DStyle::waterfall ? maker.waterfall(wave, at, points)
+				: style == Wave3DStyle::harmonics ? maker.harmonics(wave, at, harmonicsFor(cycleCount), points)
 				: maker.cycles(wave, at, cycleCount, points);
 
 			found = m_cache.emplace(k, std::move(row)).first;
@@ -188,7 +308,7 @@ void Wave3DRows::paint(juce::Graphics& g, juce::Rectangle<int> area, int topInse
 	const float scale = juce::jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
 	const int width = juce::roundToInt((float)area.getWidth() * scale);
 	const int height = juce::roundToInt((float)area.getHeight() * scale);
-	const bool bipolar = (style == Wave3DStyle::cycles);
+	const bool bipolar = isBipolar(style);
 
 	// 動かない絵 (床と字)。変われば、段まで描いた絵も作り直す
 	const StaticKey staticKey{ width, height, topInset, bipolar, axis.getARGB(), text.getARGB(), depthLabel() };

@@ -89,6 +89,28 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - While playing, the build-process preview now redraws only from the playback row down (the views). Even in 2D, combo boxes and other controls respond more readily during playback
   - Every plugin except 2686VFX
   - To fit "Draw" into the file browser's make/show row, the tempo and key sliders and the display-zoom box were narrowed a little
+- **Added "3D scope (frequency)" to the Draw choices of the build-process preview and the file browser**
+  - A view for reading the frequency and harmonic distribution (which multiples of the fundamental are strong) as the sound is built. It looks like the 3D scope, with frequency on the horizontal axis
+  - The horizontal axis is linear, from 0 Hz up to a multiple of the fundamental (the pitch of the played key), so the harmonics are evenly spaced. "View cycles" ("Cycles" in the file browser) 1, 2, 5 and 10 show up to the 8th, 16th, 32nd and 64th harmonic. Past the limit of the made waveform (8 kHz) it stops at that limit. Sounds with no pitch (RHYTHM) show 0 Hz to the limit
+  - The vertical axis is the level (-90 to 0 dB), made with an FFT like the waterfall
+  - The former "3D scope" is now called "3D scope (amplitude)". The "3D scope" of the 3D waveform view window keeps its name
+  - The Draw combo box is wider, so "3D scope (frequency)" fits
+  - The line is a whitish yellow, changeable in COLORS as Wave3D.PreviewFrequencyLine
+  - The choice is saved in the settings file (`stageDrawStyle` / `browserDrawStyle` value 3). The new choice was added at the end, so earlier choices are unchanged
+  - The test (`Wave3DTest`) now checks that the harmonics stand at evenly spaced positions and that "View cycles" changes how many are shown
+  - All plugins except 2686VFX
+- **The build-process preview now shows the value under the cursor when it is on a drawn line**
+  - In 2D, waterfall, 3D scope (amplitude) and 3D scope (frequency) alike, a tag appears above and to the right of the cursor when it is on a drawn line (within 3.5 pixels)
+  - The waterfall and 3D scope (frequency) show the frequency and level (dB), and 3D scope (frequency) also the multiple of the fundamental. 2D and 3D scope (amplitude) show the amplitude (before the display zoom). When 2D overlays L / R, the tag says which line. The time is not shown
+  - In 3D, parts hidden behind nearer rows are not picked up
+  - The tag colours can be changed in COLORS as Wave3D.HoverBg / HoverBorder / HoverText
+  - The test (`Wave3DTest`) now checks that a value can be read from a point on a line, and that moving the cursor over the preview shows the tag
+  - All plugins except 2686VFX
+- **Fix: the time ticks of the 3D waveform view sometimes moved**
+  - The depth ticks of the waterfall and 3D scope (-0.5 s, -1.0 s, -1.5 s) were put on the row whose capture time was nearest. Rows are captured by a timer whose interval wobbles a little, so whenever the nearest row changed, the tick jumped by one row
+  - The ticks are now placed from the average speed of all the rows shown (rows per second). When the screen is busy and the rows spread out, they still land at about the right place
+  - The test (`Wave3DTest`) now checks that the ticks stay put when the row interval wobbles
+  - All plugins except 2686VFX
 - **Added 240 to the FPS choices of the build-process preview and the file browser**
   - The choices are 15 / 30 / 60 / 120 / 240
 - **Added "HEADROOM" to the on/off switches of the build-process preview**

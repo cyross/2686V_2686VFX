@@ -38,7 +38,10 @@
 //
 // 描画 (4.5.0)。FPS の右のコンボボックスで、枠の描き方を 2D・ウォーターフォール・3D オシロ
 // から選ぶ (全部の枠に効く)。3D は再生している位置から前へ、1/30 秒おきの段を奥へ並べる
-// (Wave3DRows)。
+// (Wave3DRows)。「3D オシロ (周波数)」は、基音の何倍かまでの周波数ごとの強さを線形の横軸で並べる。
+//
+// 線の上にカーソルを置くと、その点の値を札で出す (4.5.0)。周波数の描き方 (ウォーターフォール・
+// 3D オシロ (周波数)) は周波数と強さ、ほかは振幅。時間は出さない。
 class GuiStageWave : public juce::Component, private juce::Timer, private juce::ScrollBar::Listener
 {
 public:
@@ -171,6 +174,11 @@ public:
 	void mouseDrag(const juce::MouseEvent& event) override;
 	void mouseUp(const juce::MouseEvent& event) override;
 	void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
+	void mouseMove(const juce::MouseEvent& event) override;
+	void mouseExit(const juce::MouseEvent& event) override;
+
+	// いま出している値の札の字 (無ければ空。テスト用。4.5.0)
+	const juce::String& hoverText() const { return m_hoverText; }
 
 private:
 	GuiContext ctx;
@@ -231,6 +239,17 @@ private:
 	std::array<std::array<Wave3DRows, StageProbe::maxOps>, 3> m_rows3d;
 
 	void clearRows3d();
+
+	// カーソルの位置と、そこで拾った値の札 (paint で決める。4.5.0)
+	juce::Point<int> m_hover;
+	bool m_hoverOn = false;
+	juce::String m_hoverText;
+
+	// 枠 1 つの線の上にカーソルがあれば、値の札の字を返す (無ければ空)
+	juce::String hoverValue(juce::Rectangle<int> inner, const GenWaveRender::Wave& wave, bool stereo, int start, int window,
+		Wave3DStyle style, const Wave3DRows& rows, int cycles) const;
+
+	void drawHover(juce::Graphics& g) const;
 
 	Wave3DStyle drawStyle() const { return wave3DStyleFromIndex(ctx.audioProcessor.stageDrawStyle); }
 

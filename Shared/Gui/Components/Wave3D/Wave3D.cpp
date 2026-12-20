@@ -460,6 +460,50 @@ void GuiWave3D::paintWavetable(juce::Graphics& g)
 		: EditorGuiText::Wave3D::emptySlots.get(), info, juce::Justification::centredRight, false);
 }
 
+float GuiWave3D::tickDepth(const std::deque<double>& rowTimes, double seconds)
+{
+	const double last = (double)(historyRows - 1);
+
+	// 決めた速さどおりの位置
+	double rowsPerSecond = (double)framesPerSecond;
+
+	// いちばん近い段へ付けると、段を作る間隔の揺れで最寄りの段が入れ替わるたびに 1 段ぶん跳ねる。
+	// 並んでいる段全体の平均の速さを使えば、揺れは段の数だけならされる。両端の 2 段だけで決めると
+	// 端の段の揺れがそのまま出るので、全部の段の (経った時間, 何段目か) に最小二乗で直線を引き、
+	// その傾きを速さにする
+	if (rowTimes.size() >= 2)
+	{
+		const double n = (double)rowTimes.size();
+
+		double meanAge = 0.0;
+		double meanIndex = 0.0;
+
+		for (size_t k = 0; k < rowTimes.size(); ++k)
+		{
+			meanAge += (rowTimes.front() - rowTimes[k]) / 1000.0;
+			meanIndex += (double)k;
+		}
+
+		meanAge /= n;
+		meanIndex /= n;
+
+		double covariance = 0.0;
+		double variance = 0.0;
+
+		for (size_t k = 0; k < rowTimes.size(); ++k)
+		{
+			const double age = (rowTimes.front() - rowTimes[k]) / 1000.0 - meanAge;
+
+			covariance += age * ((double)k - meanIndex);
+			variance += age * age;
+		}
+
+		if (variance > 0.0 && covariance > 0.0) rowsPerSecond = covariance / variance;
+	}
+
+	return juce::jlimit(0.0f, 1.0f, (float)(seconds * rowsPerSecond / last));
+}
+
 void GuiWave3D::paintHistory(juce::Graphics& g)
 {
 	const bool bipolar = (m_mode == Mode::cycles);
@@ -483,7 +527,7 @@ void GuiWave3D::paintHistory(juce::Graphics& g)
 
 	drawAxes(g, frame);
 
-	// 時間の目盛り。段を作った時刻から、0.5 秒おきにいちばん近い段へ付ける
+	// 時間の目盛り。0.5 秒おきに、段の平均の速さから決めた奥行きへ付ける (tickDepth)
 	std::vector<std::pair<float, juce::String>> ticks;
 
 	const double span = (double)(historyRows - 1) / (double)framesPerSecond;
@@ -494,29 +538,7 @@ void GuiWave3D::paintHistory(juce::Graphics& g)
 
 	for (double t = 0.0; t <= span + 1.0e-6; t += 0.5)
 	{
-		float depth = (float)(t / span);
-
-		if (m_rowTimes.size() >= 2)
-		{
-			int nearest = -1;
-			double best = 1.0e9;
-
-			for (int k = 0; k < (int)m_rowTimes.size(); ++k)
-			{
-				const double age = (m_rowTimes.front() - m_rowTimes[(size_t)k]) / 1000.0;
-
-				if (std::abs(age - t) < best)
-				{
-					best = std::abs(age - t);
-					nearest = k;
-				}
-			}
-
-			// 実際の段が足りない (開いたばかり) ときは、決めた速さどおりの位置に置く
-			if (nearest >= 0 && best < 0.1) depth = (float)nearest / (float)(historyRows - 1);
-		}
-
-		depth = juce::jlimit(0.0f, 1.0f, depth);
+		const float depth = tickDepth(m_rowTimes, t);
 
 		if (lastDepth >= 0.0f && depth - lastDepth < minTickGap) continue;
 

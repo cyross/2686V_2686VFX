@@ -10,6 +10,7 @@
 #include "Shared/Gui/Components/GenWave/GenWave.h"
 #include "Shared/Gui/Components/Wave3D/Wave3D.h"
 #include "Shared/Gui/Components/Wave3D/Wave3DMath.h"
+#include "Shared/Gui/Components/Wave3D/Wave3DPaint.h"
 #include "Shared/Gui/Components/Wave3D/Wave3DRows.h"
 #include "Shared/Gui/Components/Wave3D/Wave3DTable.h"
 #include "Shared/Core/Processor/ProcessorKeys.h"
@@ -54,6 +55,30 @@ namespace
 		return wave;
 	}
 
+	// 枠の段の上でカーソルを動かし、値の札が出たところの字を集める (4.5.0)。
+	// x を決め、y を上から 3 画素ずつ動かして描く (線から 3.5 画素までは拾うので、どの線も通る)
+	std::vector<juce::String> hoverTexts(GuiStageWave& stage, int x, int fromY, int toY)
+	{
+		std::vector<juce::String> found;
+		juce::Image image(juce::Image::ARGB, stage.getWidth(), stage.getHeight(), true);
+
+		for (int y = fromY; y < toY; y += 3)
+		{
+			const juce::Point<float> p((float)x, (float)y);
+			const auto now = juce::Time::getCurrentTime();
+
+			stage.mouseMove(juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), p, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+				&stage, &stage, now, p, now, 0, false));
+
+			juce::Graphics g(image);
+			stage.paintEntireComponent(g, true);
+
+			if (stage.hoverText().isNotEmpty()) found.push_back(stage.hoverText());
+		}
+
+		return found;
+	}
+
 	template <typename T>
 	void findAllInto(juce::Component& root, const std::function<bool(T&)>& match, std::vector<T*>& out)
 	{
@@ -80,7 +105,8 @@ namespace
 
 		findAllInto<juce::ComboBox>(root, [](juce::ComboBox& b) {
 			return b.getNumItems() == wave3DStyleCount && b.getItemText(0) == EditorGuiText::Wave3D::style2D.get()
-				&& b.getItemText(2) == EditorGuiText::Wave3D::modeCycles.get();
+				&& b.getItemText(2) == EditorGuiText::Wave3D::styleCyclesAmplitude.get()
+				&& b.getItemText(3) == EditorGuiText::Wave3D::styleCyclesFrequency.get();
 		}, out);
 
 		return out;
@@ -490,6 +516,185 @@ TEST_CASE("3D 波形表示: 作った波形から、今から前へ 1/30 秒お�
 	CHECK(rows.renderCount() == 3);
 }
 
+TEST_CASE("3D 波形表示: 線形の周波数の列は 0Hz〜上限を等間隔に並べ、倍音が等間隔の位置に立つ (4.5.0)")
+{
+	constexpr double rate = 16000.0;
+	constexpr int fftSize = 2048;
+	constexpr int columns = 129;
+	constexpr double topHz = 1600.0;
+
+	std::vector<float> magnitudes(fftSize / 2, 0.0f);
+
+	// 200Hz (0dB) と 600Hz (-20dB)
+	magnitudes[(size_t)std::lround(200.0 * fftSize / rate)] = 1.0f;
+	magnitudes[(size_t)std::lround(600.0 * fftSize / rate)] = 0.1f;
+
+	const auto row = Wave3DMath::spectrumRowLinear(magnitudes.data(), (int)magnitudes.size(), rate, fftSize, columns, topHz);
+
+	REQUIRE(row.size() == (size_t)columns);
+
+	// 列 c は topHz × c / (columns - 1)。200Hz は 1/8、600Hz は 3/8 のところ
+	const auto column = [&](double hz) { return (size_t)std::lround(hz / topHz * (columns - 1)); };
+
+	CHECK(row[column(200.0)] == doctest::Approx(1.0f).epsilon(0.01));
+	CHECK(Wave3DMath::levelToDb(row[column(600.0)]) == doctest::Approx(-20.0f).epsilon(0.02));
+	CHECK(row[column(400.0)] == 0.0f);
+
+	// 対数の軸の逆
+	CHECK(Wave3DMath::positionToFrequency(Wave3DMath::frequencyToPosition(1000.0)) == doctest::Approx(1000.0).epsilon(0.001));
+}
+
+TEST_CASE("3D 波形表示: 3D オシロ (周波数) は基音の何倍かまでを線形に並べ、表示周期で何倍までかが変わる (4.5.0)")
+{
+	constexpr int points = 129;
+
+	// 220Hz と、その 3 倍 (660Hz) を半分の大きさで
+	auto wave = madeSine(220.0, 1.0, 220.0);
+	const auto third = sine(660.0, wave.sampleRate, (int)wave.size(), 0.4f);
+
+	for (size_t i = 0; i < wave.size(); ++i) wave.left[i] = wave.right[i] = wave.left[i] + third[i];
+
+	CHECK(Wave3DRows::harmonicsFor(1) == 8);
+	CHECK(Wave3DRows::harmonicsFor(2) == 16);
+	CHECK(Wave3DRows::harmonicsFor(5) == 32);
+	CHECK(Wave3DRows::harmonicsFor(10) == 64);
+
+	// 右端は基音の 8 倍。持っている音の上限を超えるなら、その上限
+	CHECK(Wave3DRowMaker::harmonicTopHz(wave, 8) == doctest::Approx(1760.0));
+	CHECK(Wave3DRowMaker::harmonicTopHz(wave, 64) == doctest::Approx(wave.sampleRate * 0.5));
+
+	// 高さの無い音は上限まで
+	auto unknown = wave;
+	unknown.noteHz = 0.0;
+	CHECK(Wave3DRowMaker::harmonicTopHz(unknown, 8) == doctest::Approx(wave.sampleRate * 0.5));
+
+	Wave3DRowMaker maker;
+	Wave3DRows rows;
+
+	const auto& front = rows.update(maker, wave, Wave3DStyle::harmonics, wave.size(), 1, points);
+
+	REQUIRE((int)front.size() == Wave3DRows::rowCount);
+
+	const auto& row = front.front();
+
+	REQUIRE((int)row.size() == points);
+
+	// 1 倍は 1/8、3 倍は 3/8 のところに立ち、2 倍 (2/8) は低い
+	const auto at = [&](double multiple) { return row[(size_t)std::lround(multiple / 8.0 * (points - 1))]; };
+
+	CHECK(at(1.0) > at(2.0) + 0.3f);
+	CHECK(at(3.0) > at(2.0) + 0.3f);
+	CHECK(at(1.0) > at(3.0));
+
+	// 表示周期を変えれば、何倍までかが変わり、作り直す (16 倍なら 1 倍は 1/16)
+	const auto& wide = rows.update(maker, wave, Wave3DStyle::harmonics, wave.size(), 2, points);
+
+	REQUIRE(!wide.empty());
+	CHECK(wide.front()[(size_t)std::lround(1.0 / 16.0 * (points - 1))] > wide.front()[(size_t)std::lround(1.5 / 16.0 * (points - 1))] + 0.3f);
+
+	// 3D オシロ (周波数) だけ別の色で描く
+	CHECK(wave3DPreviewLine(Wave3DStyle::harmonics) == GuiColor::Wave3D::PreviewFrequencyLine.get());
+	CHECK(wave3DPreviewLine(Wave3DStyle::waterfall) == GuiColor::Wave3D::PreviewLine.get());
+}
+
+TEST_CASE("3D 波形表示: 枠の中の 3D は、線の上の点からその段の横の位置と値を読める (4.5.0)")
+{
+	constexpr int points = 128;
+
+	const auto wave = madeSine(440.0, 2.0, 440.0);
+
+	Wave3DRowMaker maker;
+	Wave3DRows rows;
+
+	const juce::Rectangle<int> area(10, 20, 400, 200);
+	constexpr int topInset = 12;
+
+	for (const auto style : { Wave3DStyle::waterfall, Wave3DStyle::cycles, Wave3DStyle::harmonics })
+	{
+		INFO("style: ", (int)style);
+
+		const auto& made = rows.update(maker, wave, style, wave.size(), 1, points);
+
+		REQUIRE(!made.empty());
+
+		const bool bipolar = Wave3DRows::isBipolar(style);
+		const float zoom = bipolar ? 2.0f : 1.0f;
+		const auto frame = Wave3DPaint::makeCompactFrame(area.toFloat().reduced(3.0f).withTrimmedTop((float)topInset), bipolar);
+
+		// 手前の段の、横 1/4 のところ
+		const auto& row = made.front();
+		const float position = 32.0f / (float)(points - 1);
+		const float value = row[32];
+		const auto onLine = frame.at(0.0f, position, value * (bipolar ? zoom : 1.0f));
+
+		float gotPosition = -1.0f;
+		float gotValue = -1.0f;
+
+		REQUIRE(rows.hitTest(area, topInset, style, zoom, onLine, gotPosition, gotValue));
+		CHECK(gotPosition == doctest::Approx(position).epsilon(0.01));
+		CHECK(gotValue == doctest::Approx(value).epsilon(0.01));
+
+		// 線から離れたところ (面の左上の外) では拾わない
+		CHECK_FALSE(rows.hitTest(area, topInset, style, zoom, { (float)area.getX() + 1.0f, (float)area.getY() + 1.0f }, gotPosition, gotValue));
+	}
+
+	// 2D では拾わない (段が無い)
+	rows.update(maker, wave, Wave3DStyle::flat, wave.size(), 1, points);
+
+	float p = 0.0f, v = 0.0f;
+	CHECK_FALSE(rows.hitTest(area, topInset, Wave3DStyle::flat, 1.0f, area.getCentre().toFloat(), p, v));
+}
+
+TEST_CASE("3D 波形表示: 時間の目盛りは段を作る間隔が揺れても跳ねず、段の平均の速さの位置に付く (4.5.0)")
+{
+	// 1 秒に 30 段の速さで、間隔が ±8ms 揺れる段 (先頭が手前)
+	juce::Random random(1234);
+	std::deque<double> times;
+	double now = 10000.0;
+
+	for (int k = 0; k < GuiWave3D::historyRows; ++k)
+	{
+		times.push_back(now);
+		now -= 1000.0 / 30.0 + (random.nextDouble() - 0.5) * 16.0;
+	}
+
+	const double rowStep = 1.0 / (double)(GuiWave3D::historyRows - 1);
+
+	float previous = GuiWave3D::tickDepth(times, 1.0);
+
+	// 30 段 / 秒なら、1 秒前は 30 段目のあたり
+	CHECK(previous == doctest::Approx(30.0 * rowStep).epsilon(0.03));
+
+	float largestJump = 0.0f;
+
+	// 段を送っていっても、目盛りは 1 段ぶんの 1/4 より動かない (前は 1 段ぶん跳ねていた)
+	double newest = times.front();
+
+	for (int frame = 0; frame < 200; ++frame)
+	{
+		newest += 1000.0 / 30.0 + (random.nextDouble() - 0.5) * 16.0;
+		times.push_front(newest);
+		times.pop_back();
+
+		const float depth = GuiWave3D::tickDepth(times, 1.0);
+
+		largestJump = std::max(largestJump, std::abs(depth - previous));
+		previous = depth;
+	}
+
+	CHECK(largestJump < (float)(rowStep * 0.25));
+
+	// 画面が重くて 1 秒に 15 段しか作れていなければ、1 秒前は 15 段目のあたり
+	std::deque<double> slow;
+
+	for (int k = 0; k < GuiWave3D::historyRows; ++k) slow.push_back(10000.0 - k * (1000.0 / 15.0));
+
+	CHECK(GuiWave3D::tickDepth(slow, 1.0) == doctest::Approx(15.0 * rowStep).epsilon(0.01));
+
+	// 段が 2 つ未満なら、決めた速さどおり
+	CHECK(GuiWave3D::tickDepth({}, 1.0) == doctest::Approx((double)GuiWave3D::framesPerSecond * rowStep).epsilon(0.001));
+}
+
 TEST_CASE("生成過程プレビュー: FPS の右の「描画」で枠を 2D・ウォーターフォール・3D オシロに描き替える (4.5.0)")
 {
 	auto processor = std::make_unique<AudioPlugin2686V>();
@@ -549,7 +754,13 @@ TEST_CASE("生成過程プレビュー: FPS の右の「描画」で枠を 2D・
 	CHECK_FALSE(stage.playbackArea().intersects(fps[0]->getBounds()));
 	CHECK(stage.playbackArea().getBottom() == stage.getHeight());
 
-	const juce::String names[] = { "stage_2d.png", "stage_waterfall.png", "stage_cycles.png" };
+	const juce::String names[] = { "stage_2d.png", "stage_waterfall.png", "stage_cycles.png", "stage_frequency.png" };
+
+	static_assert(std::size(names) == wave3DStyleCount);
+
+	// 「3D オシロ (周波数)」がきれいに収まる幅
+	CHECK(box.getWidth() >= juce::GlyphArrangement::getStringWidthInt(box.getLookAndFeel().getComboBoxFont(box),
+		EditorGuiText::Wave3D::styleCyclesFrequency.get()) + 30);
 
 	for (int id = 1; id <= wave3DStyleCount; ++id)
 	{
@@ -584,13 +795,50 @@ TEST_CASE("生成過程プレビュー: FPS の右の「描画」で枠を 2D・
 		writeSnapshot(image, names[id - 1]);
 	}
 
+	// 線の上にカーソルを置くと値の札が出る。周波数の描き方は周波数と強さ、ほかは振幅 (4.5.0)。
+	// 第 1 段の左から 2 枠目の真ん中を縦になぞる (FM の OP2 か、ほかの音源なら第 3 段も含めて)
+	{
+		const int x = GuiStageWave::margin + stage.currentViewWidth() + GuiStageWave::viewGap + stage.currentViewWidth() / 2;
+		const int fromY = stage.playbackArea().getY();
+		const int toY = stage.getHeight();
+
+		box.setSelectedId(4, juce::sendNotificationSync);
+
+		const auto frequency = hoverTexts(stage, x, fromY, toY);
+
+		REQUIRE_FALSE(frequency.empty());
+		CHECK(frequency.front().contains(EditorGuiText::Wave3D::hoverFrequency.get()));
+		CHECK(frequency.front().contains("dB"));
+		CHECK(frequency.front().contains("Hz"));
+
+		box.setSelectedId(1, juce::sendNotificationSync);
+
+		const auto amplitude = hoverTexts(stage, x, fromY, toY);
+
+		REQUIRE_FALSE(amplitude.empty());
+		CHECK(amplitude.front().contains(EditorGuiText::Wave3D::hoverAmplitude.get()));
+		CHECK_FALSE(amplitude.front().contains("Hz"));
+
+		// 窓の外へ出れば消える
+		stage.mouseExit(juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), {}, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+			&stage, &stage, juce::Time::getCurrentTime(), {}, juce::Time::getCurrentTime(), 0, false));
+
+		juce::Image image(juce::Image::ARGB, stage.getWidth(), stage.getHeight(), true);
+		juce::Graphics g(image);
+		stage.paintEntireComponent(g, true);
+
+		CHECK(stage.hoverText().isEmpty());
+
+		box.setSelectedId(4, juce::sendNotificationSync);
+	}
+
 	// 選んだものは設定ファイルへ保存する値に入り、次に開いたときに映る
 	GuiStageWave reopened(context);
 
 	auto again = drawStyleBoxes(reopened);
 
 	REQUIRE(again.size() == 1);
-	CHECK(again[0]->getText() == EditorGuiText::Wave3D::modeCycles.get());
+	CHECK(again[0]->getText() == EditorGuiText::Wave3D::styleCyclesFrequency.get());
 
 	editor.reset();
 }

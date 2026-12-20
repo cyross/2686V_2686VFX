@@ -58,6 +58,13 @@ public:
 	static constexpr int minHeight = 360;
 
 	explicit GuiWave3D(const GuiContext& context);
+
+	// 時間の目盛り (seconds 秒前) を付ける奥行き (0 = 手前、1 = いちばん奥)。rowTimes は段を作った
+	// 時刻 (ms。先頭が手前)。並んでいる段全体の平均の速さ (1 秒に何段か。全部の段に最小二乗で引いた
+	// 直線の傾き) から決める。段を作る間隔が
+	// 揺れても目盛りは跳ねず、画面が重くて段の間が空いたときも、だいたい正しい段に付く (4.5.0)。
+	// 段が 2 つ未満なら、決めた速さ (framesPerSecond) どおりの位置
+	static float tickDepth(const std::deque<double>& rowTimes, double seconds);
 	~GuiWave3D() override;
 
 	void paint(juce::Graphics& g) override;
