@@ -26,20 +26,35 @@
 // 上げても、段が変わらないコマは作り置きを貼るだけで済む (21 枠 × 24 段の線を
 // コマごとに描くと重い)。
 //
+// 3D オシロ (周波数) (4.5.0) は、ウォーターフォールと同じく周波数ごとの強さを並べるが、
+// 横軸を線形にし、0Hz から基音 (noteHz) の何倍かまでを取る。倍音が等間隔に並ぶので、
+// どの倍音が強いか (倍数の分布) が読みやすい。何倍までかは「表示周期」で選ぶ (harmonicsFor)。
+// 高さの無い音 (RHYTHM) は、持っている音の上限 (サンプリング周波数の半分) まで。
+//
 // 3D オシロの 1 周期は、弾いた音の高さ (noteHz) から決め、2D の窓と同じく波形の
 // 頭から数えた周期の切れ目を頭にする。高さの推定にもゼロ交差にも頼らないので、
 // 倍音の多い音でも形が揺れない。高さの無い音 (RHYTHM) だけは、推定して上がりの
 // ゼロ交差でそろえる。
 
-// 描画の方法。選択肢の並びもこの順
-enum class Wave3DStyle { flat = 0, waterfall = 1, cycles = 2 };
+// 描画の方法。選択肢の並びもこの順。番号は設定に保存するので、足すときは後ろへ
+// (cycles は「3D オシロ (振幅)」、harmonics は 4.5.0 で足した「3D オシロ (周波数)」)
+enum class Wave3DStyle { flat = 0, waterfall = 1, cycles = 2, harmonics = 3 };
 
-inline constexpr int wave3DStyleCount = 3;
+inline constexpr int wave3DStyleCount = 4;
 
 inline Wave3DStyle wave3DStyleFromIndex(int index)
 {
 	return (Wave3DStyle)juce::jlimit(0, wave3DStyleCount - 1, index);
 }
+
+// 「描画」のコンボボックスへ選択肢を並べる (id は番号 + 1)。生成過程プレビューとファイルブラウザーで共通
+void addWave3DStyleItems(juce::ComboBox& box);
+
+// いちばん長い選択肢がきれいに収まる「描画」のコンボボックスの幅 (minimum より狭くはしない)
+int wave3DStyleBoxWidth(juce::ComboBox& box, int minimum);
+
+// 枠の中の 3D の線の色。3D オシロ (周波数) だけは別の色 (Wave3D.PreviewFrequencyLine)
+juce::Colour wave3DPreviewLine(Wave3DStyle style);
 
 // 1 段を作る。FFT と作業場所を持つので、持ち主 (窓・ブラウザー) ごとに 1 つ持つ
 class Wave3DRowMaker
@@ -60,6 +75,13 @@ public:
 	// end までの音から cycleCount 周期を切り出したもの (points 点)。分からなければ平ら
 	std::vector<float> cycles(const GenWaveRender::Wave& wave, double end, int cycleCount, int points);
 
+	// end までの音の、0Hz〜harmonicTopHz の線形の周波数ごとの強さ (0〜1 が columns 個。4.5.0)
+	std::vector<float> harmonics(const GenWaveRender::Wave& wave, double end, int harmonicCount, int columns);
+
+	// 3D オシロ (周波数) の横軸の右端 (Hz)。基音の harmonicCount 倍。高さの無い音や、
+	// 持っている音の上限 (サンプリング周波数の半分) を超えるときは、その上限
+	static double harmonicTopHz(const GenWaveRender::Wave& wave, int harmonicCount);
+
 private:
 	juce::dsp::FFT m_fft{ fftOrder };
 	std::array<float, fftSize> m_window{};
@@ -79,6 +101,19 @@ public:
 	static constexpr int rowsPerSecond = 30;
 
 	static double depthSeconds() { return (double)(rowCount - 1) / (double)rowsPerSecond; }
+
+	// 3D オシロ (周波数) で、横軸に何倍音までを並べるか。「表示周期」の 1・2・5・10 を
+	// 8・16・32・64 倍音にあてる (4.5.0)
+	static int harmonicsFor(int cycleCount);
+
+	// 値を -1〜1 で描くか (3D オシロ (振幅) だけ。ほかは 0〜1)
+	static bool isBipolar(Wave3DStyle style) { return style == Wave3DStyle::cycles; }
+
+	// 描いた線の上に point があれば、その段の横の位置 (0〜1) と値 (表示倍率を掛ける前) を返す。
+	// area・topInset・style・zoom は paint に渡したもの。手前の段に隠れているところは拾わない。
+	// tolerance は線からどれだけ離れていてもよいか (画素。4.5.0)
+	bool hitTest(juce::Rectangle<int> area, int topInset, Wave3DStyle style, float zoom, juce::Point<float> point,
+		float& position, float& value, float tolerance = 3.5f) const;
 
 	// 覚えた段を捨てる。波形を作り直したときに呼ぶ
 	void clear();

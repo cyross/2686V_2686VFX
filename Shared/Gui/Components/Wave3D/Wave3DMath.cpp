@@ -192,6 +192,56 @@ namespace Wave3DMath
 		return out;
 	}
 
+	std::vector<float> spectrumRowLinear(const float* magnitudes, int numMagnitudes, double sampleRate, int fftSize, int columns, double maxHz)
+	{
+		std::vector<float> out((size_t)std::max(0, columns), 0.0f);
+
+		if (magnitudes == nullptr || numMagnitudes <= 1 || sampleRate <= 0.0 || fftSize <= 0 || columns < 2 || maxHz <= 0.0) return out;
+
+		const double binHz = sampleRate / (double)fftSize;
+		const double stepHz = maxHz / (double)(columns - 1);
+
+		for (int c = 0; c < columns; ++c)
+		{
+			const double centre = stepHz * (double)c;
+			const double b0 = std::max(0.0, centre - stepHz * 0.5) / binHz;
+			const double b1 = (centre + stepHz * 0.5) / binHz;
+
+			float magnitude = 0.0f;
+
+			if (b1 - b0 < 1.0)
+			{
+				// 点のまわりが 1 bin より狭い。点の周波数で bin の間を読む
+				const double at = centre / binHz;
+
+				if (at < numMagnitudes - 1) magnitude = readAt(magnitudes, numMagnitudes, at);
+			}
+			else
+			{
+				// 0Hz (直流) の bin は読まない。音の形とは関係ないずれなので
+				const int from = std::max(1, (int)std::ceil(b0));
+				const int to = std::min(numMagnitudes - 1, (int)std::floor(b1));
+
+				for (int b = from; b <= to; ++b) magnitude = std::max(magnitude, magnitudes[b]);
+			}
+
+			if (magnitude <= 0.0f) continue;
+
+			const float db = 20.0f * std::log10(magnitude);
+
+			out[(size_t)c] = std::clamp((db - floorDb) / -floorDb, 0.0f, 1.0f);
+		}
+
+		return out;
+	}
+
+	double positionToFrequency(double position, double maxHz)
+	{
+		const double top = std::max(minFreqHz * 2.0, maxHz);
+
+		return minFreqHz * std::exp(std::log(top / minFreqHz) * std::clamp(position, 0.0, 1.0));
+	}
+
 	std::vector<float> resample(const std::vector<float>& wave, int points)
 	{
 		std::vector<float> out;

@@ -57,8 +57,17 @@ namespace EditorGuiText
 		// 生成過程プレビュー・ファイルブラウザーの「描画」(描き方の選択)
 		static inline const I18n::Text styleLabel{ u8"描画", u8"Draw" };
 		static inline const I18n::Text style2D{ u8"2D", u8"2D" };
-		static inline const I18n::Text styleTooltip{ u8"作った波形の描き方を選びます。2D はこれまでどおりの線です。ウォーターフォールは周波数ごとの強さを、3D オシロは 1 周期の形を、再生している位置から前へさかのぼって奥に並べます。",
-			u8"Chooses how the made waveform is drawn. 2D is the usual line. Waterfall (strength per frequency) and 3D scope (the shape of one cycle) line up the moments before the play position, going back into the depth." };
+		// 3D の窓の「3D オシロ」と同じ絵。周波数の描き方 (4.5.0) と見分けるため、こちらは振幅と添える
+		static inline const I18n::Text styleCyclesAmplitude{ u8"3D オシロ (振幅)", u8"3D scope (amplitude)" };
+		static inline const I18n::Text styleCyclesFrequency{ u8"3D オシロ (周波数)", u8"3D scope (frequency)" };
+		static inline const I18n::Text styleTooltip{ u8"作った波形の描き方を選びます。2D はこれまでどおりの線です。ウォーターフォールは周波数ごとの強さ (横軸は対数) を、3D オシロ (振幅) は 1 周期の形を、3D オシロ (周波数) は基音の何倍かまでの周波数ごとの強さ (横軸は線形で、倍音が等間隔に並ぶ。何倍までかは表示周期の 1・2・5・10 で 8・16・32・64 倍) を、再生している位置から前へさかのぼって奥に並べます。",
+			u8"Chooses how the made waveform is drawn. 2D is the usual line. Waterfall (strength per frequency, log axis), 3D scope (amplitude) (the shape of one cycle) and 3D scope (frequency) (strength per frequency up to a multiple of the fundamental, on a linear axis so the harmonics are evenly spaced; View cycles 1, 2, 5 and 10 show up to the 8th, 16th, 32nd and 64th) line up the moments before the play position, going back into the depth." };
+
+		// 生成過程プレビューで、線の上にカーソルを置いたときに出す値 (4.5.0)
+		static inline const I18n::Text hoverAmplitude{ u8"振幅 ", u8"Amplitude " };
+		static inline const I18n::Text hoverFrequency{ u8"周波数 ", u8"Frequency " };
+		static inline const I18n::Text hoverLevel{ u8"強さ ", u8"Level " };
+		static inline const I18n::Text hoverMultiple{ u8" 倍", u8"x" };
 
 		// 枠の中の 3D の奥行き。「奥: 0.8 秒前」
 		static inline const I18n::Text depthBack{ u8"奥: ", u8"Back: " };

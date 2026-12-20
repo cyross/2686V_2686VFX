@@ -573,6 +573,12 @@ namespace GuiColor {
 		inline Entry PreviewLine{ "Wave3D.PreviewLine", []() -> juce::Colour { return juce::Colours::green.brighter(0.5f); } };
 		inline Entry PreviewAxis{ "Wave3D.PreviewAxis", []() -> juce::Colour { return juce::Colours::yellow.withAlpha(0.35f); } };
 		inline Entry PreviewText{ "Wave3D.PreviewText", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.5f); } };
+		// 「3D オシロ (周波数)」の線 (4.5.0)。白に寄せた黄色
+		inline Entry PreviewFrequencyLine{ "Wave3D.PreviewFrequencyLine", []() -> juce::Colour { return juce::Colour(0xfffff3a6); } };
+		// 線の上にカーソルを置いたときに出す値の札 (4.5.0)
+		inline Entry HoverBg{ "Wave3D.HoverBg", []() -> juce::Colour { return juce::Colour(0xe0101018); } };
+		inline Entry HoverBorder{ "Wave3D.HoverBorder", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.5f); } };
+		inline Entry HoverText{ "Wave3D.HoverText", []() -> juce::Colour { return Palette::OffWhite; } };
 	};
 
 	namespace WaveFile {

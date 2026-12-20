@@ -293,9 +293,7 @@ void GuiParamBrowser::setupCustomControls()
     styleLabel(drawStyleLabel, EditorGuiText::Wave3D::styleLabel);
     addAndMakeVisible(drawStyleLabel);
 
-    drawStyleBox.addItem(EditorGuiText::Wave3D::style2D, 1);
-    drawStyleBox.addItem(EditorGuiText::Wave3D::modeWaterfall, 2);
-    drawStyleBox.addItem(EditorGuiText::Wave3D::modeCycles, 3);
+    addWave3DStyleItems(drawStyleBox);
     drawStyleBox.setTooltip(EditorGuiText::Wave3D::styleTooltip);
     drawStyleBox.onChange = [this] {
         if (drawStyleBox.getSelectedId() > 0) ctx.audioProcessor.browserDrawStyle = drawStyleBox.getSelectedId() - 1;
@@ -1934,7 +1932,7 @@ void GuiParamBrowser::layoutCustomRow()
     place(fpsBox, 64);
     group();
     place(drawStyleLabel, 30);
-    place(drawStyleBox, 130);
+    place(drawStyleBox, wave3DStyleBoxWidth(drawStyleBox, 130));
 }
 
 // ----------------------------------------------------------------------------
@@ -2503,7 +2501,7 @@ void GuiParamBrowser::drawWave(juce::Graphics& g, juce::Rectangle<int> area, con
             GuiStageWave::cycleChoices[(size_t)cycleIndex], points);
 
         item.rows3d.paint(g, area, 0, style, zoom,
-            GuiColor::Wave3D::PreviewLine, GuiColor::Wave3D::PreviewAxis, GuiColor::Wave3D::PreviewText);
+            wave3DPreviewLine(style), GuiColor::Wave3D::PreviewAxis, GuiColor::Wave3D::PreviewText);
 
         return;
     }
