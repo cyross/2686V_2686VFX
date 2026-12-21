@@ -569,6 +569,10 @@ namespace GuiColor {
 		// 軸と目盛り、その字
 		inline Entry Axis{ "Wave3D.Axis", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.35f); } };
 		inline Entry AxisText{ "Wave3D.AxisText", []() -> juce::Colour { return Palette::OffWhite; } };
+		// 「ピーク値表示」の札の地と字、山と谷の印 (4.5.0)
+		inline Entry PeakBg{ "Wave3D.PeakBg", []() -> juce::Colour { return juce::Colour(0xb0101018); } };
+		inline Entry PeakText{ "Wave3D.PeakText", []() -> juce::Colour { return juce::Colour(0xfffff3a6); } };
+		inline Entry PeakMark{ "Wave3D.PeakMark", []() -> juce::Colour { return juce::Colour(0xfffff3a6); } };
 
 		// 生成過程プレビューの枠・ファイルブラウザーの行を「描画」で 3D にしたときの線・床・奥行きの字。
 		// 枠の地は 2D と同じ GenWave.Bg

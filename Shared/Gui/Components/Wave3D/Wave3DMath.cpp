@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
+
+#include <JuceHeader.h>
 
 namespace Wave3DMath
 {
@@ -28,11 +31,60 @@ namespace Wave3DMath
 		if (std::sqrt(energy / (window + lagLimit)) < silenceRms) return 0.0;
 
 		// 差の 2 乗の和 d(τ) と、それを τ までの平均で割ったもの (YIN の cmnd)
+		//
+		// 総当たりは window × lagLimit 回 (48kHz で 250 万回) になり、画面の側で 1 秒に 30 回は
+		// 回せない。d(τ) = Σx[j]² + Σx[j+τ]² - 2Σx[j]x[j+τ] と分け、最後の和を FFT で一度に出す (4.5.0)
+		const int span = window + lagLimit + 1;
+		int order = 1;
+
+		while ((1 << order) < span) ++order;
+
+		const int size = 1 << order;
+		const juce::dsp::FFT fft(order);
+
+		std::vector<float> head((size_t)size * 2, 0.0f);
+		std::vector<float> all((size_t)size * 2, 0.0f);
+
+		std::copy(x, x + window, head.begin());
+		std::copy(x, x + window + lagLimit, all.begin());
+
+		fft.performRealOnlyForwardTransform(head.data(), true);
+		fft.performRealOnlyForwardTransform(all.data(), true);
+
+		for (int k = 0; k <= size / 2; ++k)
+		{
+			const float ar = head[(size_t)k * 2], ai = head[(size_t)k * 2 + 1];
+			const float br = all[(size_t)k * 2], bi = all[(size_t)k * 2 + 1];
+
+			all[(size_t)k * 2] = ar * br + ai * bi;
+			all[(size_t)k * 2 + 1] = ar * bi - ai * br;
+		}
+
+		std::fill(all.begin() + size + 2, all.end(), 0.0f);
+		fft.performRealOnlyInverseTransform(all.data());
+
 		std::vector<double> cmnd((size_t)lagLimit + 1, 1.0);
+		std::vector<double> sums((size_t)lagLimit + 1, 0.0);
 		double running = 0.0;
+		double headEnergy = 0.0;
+
+		for (int j = 0; j < window; ++j) headEnergy += (double)x[j] * x[j];
+
+		double tailEnergy = headEnergy;
 
 		for (int tau = 1; tau <= lagLimit; ++tau)
 		{
+			tailEnergy += (double)x[window + tau - 1] * x[window + tau - 1] - (double)x[tau - 1] * x[tau - 1];
+
+			const double d = std::max(0.0, headEnergy + tailEnergy - 2.0 * all[(size_t)tau]);
+
+			running += d;
+			sums[(size_t)tau] = running;
+			cmnd[(size_t)tau] = running > 0.0 ? d * tau / running : 1.0;
+		}
+
+		// 谷の底は FFT の丸めに埋もれるので、見つけた谷のまわりだけ差から直に出し直す
+		const auto exact = [&](int tau) {
 			double d = 0.0;
 
 			for (int j = 0; j < window; ++j)
@@ -41,9 +93,8 @@ namespace Wave3DMath
 				d += diff * diff;
 			}
 
-			running += d;
-			cmnd[(size_t)tau] = running > 0.0 ? d * tau / running : 1.0;
-		}
+			return sums[(size_t)tau] > 0.0 ? d * tau / sums[(size_t)tau] : 1.0;
+		};
 
 		// 閾値を下回った最初の谷を取る。無ければいちばん深い谷 (浅すぎれば諦める)
 		constexpr double threshold = 0.15;
@@ -81,9 +132,16 @@ namespace Wave3DMath
 
 		if (best > 1 && best < lagLimit)
 		{
-			const double a = cmnd[(size_t)best - 1];
-			const double b = cmnd[(size_t)best];
-			const double c = cmnd[(size_t)best + 1];
+			double a = exact(best - 1);
+			double b = exact(best);
+			double c = exact(best + 1);
+
+			// 底がずれていれば、低いほうへ寄せる
+			while (c < b && best + 1 < lagLimit) { ++best; a = b; b = c; c = exact(best + 1); }
+			while (a < b && best > 2) { --best; c = b; b = a; a = exact(best - 1); }
+
+			refined = (double)best;
+
 			const double denom = a - 2.0 * b + c;
 
 			if (std::abs(denom) > 1.0e-12) refined += 0.5 * (a - c) / denom;
@@ -233,6 +291,67 @@ namespace Wave3DMath
 		}
 
 		return out;
+	}
+
+	std::vector<int> findPeaks(const std::vector<float>& values, float minProminence, int maxCount, float sign)
+	{
+		const int n = (int)values.size();
+		const auto at = [&](int i) { return values[(size_t)i] * sign; };
+
+		std::vector<std::pair<float, int>> found;
+
+		for (int i = 1; i < n - 1; ++i)
+		{
+			if (!(at(i) > at(i - 1))) continue;
+
+			// 平らな山は真ん中を採る
+			int end = i;
+
+			while (end + 1 < n && at(end + 1) == at(i)) ++end;
+
+			if (end + 1 >= n || at(end + 1) > at(i)) { i = end; continue; }
+
+			float left = at(i);
+			float right = at(i);
+
+			for (int k = i - 1; k >= 0 && at(k) <= at(i); --k) left = std::min(left, at(k));
+			for (int k = end + 1; k < n && at(k) <= at(i); ++k) right = std::min(right, at(k));
+
+			const float prominence = at(i) - std::max(left, right);
+
+			if (prominence >= minProminence) found.push_back({ prominence, (i + end) / 2 });
+
+			i = end;
+		}
+
+		std::stable_sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+
+		std::vector<int> out;
+
+		for (int i = 0; i < std::min((int)found.size(), maxCount); ++i) out.push_back(found[(size_t)i].second);
+
+		return out;
+	}
+
+	double peakFrequency(const float* magnitudes, int numMagnitudes, double sampleRate, int fftSize, int columns, int column, double maxHz)
+	{
+		if (magnitudes == nullptr || numMagnitudes < 3 || sampleRate <= 0.0 || fftSize <= 0 || columns <= 0) return 0.0;
+
+		const double binHz = sampleRate / (double)fftSize;
+		const int from = std::clamp((int)std::floor(positionToFrequency((double)column / columns, maxHz) / binHz), 1, numMagnitudes - 2);
+		const int to = std::clamp((int)std::ceil(positionToFrequency((double)(column + 1) / columns, maxHz) / binHz), from, numMagnitudes - 2);
+
+		int best = from;
+
+		for (int b = from; b <= to; ++b) if (magnitudes[b] > magnitudes[best]) best = b;
+
+		// dB で放物線を当てる (Hann 窓の山は dB で放物線に近い)
+		const auto db = [&](int b) { return std::log(std::max(1.0e-12, (double)magnitudes[b])); };
+		const double a = db(best - 1), b = db(best), c = db(best + 1);
+		const double denom = a - 2.0 * b + c;
+		const double shift = denom < -1.0e-12 ? std::clamp(0.5 * (a - c) / denom, -0.5, 0.5) : 0.0;
+
+		return ((double)best + shift) * binHz;
 	}
 
 	double positionToFrequency(double position, double maxHz)

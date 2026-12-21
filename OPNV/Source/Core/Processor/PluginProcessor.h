@@ -746,6 +746,7 @@ public:
         visit(SettingsKey::wave3dWallpaperPath, wave3dWallpaperPath);
         visit(SettingsKey::wave3dWallpaperMode, wave3dWallpaperMode);
         visit(SettingsKey::wave3dZoom, wave3dZoom);
+        visit(SettingsKey::wave3dPeakValues, wave3dPeakValues);
         visit(SettingsKey::stageDrawStyle, stageDrawStyle);
         visit(SettingsKey::browserBpm, browserBpm);
         visit(SettingsKey::browserFollowDaw, browserFollowDaw);

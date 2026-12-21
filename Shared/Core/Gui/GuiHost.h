@@ -239,6 +239,9 @@ public:
     // 3D 波形表示の縦の倍率 (4.5.0。GuiWave3D)。範囲はリアルタイムのオシロと同じ 0.1〜16 倍
     float wave3dZoom = 1.0f;
 
+    // 3D 波形表示の山と谷に値を添えるか (4.5.0。「ピーク値表示」)
+    bool wave3dPeakValues = true;
+
     // 生成過程プレビューの枠の描画 (4.5.0。Wave3DStyle の番号。0=2D (振幅), 1=ウォーターフォール, 2=3D オシロ (振幅), 3=3D オシロ (周波数), 4=2D (周波数))
     int stageDrawStyle = 0;
 

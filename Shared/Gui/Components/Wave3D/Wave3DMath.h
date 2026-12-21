@@ -49,6 +49,13 @@ namespace Wave3DMath
 	// frequencyToPosition の逆。軸の 0〜1 の位置を周波数 (Hz) にする
 	double positionToFrequency(double position, double maxHz = maxFreqHz);
 
+	// 山の番号を、際立ち (両側の、もっと高いところまでの谷からの高さ) の大きい順に maxCount 個まで返す (4.5.0)。
+	// 際立ちが minProminence に足りないものは拾わない。sign を -1 にすると谷を探す
+	std::vector<int> findPeaks(const std::vector<float>& values, float minProminence, int maxCount, float sign = 1.0f);
+
+	// spectrumRow の列 column の中でいちばん強い成分の周波数 (Hz)。bin の間まで詰める (4.5.0)
+	double peakFrequency(const float* magnitudes, int numMagnitudes, double sampleRate, int fftSize, int columns, int column, double maxHz = maxFreqHz);
+
 	// 0〜1 のレベル (spectrumRow の値) を dB にする
 	inline float levelToDb(float level) { return floorDb + level * -floorDb; }
 
