@@ -76,6 +76,10 @@ public:
 
 	void paint(juce::Graphics& g) override;
 	void resized() override;
+	// スペースで再生・停止、Ctrl + ↑・↓ で縦の倍率を 0.1 ずつ、Ctrl + ←・→ で 1.0 ずつ、Ctrl + Q で 1 倍 (4.5.0)
+	bool keyPressed(const juce::KeyPress& key) override;
+	bool keyStateChanged(bool isKeyDown) override;
+
 	void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
 
 	// 縦の倍率 (4.5.0)。3 つの絵で共通。値は GuiProcessorHost::wave3dZoom に持ち、設定ファイルへ保存する
@@ -112,6 +116,9 @@ public:
 
 	bool isPaused() const { return m_paused; }
 
+	// 再生と停止を切り替える。時間を送らないウェーブテーブルでは何もしない
+	void togglePause();
+
 	// 音から段を計算した回数 (テスト用)。遅れを埋めるときも、残っている音のぶんしか増えない
 	int analysedRows() const { return m_analysedRows; }
 
@@ -134,6 +141,10 @@ private:
 
 	Mode m_mode = Mode::waterfall;
 	bool m_paused = false;
+	GuiKeys::Latch m_keyLatch;
+
+	// 縦の倍率を 0.1 の刻みで動かす (ナッジの ±0.1 と、矢印キー)
+	void nudgeZoom(float delta);
 
 	juce::Label modeLabel;
 	juce::ComboBox modeBox;
@@ -175,7 +186,7 @@ private:
 
 	GuiColor::Refresher m_colourRefresher{ [this] { updateButtons(); repaint(); } };
 
-	void timerCallback() override { advance(juce::Time::getMillisecondCounterHiRes()); }
+	void timerCallback() override { m_keyLatch.refresh(); advance(juce::Time::getMillisecondCounterHiRes()); }
 
 	void pushRow(std::vector<float> row);
 	// back は、最新の音から何点前で終わる音から作るか
@@ -211,6 +222,10 @@ public:
 	GuiWave3D& content() { return *m_content; }
 
 	void closeButtonPressed() override { if (m_onClose) m_onClose(); }
+
+	// 開いた直後は窓そのものがキー入力を受けるので、中身へ渡す (4.5.0)
+	bool keyPressed(const juce::KeyPress& key) override { return m_content->keyPressed(key) || juce::DocumentWindow::keyPressed(key); }
+	bool keyStateChanged(bool isKeyDown) override { return m_content->keyStateChanged(isKeyDown) || juce::DocumentWindow::keyStateChanged(isKeyDown); }
 
 private:
 	GuiWave3D* m_content = nullptr;

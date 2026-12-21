@@ -51,6 +51,12 @@ public:
     // 頭から再生し直す。波形を作り直したときに呼ぶ。
     void restart(double nowMs);
 
+    // 頭のコマへ戻す。動かしていれば頭から動き続け、止めていれば頭で止まったまま (4.5.0)
+    void rewind(const GenWaveRender::Wave* wave, double nowMs);
+
+    // 今のコマから delta コマ動かす。両端で止まる。動かしていれば、そこから動き続ける (4.5.0)
+    void stepFrame(const GenWaveRender::Wave* wave, int delta, double nowMs);
+
     // 今のコマ
     int frame(const GenWaveRender::Wave& wave, double nowMs) const;
 
@@ -72,6 +78,9 @@ public:
 
     float zoom() const { return m_zoom; }
     void setZoom(float value) { m_zoom = GuiZoom::snap(value); }
+
+    // 拡大率を 1.0 ずつ動かす (direction は +1 / -1)。選択肢に無い x9 なども通る (4.5.0)
+    void nudgeZoom(int direction) { m_zoom = GuiZoom::nudge(m_zoom, direction); }
 
     // 拡大率の欄を段の右端に置くか (既定は置く)。置かないときは、持ち主が
     // 好きな場所へ drawZoom で描き、押されたら showZoomMenuAt で選択肢を出す。

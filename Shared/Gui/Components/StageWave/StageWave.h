@@ -9,6 +9,7 @@
 
 #include "./StageWaveRender.h"
 #include "Shared/Core/Gui/GuiColor.h"
+#include "Shared/Core/Gui/GuiComponents.h"
 #include "Shared/Core/Gui/GuiContext.h"
 #include "Shared/Gui/Components/GenWave/GenWavePlayer.h"
 #include "Shared/Gui/Components/Wallpaper/Wallpaper.h"
@@ -132,6 +133,10 @@ public:
 	// 再生が止まっているか (テストと、作り終えたらすぐに再生するかの確かめ用。4.5.0)
 	bool isPlayerPaused() const { return m_player.isPaused(); }
 
+	// いまのコマと表示倍率 (テスト用。4.5.0)
+	int playerFrame(double nowMs) const { const auto* wave = timeline(); return wave != nullptr ? m_player.frame(*wave, nowMs) : 0; }
+	float playerZoom() const { return m_player.zoom(); }
+
 	// 再生で描き変わるところ (再生の段から下)。再生中はここだけを描き直す (4.5.0)
 	juce::Rectangle<int> playbackArea() const;
 
@@ -171,6 +176,11 @@ public:
 
 	void paint(juce::Graphics& g) override;
 	void resized() override;
+	// スペースで再生・停止、R でループの入り切り、0 で頭へ戻す、←・→ で 1 コマ (Shift で 10 コマ) 送る。
+	// Ctrl + ←・→ で表示倍率を 1.0 ずつ、Ctrl + Q で x1 (4.5.0)
+	bool keyPressed(const juce::KeyPress& key) override;
+	bool keyStateChanged(bool isKeyDown) override;
+
 	void mouseDown(const juce::MouseEvent& event) override;
 	void mouseDrag(const juce::MouseEvent& event) override;
 	void mouseUp(const juce::MouseEvent& event) override;
@@ -234,6 +244,7 @@ private:
 	StageWaveRender::Result m_result;
 
 	GenWavePlayer m_player;
+	GuiKeys::Latch m_keyLatch;
 
 	// 描画を 3D にしたときの段。枠ごとに持ち、作り直したら捨てる (4.5.0)
 	Wave3DRowMaker m_rowMaker;
@@ -360,6 +371,10 @@ public:
 	GuiStageWave& content() { return *m_content; }
 
 	void closeButtonPressed() override { if (m_onClose) m_onClose(); }
+
+	// 開いた直後は窓そのものがキー入力を受けるので、中身へ渡す (4.5.0)
+	bool keyPressed(const juce::KeyPress& key) override { return m_content->keyPressed(key) || juce::DocumentWindow::keyPressed(key); }
+	bool keyStateChanged(bool isKeyDown) override { return m_content->keyStateChanged(isKeyDown) || juce::DocumentWindow::keyStateChanged(isKeyDown); }
 
 private:
 	GuiStageWave* m_content = nullptr;

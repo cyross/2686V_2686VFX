@@ -254,6 +254,10 @@ GuiStageWave::GuiStageWave(const GuiContext& context) : ctx(context)
 	refreshInfo();
 
 	applyFps();
+
+	// キー操作 (4.5.0) はこの窓でまとめて受ける
+	GuiKeys::leaveKeysToWindow(*this);
+	setWantsKeyboardFocus(true);
 }
 
 GuiStageWave::~GuiStageWave()
@@ -972,6 +976,8 @@ int GuiStageWave::divisionIndex(int division)
 
 void GuiStageWave::timerCallback()
 {
+	m_keyLatch.refresh();
+
 	checkAutoGenerate();
 
 	// SETTINGS の「必ず最前面」を、開いている窓にもすぐ当てる (4.4.1)
@@ -1006,6 +1012,58 @@ juce::Rectangle<int> GuiStageWave::playbackArea() const
 	const int top = playerArea().getY();
 
 	return { 0, top, getWidth(), juce::jmax(0, getHeight() - top) };
+}
+
+// ============================================================================
+// キー (4.5.0)
+// ============================================================================
+bool GuiStageWave::keyPressed(const juce::KeyPress& key)
+{
+	// 作っているあいだは窓を覆っているので、受けない
+	if (m_busy || GuiKeys::isTyping()) return false;
+
+	const double nowMs = juce::Time::getMillisecondCounterHiRes();
+	const auto* wave = timeline();
+	const int arrow = key.isKeyCode(juce::KeyPress::rightKey) ? 1 : key.isKeyCode(juce::KeyPress::leftKey) ? -1 : 0;
+
+	if (GuiKeys::isCtrlOnly(key))
+	{
+		if (arrow != 0) m_player.nudgeZoom(arrow);
+		else if (GuiKeys::isLetter(key, 'Q')) m_player.setZoom(GuiZoom::initial);
+		else return false;
+	}
+	else if (!GuiKeys::isPlain(key)) return false;
+	else if (arrow != 0) m_player.stepFrame(wave, key.getModifiers().isShiftDown() ? arrow * 10 : arrow, nowMs);
+	else if (key.isKeyCode(juce::KeyPress::spaceKey))
+	{
+		if (m_keyLatch.press(juce::KeyPress::spaceKey) && wave != nullptr)
+		{
+			if (m_player.isPaused()) m_player.resume(wave, nowMs);
+			else m_player.pause(wave, nowMs);
+		}
+	}
+	else if (GuiKeys::isLetter(key, 'R'))
+	{
+		if (m_keyLatch.press('R'))
+		{
+			// ループの入り切りは、ボタンと同じく設定に残す
+			m_player.setLooping(!m_player.isLooping());
+			ctx.audioProcessor.stageLoop = m_player.isLooping();
+		}
+	}
+	else if (key.isKeyCode('0') || key.isKeyCode(juce::KeyPress::numberPad0)) m_player.rewind(wave, nowMs);
+	else return false;
+
+	repaint();
+
+	return true;
+}
+
+bool GuiStageWave::keyStateChanged(bool)
+{
+	m_keyLatch.refresh();
+
+	return false;
 }
 
 // ============================================================================
@@ -1600,6 +1658,10 @@ namespace
 			setScrollBarThickness(CoreGuiValue::ScrollBar::vertical);
 			applyColours();
 		}
+
+		// 横のスクロールバーが出ていると、外側が ←・→ を取ってしまう。先に中身へ渡す (4.5.0)
+		bool keyPressed(const juce::KeyPress& key) override { return m_stage.keyPressed(key) || juce::Viewport::keyPressed(key); }
+		bool keyStateChanged(bool isKeyDown) override { return m_stage.keyStateChanged(isKeyDown) || juce::Viewport::keyStateChanged(isKeyDown); }
 
 		// 作っているあいだは、見えているところ全体をローディング画面で覆う
 		void setBusy(bool busy)

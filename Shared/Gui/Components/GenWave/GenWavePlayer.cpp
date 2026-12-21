@@ -245,6 +245,21 @@ void GenWavePlayer::showFrame(const GenWaveRender::Wave& wave, int target, doubl
     juce::ignoreUnused(nowMs);
 }
 
+void GenWavePlayer::rewind(const GenWaveRender::Wave* wave, double nowMs)
+{
+    if (wave == nullptr || wave->isEmpty()) return;
+
+    if (m_paused) showFrame(*wave, 0, nowMs);
+    else restart(nowMs);
+}
+
+void GenWavePlayer::stepFrame(const GenWaveRender::Wave* wave, int delta, double nowMs)
+{
+    if (wave == nullptr || wave->isEmpty()) return;
+
+    seekTo(*wave, frame(*wave, nowMs) + delta, nowMs);
+}
+
 void GenWavePlayer::seekTo(const GenWaveRender::Wave& wave, int target, double nowMs)
 {
     const int clamped = juce::jlimit(0, frameCount(wave) - 1, target);
