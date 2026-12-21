@@ -110,13 +110,8 @@ GuiWave3D::GuiWave3D(const GuiContext& context) : ctx(context), m_table(context)
 	};
 	addChildComponent(sourceBox);
 
-	pauseBtn.onClick = [this] {
-		m_paused = !m_paused;
-
-		// 止めていたあいだの時間は送らない
-		m_frontMs = -1.0;
-		updateButtons();
-	};
+	pauseBtn.setTooltip(EditorGuiText::Wave3D::pauseTooltip);
+	pauseBtn.onClick = [this] { togglePause(); };
 	addAndMakeVisible(pauseBtn);
 
 	peakToggle.setButtonText(EditorGuiText::Wave3D::peakValues);
@@ -153,8 +148,8 @@ GuiWave3D::GuiWave3D(const GuiContext& context) : ctx(context), m_table(context)
 		button->setup(GuiTextButton::Config{ .parent = *this, .id = "", .title = spec.title,
 			.font = juce::Font(juce::FontOptions(12.0f)), .bgColor = spec.colour.get(), .isReset = false, .darkenWhenPressed = true });
 		button->onClick = [this, &spec] {
-			// 増減は 0.1 の刻みへそろえる
-			setZoom(spec.add ? std::round((zoom() + spec.value) * 10.0f) / 10.0f : spec.value);
+			if (spec.add) nudgeZoom(spec.value);
+			else setZoom(spec.value);
 		};
 
 		zoomNudgeButtons.push_back(std::move(button));
@@ -164,6 +159,10 @@ GuiWave3D::GuiWave3D(const GuiContext& context) : ctx(context), m_table(context)
 	ctx.audioProcessor.levelMeterFeed.wave3d.store(true, std::memory_order_relaxed);
 
 	updateButtons();
+
+	// キー操作 (4.5.0) はこの窓でまとめて受ける
+	GuiKeys::leaveKeysToWindow(*this);
+	setWantsKeyboardFocus(true);
 
 	startTimerHz(framesPerSecond);
 }
@@ -294,6 +293,52 @@ void GuiWave3D::setZoom(float value)
 
 	zoomSlider.setValue(zoom(), juce::dontSendNotification);
 	repaint();
+}
+
+void GuiWave3D::nudgeZoom(float delta)
+{
+	// 0.1 の刻みへそろえる
+	setZoom(std::round((zoom() + delta) * 10.0f) / 10.0f);
+}
+
+void GuiWave3D::togglePause()
+{
+	if (m_mode == Mode::wavetable) return;
+
+	m_paused = !m_paused;
+
+	// 止めていたあいだの時間は送らない
+	m_frontMs = -1.0;
+	updateButtons();
+}
+
+bool GuiWave3D::keyPressed(const juce::KeyPress& key)
+{
+	if (GuiKeys::isTyping()) return false;
+
+	if (GuiKeys::isPlain(key) && key.isKeyCode(juce::KeyPress::spaceKey))
+	{
+		if (m_keyLatch.press(juce::KeyPress::spaceKey)) togglePause();
+
+		return true;
+	}
+
+	if (!GuiKeys::isCtrlOnly(key)) return false;
+
+	if (key.isKeyCode(juce::KeyPress::rightKey)) { nudgeZoom(1.0f); return true; }
+	if (key.isKeyCode(juce::KeyPress::leftKey)) { nudgeZoom(-1.0f); return true; }
+	if (key.isKeyCode(juce::KeyPress::upKey)) { nudgeZoom(0.1f); return true; }
+	if (key.isKeyCode(juce::KeyPress::downKey)) { nudgeZoom(-0.1f); return true; }
+	if (GuiKeys::isLetter(key, 'Q')) { setZoom(1.0f); return true; }
+
+	return false;
+}
+
+bool GuiWave3D::keyStateChanged(bool)
+{
+	m_keyLatch.refresh();
+
+	return false;
 }
 
 void GuiWave3D::mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)

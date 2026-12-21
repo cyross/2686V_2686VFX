@@ -57,6 +57,15 @@ namespace GuiZoom
 		return choices[(size_t)juce::jlimit(0, (int)choices.size() - 1, index)];
 	}
 
+	// 1.0 ずつ動かす (direction は +1 / -1)。整数の倍率へそろえ、x1 から下げると下の端になる。
+	// 下の端から上げれば x1 へ戻る (x1.1 のような半端にはしない)
+	inline float nudge(float current, int direction)
+	{
+		const float next = direction > 0 ? std::floor(current) + 1.0f : std::ceil(current) - 1.0f;
+
+		return juce::jlimit(minimum, maximum, next);
+	}
+
 	// 欄に出す文字 (x0.125・x1・x32)。小数は 3 桁までで、末尾の 0 は落とす
 	inline juce::String label(float value)
 	{

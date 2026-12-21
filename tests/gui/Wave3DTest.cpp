@@ -274,6 +274,209 @@ TEST_CASE("3D 波形表示: 「ピーク値表示」は手前の段の山と谷�
 	editor.reset();
 }
 
+TEST_CASE("3D 波形表示・生成過程プレビュー: キーで再生・停止・ループ・頭出し・倍率を操作できる (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	host.stageAutoGenerate = false;
+	host.stageBpm = 240.0f;
+	host.stageBars = 1;
+	processor->prepareToPlay(48000.0, 512);
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	const juce::KeyPress space(juce::KeyPress::spaceKey);
+	const auto letter = [](int code) { return juce::KeyPress(code); };
+	const auto ctrl = [](int code) { return juce::KeyPress(code, juce::ModifierKeys::ctrlModifier, 0); };
+	const auto shift = [](int code) { return juce::KeyPress(code, juce::ModifierKeys::shiftModifier, 0); };
+
+	// 中の部品がキーを取らない (コンボボックスは矢印キーで選択を変えてしまう)
+	const auto noChildTakesKeys = [](juce::Component& root) {
+		std::vector<juce::ComboBox*> boxes;
+		std::vector<juce::Button*> buttons;
+
+		findAllInto<juce::ComboBox>(root, [](juce::ComboBox& c) { return c.getWantsKeyboardFocus(); }, boxes);
+		findAllInto<juce::Button>(root, [](juce::Button& c) { return c.getWantsKeyboardFocus(); }, buttons);
+
+		return root.getWantsKeyboardFocus() && boxes.empty() && buttons.empty();
+	};
+
+	// 3D 波形表示。開いた直後は窓そのものがキーを受けるので、窓へ送る
+	{
+		GuiWave3DWindow window(context, [] {});
+		auto& view = window.content();
+
+		CHECK(noChildTakesKeys(view));
+
+		CHECK(window.keyPressed(space));
+		CHECK(view.isPaused());
+
+		// 押しっぱなしの繰り返しでは切り替わらず、離して押せば切り替わる
+		CHECK(window.keyPressed(space));
+		CHECK(view.isPaused());
+		window.keyStateChanged(false);
+		CHECK(window.keyPressed(space));
+		CHECK_FALSE(view.isPaused());
+
+		// Ctrl + ↑・↓ で 0.1、Ctrl + →・← で 1.0
+		CHECK(window.keyPressed(ctrl(juce::KeyPress::upKey)));
+		CHECK(host.wave3dZoom == doctest::Approx(1.1f));
+		CHECK(window.keyPressed(ctrl(juce::KeyPress::rightKey)));
+		CHECK(host.wave3dZoom == doctest::Approx(2.1f));
+		view.setZoom(3.0f);
+		CHECK(window.keyPressed(ctrl(juce::KeyPress::downKey)));
+		CHECK(host.wave3dZoom == doctest::Approx(2.9f));
+		CHECK(window.keyPressed(ctrl(juce::KeyPress::leftKey)));
+		CHECK(host.wave3dZoom == doctest::Approx(1.9f));
+
+		// Ctrl なしと、番号の似た F2 には応えない
+		for (const int code : { (int)'q', juce::KeyPress::upKey, juce::KeyPress::downKey, juce::KeyPress::leftKey, juce::KeyPress::rightKey })
+			CHECK_FALSE(view.keyPressed(letter(code)));
+
+		CHECK_FALSE(view.keyPressed(ctrl(juce::KeyPress::F2Key)));
+		CHECK(host.wave3dZoom == doctest::Approx(1.9f));
+
+		CHECK(window.keyPressed(ctrl('q')));
+		CHECK(host.wave3dZoom == doctest::Approx(1.0f));
+
+		// 端で止まる
+		CHECK(window.keyPressed(ctrl(juce::KeyPress::leftKey)));
+		CHECK(host.wave3dZoom == doctest::Approx(0.1f));
+		view.setZoom(15.5f);
+		CHECK(window.keyPressed(ctrl(juce::KeyPress::rightKey)));
+		CHECK(host.wave3dZoom == doctest::Approx(16.0f));
+		CHECK(window.keyPressed(ctrl('Q')));
+		CHECK(host.wave3dZoom == doctest::Approx(1.0f));
+	}
+
+	// 生成過程プレビュー
+	{
+		GuiStageWaveWindow window(context, [] {});
+		auto& stage = window.content();
+
+		CHECK(noChildTakesKeys(stage));
+
+		// まだ作っていなければ何も起きない
+		CHECK(window.keyPressed(space));
+		CHECK_FALSE(stage.isPlayerPaused());
+		window.keyStateChanged(false);
+
+		auto job = StageWaveRender::prepare(host, stage.currentOptions());
+
+		REQUIRE(job != nullptr);
+
+		const auto result = StageWaveRender::run(*job);
+
+		REQUIRE_FALSE(result.isEmpty());
+
+		stage.finishGenerate(result);
+
+		const auto now = [] { return juce::Time::getMillisecondCounterHiRes(); };
+
+		juce::Thread::sleep(120);
+		CHECK(window.keyPressed(space));
+		CHECK(stage.isPlayerPaused());
+		CHECK(stage.playerFrame(now()) > 0);
+
+		// 止めたまま 0 で頭へ (キーボードもテンキーも)
+		CHECK(window.keyPressed(letter('0')));
+		CHECK(stage.isPlayerPaused());
+		CHECK(stage.playerFrame(now()) == 0);
+
+		// 止めたまま →・← で 1 コマ、Shift で 10 コマ。頭と終わりで止まる
+		CHECK(window.keyPressed(letter(juce::KeyPress::leftKey)));
+		CHECK(stage.playerFrame(now()) == 0);
+		CHECK(window.keyPressed(letter(juce::KeyPress::rightKey)));
+		CHECK(stage.playerFrame(now()) == 1);
+		CHECK(window.keyPressed(shift(juce::KeyPress::rightKey)));
+		CHECK(stage.playerFrame(now()) == 11);
+		CHECK(window.keyPressed(letter(juce::KeyPress::leftKey)));
+		CHECK(stage.playerFrame(now()) == 10);
+		CHECK(window.keyPressed(shift(juce::KeyPress::leftKey)));
+		CHECK(stage.playerFrame(now()) == 0);
+		CHECK(stage.isPlayerPaused());
+		CHECK(stage.playerZoom() == 1.0f);
+
+		for (int i = 0; i < 1000; ++i) window.keyPressed(shift(juce::KeyPress::rightKey));
+
+		const int last = stage.playerFrame(now());
+
+		CHECK(last > 11);
+		CHECK(window.keyPressed(letter(juce::KeyPress::rightKey)));
+		CHECK(stage.playerFrame(now()) == last);
+		CHECK(window.keyPressed(letter('0')));
+
+		// 動かしているときは、送った先から動き続ける
+		window.keyStateChanged(false);
+		CHECK(window.keyPressed(space));
+		CHECK(window.keyPressed(shift(juce::KeyPress::rightKey)));
+		CHECK_FALSE(stage.isPlayerPaused());
+		CHECK(stage.playerFrame(now()) >= 10);
+		window.keyStateChanged(false);
+		CHECK(window.keyPressed(space));
+		CHECK(stage.isPlayerPaused());
+
+		// 動かしているときの 0 は、頭から動き続ける
+		window.keyStateChanged(false);
+		CHECK(window.keyPressed(space));
+		CHECK_FALSE(stage.isPlayerPaused());
+
+		const double before = now();
+
+		CHECK(window.keyPressed(letter(juce::KeyPress::numberPad0)));
+		CHECK_FALSE(stage.isPlayerPaused());
+		CHECK(stage.playerFrame(before) == 0);
+
+		// R でループの入り切り。設定にも残る
+		REQUIRE(host.stageLoop);
+		CHECK(window.keyPressed(letter('r')));
+		CHECK_FALSE(host.stageLoop);
+		CHECK(window.keyPressed(letter('r')));
+		CHECK_FALSE(host.stageLoop);
+		window.keyStateChanged(false);
+		CHECK(window.keyPressed(letter('R')));
+		CHECK(host.stageLoop);
+
+		// Ctrl + →・← で 1.0 ずつ。選択肢に無い x9 も通り、下は x0.1・上は x32 で止まる
+		const auto right = ctrl(juce::KeyPress::rightKey);
+		const auto left = ctrl(juce::KeyPress::leftKey);
+
+		for (int zoom = 2; zoom <= 9; ++zoom)
+		{
+			CHECK(window.keyPressed(right));
+			CHECK(stage.playerZoom() == (float)zoom);
+		}
+
+		CHECK(window.keyPressed(left));
+		CHECK(stage.playerZoom() == 8.0f);
+
+		for (int i = 0; i < 40; ++i) window.keyPressed(right);
+
+		CHECK(stage.playerZoom() == 32.0f);
+
+		// Ctrl なしの Q と、番号の似た F2・F3 には応えない
+		CHECK_FALSE(stage.keyPressed(letter('q')));
+		CHECK_FALSE(stage.keyPressed(letter(juce::KeyPress::F2Key)));
+		CHECK_FALSE(stage.keyPressed(letter(juce::KeyPress::F3Key)));
+		CHECK(stage.playerZoom() == 32.0f);
+		CHECK(window.keyPressed(ctrl('q')));
+		CHECK(stage.playerZoom() == 1.0f);
+		CHECK(window.keyPressed(left));
+		CHECK(stage.playerZoom() == 0.1f);
+		CHECK(window.keyPressed(right));
+		CHECK(stage.playerZoom() == 1.0f);
+	}
+
+	editor.reset();
+}
+
 TEST_CASE("3D 波形表示: 1 周期の切り出しは上がりのゼロ交差から始まる (4.5.0)")
 {
 	constexpr double rate = 48000.0;

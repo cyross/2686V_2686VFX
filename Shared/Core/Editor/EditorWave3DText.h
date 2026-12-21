@@ -37,10 +37,11 @@ namespace EditorGuiText
 
 		static inline const I18n::Text pause{ u8"一時停止", u8"Pause" };
 		static inline const I18n::Text resume{ u8"再開", u8"Resume" };
+		static inline const I18n::Text pauseTooltip{ u8"止める・動かすを切り替えます。スペースキーでも切り替えられます。", u8"Pauses and resumes. The space bar does the same." };
 
 		// 縦の倍率 (4.5.0)。リアルタイムのオシロのつまみと同じ
 		static inline const I18n::Text zoomLabel{ u8"縦の倍率", u8"V zoom" };
-		static inline const I18n::Text zoomTooltip{ u8"縦軸の拡大率 (0.1〜16 倍)。絵の上でホイールを回しても変えられます。ダブルクリックで 1 倍に戻ります。", u8"Magnification of the vertical axis (0.1x to 16x). The mouse wheel over the picture changes it too. Double-click returns to 1x." };
+		static inline const I18n::Text zoomTooltip{ u8"縦軸の拡大率 (0.1〜16 倍)。絵の上でホイールを回すか、Ctrl + ↑・↓ (0.1 ずつ)、Ctrl + ←・→ (1.0 ずつ) でも変えられます。ダブルクリックか Ctrl + Q で 1 倍に戻ります。", u8"Magnification of the vertical axis (0.1x to 16x). The mouse wheel over the picture, Ctrl + up / down (by 0.1) and Ctrl + left / right (by 1.0) change it too. Double-click or Ctrl + Q returns to 1x." };
 
 		// 山と谷の値 (4.5.0)
 		static inline const I18n::Text peakValues{ u8"ピーク値表示", u8"Peak values" };

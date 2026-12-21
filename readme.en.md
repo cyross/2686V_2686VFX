@@ -125,6 +125,13 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - The minimum window size went from 520x360 to 740x388 so the slider and buttons fit
   - The test (`Wave3DTest`) now checks the height, the slider, the nudges, the wheel and that the zoom is kept
   - All plugins except 2686VFX
+- **The 3D waveform view and the build-process preview can be operated from the keyboard**
+  - 3D waveform view: Space pauses and resumes, Ctrl + up / down change the vertical zoom by 0.1, Ctrl + right / left by 1.0, and Ctrl + Q returns it to 1x
+  - Build-process preview: Space pauses and resumes, R turns loop playback on and off, 0 (number pad too) goes back to the start, right / left move the playback position by 1 frame (10 with Shift), Ctrl + right / left change the display zoom by 1.0, and Ctrl + Q returns it to x1
+  - The keys work while that window is selected. They do nothing while a number is being typed. Holding Space or R down switches only once
+  - So that the window receives the keys, the combo boxes, toggles and buttons of these two windows can no longer be reached with Tab
+  - The test (`Wave3DTest`) now checks what each key does
+  - All plugins except 2686VFX
 - **Added "Peak values" to the 3D waveform view**
   - Marks the peaks and dips of the front line (the slot in use, for Wavetable) and labels them. Waterfall shows frequency and level (dB); Wavetable and 3D scope show amplitude. Values are those before the vertical zoom
   - Up to the 8 most prominent are shown. Waterfall only takes peaks that stand out by 6 dB or more. Labels that would overlap are moved away and joined by a line, and left out if they still overlap
