@@ -3,11 +3,13 @@
 #include <array>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <vector>
 
 #include <JuceHeader.h>
 
 #include "Shared/Core/Gui/GuiColor.h"
+#include "Shared/Core/Gui/GuiComponents.h"
 #include "Shared/Core/Gui/GuiContext.h"
 #include "Shared/Core/Gui/GuiEnvelopeGraph.h"
 #include "Shared/Gui/Components/Wallpaper/Wallpaper.h"
@@ -54,9 +56,12 @@ public:
 	static constexpr int pitchSamples = 4096;
 
 	static constexpr int contentWidth = 960;
-	static constexpr int contentHeight = 690;
+	static constexpr int contentHeight = 718;
 	static constexpr int minWidth = 740;
-	static constexpr int minHeight = 360;
+	static constexpr int minHeight = 388;
+
+	// 縦の倍率のナッジの数 (4.5.0)
+	static constexpr int zoomNudgeCount = 10;
 
 	explicit GuiWave3D(const GuiContext& context);
 
@@ -126,6 +131,7 @@ private:
 	// 縦の倍率 (4.5.0)
 	juce::Label zoomLabel;
 	GuiZoomSlider zoomSlider;
+	std::vector<std::unique_ptr<GuiTextButton>> zoomNudgeButtons;
 
 	// 窓の壁紙 (SETTINGS。4.5.0)。描くたびに場所を見て、変わっていれば読み直す
 	GuiWallpaper m_wallpaper;

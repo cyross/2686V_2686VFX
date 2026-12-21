@@ -699,7 +699,7 @@ TEST_CASE("3D 波形表示: タイマーが揺れても段は 1/30 秒おきに�
 TEST_CASE("3D 波形表示: 縦の倍率はつまみとホイールで変え、設定に残る。縦軸は前の 1.5 倍の高さ (4.5.0)")
 {
 	// 開いたときの大きさで、前 (高さ 600 の窓) の 1.5 倍。奥へのずらしは前と同じ
-	constexpr float plotHeight = (float)(GuiWave3D::contentHeight - 112);
+	constexpr float plotHeight = (float)(GuiWave3D::contentHeight - 140);
 	constexpr float oldPlotHeight = 600.0f - 112.0f;
 	const juce::Rectangle<float> plot(0.0f, 0.0f, 746.0f, plotHeight);
 
@@ -742,6 +742,36 @@ TEST_CASE("3D 波形表示: 縦の倍率はつまみとホイールで変え、�
 		view.setSize(GuiWave3D::minWidth, GuiWave3D::minHeight);
 		CHECK(sliders[0]->getWidth() >= 100);
 		CHECK(sliders[0]->getRight() <= view.getWidth());
+
+		// ナッジはつまみの右に重ならずに並び、いちばん狭い窓でも収まる
+		std::vector<GuiTextButton*> nudges;
+
+		findAllInto<GuiTextButton>(view, [](GuiTextButton&) { return true; }, nudges);
+
+		REQUIRE((int)nudges.size() == GuiWave3D::zoomNudgeCount);
+		CHECK(nudges.front()->getX() >= sliders[0]->getRight());
+		CHECK(nudges.back()->getRight() <= view.getWidth());
+
+		for (size_t i = 1; i < nudges.size(); ++i) CHECK(nudges[i]->getX() >= nudges[i - 1]->getRight());
+
+		// 押すと倍率・つまみ・設定がそろって変わる。増減は 0.1 の刻みで、端で止まる
+		const auto press = [&](const juce::String& title) {
+			for (auto* n : nudges) if (n->getButtonText() == title) n->onClick();
+
+			CHECK(sliders[0]->getValue() == doctest::Approx(host.wave3dZoom).epsilon(0.001));
+
+			return host.wave3dZoom;
+		};
+
+		CHECK(press("x4.0") == doctest::Approx(4.0f));
+		CHECK(press("x1.0") == doctest::Approx(1.0f));
+		CHECK(press("+0.1") == doctest::Approx(1.1f));
+		view.setZoom(1.23f);
+		CHECK(press("-0.1") == doctest::Approx(1.1f));
+		CHECK(press("x0.1") == doctest::Approx(0.1f));
+		CHECK(press("-0.1") == doctest::Approx(0.1f));
+		CHECK(press("x16") == doctest::Approx(16.0f));
+		CHECK(press("+0.1") == doctest::Approx(16.0f));
 
 		view.setSize(GuiWave3D::contentWidth, GuiWave3D::contentHeight);
 

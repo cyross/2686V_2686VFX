@@ -22,6 +22,39 @@ namespace
 	constexpr int zoomTextBoxWidth = 44;
 	constexpr int zoomSliderMaxWidth = 220;
 
+	// 2 段目 (縦の倍率のつまみとナッジ)
+	constexpr int zoomRowHeight = 22;
+	constexpr int nudgeWidth = 44;
+	constexpr int nudgeGap = 4;
+
+	// 操作の段 (2 段) の高さ。この下が描く面
+	constexpr int controlsHeight = margin + barHeight + gap + zoomRowHeight + margin;
+
+	// 縦の倍率のナッジ。色の分け方はほかの値のナッジと同じ (増減・基準・上げる・下げる)
+	struct ZoomNudge
+	{
+		const char* title;
+		float value;
+		bool add;
+		GuiColor::Entry& colour;
+	};
+
+	const std::array<ZoomNudge, GuiWave3D::zoomNudgeCount>& zoomNudges()
+	{
+		using namespace GuiColor::ValueNudge;
+
+		static const std::array<ZoomNudge, GuiWave3D::zoomNudgeCount> specs{ {
+			{ "-0.1", -0.1f, true, Step },
+			{ "x0.1", 0.1f, false, Down }, { "x0.5", 0.5f, false, Down },
+			{ "x1.0", 1.0f, false, Base },
+			{ "x1.5", 1.5f, false, Up }, { "x2.0", 2.0f, false, Up }, { "x4.0", 4.0f, false, Up },
+			{ "x8.0", 8.0f, false, Up }, { "x16", 16.0f, false, Up },
+			{ "+0.1", 0.1f, true, Step },
+		} };
+
+		return specs;
+	}
+
 	// 描く面の周りに空ける余裕 (左は縦の軸の字、右は奥行きの目盛り、下は横の軸の字)
 	constexpr int plotLeft = 64;
 	constexpr int plotRight = 150;
@@ -102,6 +135,21 @@ GuiWave3D::GuiWave3D(const GuiContext& context) : ctx(context), m_table(context)
 	zoomSlider.onValueChange = [this] { setZoom((float)zoomSlider.getValue()); };
 	addAndMakeVisible(zoomSlider);
 
+	// ナッジ (4.5.0)。決まった倍率へ一度で合わせる。両端は 0.1 ずつの増減
+	for (const auto& spec : zoomNudges())
+	{
+		auto button = std::make_unique<GuiTextButton>(ctx);
+
+		button->setup(GuiTextButton::Config{ .parent = *this, .id = "", .title = spec.title,
+			.font = juce::Font(juce::FontOptions(12.0f)), .bgColor = spec.colour.get(), .isReset = false, .darkenWhenPressed = true });
+		button->onClick = [this, &spec] {
+			// 増減は 0.1 の刻みへそろえる
+			setZoom(spec.add ? std::round((zoom() + spec.value) * 10.0f) / 10.0f : spec.value);
+		};
+
+		zoomNudgeButtons.push_back(std::move(button));
+	}
+
 	// 窓を開いているあいだは、メーターを切っていても音を書いてもらう
 	ctx.audioProcessor.levelMeterFeed.wave3d.store(true, std::memory_order_relaxed);
 
@@ -162,6 +210,10 @@ void GuiWave3D::updateButtons()
 
 	modeLabel.setColour(juce::Label::textColourId, GuiColor::Wave3D::AxisText);
 	zoomLabel.setColour(juce::Label::textColourId, GuiColor::Wave3D::AxisText);
+
+	for (size_t i = 0; i < zoomNudgeButtons.size(); ++i)
+		zoomNudgeButtons[i]->setColour(juce::TextButton::buttonColourId, zoomNudges()[i].colour.get());
+
 	sourceBox.setSelectedId((int)m_source + 1, juce::dontSendNotification);
 	sourceBox.setVisible(m_mode == Mode::wavetable);
 	modeBox.setColour(juce::ComboBox::backgroundColourId, GuiColor::GenWave::WindowControlBg);
@@ -193,10 +245,22 @@ void GuiWave3D::resized()
 	sourceBox.setBounds(x, margin, sourceBoxWidth, barHeight);
 	x += sourceBoxWidth + gap * 3;
 	pauseBtn.setBounds(x, margin, pauseButtonWidth, barHeight);
-	x += pauseButtonWidth + gap * 3;
-	zoomLabel.setBounds(x, margin, zoomLabelWidth, barHeight);
+
+	// 2 段目: 縦の倍率のつまみと、その右にナッジ。狭ければつまみを縮める
+	const int y = margin + barHeight + gap;
+	const int nudgesWidth = (nudgeWidth + nudgeGap) * zoomNudgeCount - nudgeGap;
+
+	x = margin;
+	zoomLabel.setBounds(x, y, zoomLabelWidth, zoomRowHeight);
 	x += zoomLabelWidth;
-	zoomSlider.setBounds(x, margin, juce::jlimit(0, zoomSliderMaxWidth, getWidth() - margin - x), barHeight);
+	zoomSlider.setBounds(x, y, juce::jlimit(0, zoomSliderMaxWidth, getWidth() - margin - x - gap * 2 - nudgesWidth), zoomRowHeight);
+	x = zoomSlider.getRight() + gap * 2;
+
+	for (auto& button : zoomNudgeButtons)
+	{
+		button->setBounds(x, y, nudgeWidth, zoomRowHeight);
+		x += nudgeWidth + nudgeGap;
+	}
 }
 
 float GuiWave3D::zoom() const
@@ -215,7 +279,7 @@ void GuiWave3D::setZoom(float value)
 void GuiWave3D::mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)
 {
 	// 操作の段の上では変えない
-	if (event.y < margin * 2 + barHeight)
+	if (event.y < controlsHeight)
 	{
 		juce::Component::mouseWheelMove(event, wheel);
 
@@ -245,7 +309,7 @@ juce::Rectangle<int> GuiWave3D::plotArea() const
 {
 	auto area = getLocalBounds();
 
-	area.removeFromTop(margin + barHeight + plotTop);
+	area.removeFromTop(controlsHeight - margin + plotTop);
 	area.removeFromLeft(plotLeft);
 	area.removeFromRight(plotRight);
 	area.removeFromBottom(plotBottom);
@@ -509,7 +573,7 @@ void GuiWave3D::paint(juce::Graphics& g)
 		g.fillAll(GuiColor::Wave3D::WindowBg);
 
 		g.setColour(GuiColor::Wave3D::PlotBg);
-		g.fillRect(getLocalBounds().withTrimmedTop(margin * 2 + barHeight));
+		g.fillRect(getLocalBounds().withTrimmedTop(controlsHeight));
 	}
 
 	if (m_mode == Mode::wavetable) paintWavetable(g);
@@ -529,7 +593,7 @@ void GuiWave3D::paintWavetable(juce::Graphics& g)
 
 	juce::Graphics::ScopedSaveState clip(g);
 
-	g.reduceClipRegion(getLocalBounds().withTrimmedTop(margin * 2 + barHeight));
+	g.reduceClipRegion(getLocalBounds().withTrimmedTop(controlsHeight));
 
 	// 奥から順に描き、手前の段で奥を覆う
 	for (int i = count - 1; i >= 0; --i)
@@ -582,7 +646,7 @@ void GuiWave3D::paintWavetable(juce::Graphics& g)
 	g.setColour(GuiColor::Wave3D::AxisText);
 	g.setFont(juce::FontOptions(textSize));
 
-	const auto info = juce::Rectangle<int>(margin, margin * 2 + barHeight, getWidth() - margin * 2, 18);
+	const auto info = juce::Rectangle<int>(margin, controlsHeight, getWidth() - margin * 2, 18);
 
 	g.drawText(any ? EditorGuiText::Wave3D::currentSlot.get() + juce::String(current + 1)
 		: EditorGuiText::Wave3D::emptySlots.get(), info, juce::Justification::centredRight, false);
@@ -596,7 +660,7 @@ void GuiWave3D::paintHistory(juce::Graphics& g)
 	{
 		juce::Graphics::ScopedSaveState clip(g);
 
-		g.reduceClipRegion(getLocalBounds().withTrimmedTop(margin * 2 + barHeight));
+		g.reduceClipRegion(getLocalBounds().withTrimmedTop(controlsHeight));
 
 		const int n = (int)m_rows.size();
 
@@ -630,7 +694,7 @@ void GuiWave3D::paintHistory(juce::Graphics& g)
 		g.setColour(GuiColor::Wave3D::AxisText);
 		g.setFont(juce::FontOptions(textSize));
 
-		const auto info = juce::Rectangle<int>(margin, margin * 2 + barHeight, getWidth() - margin * 2, 18);
+		const auto info = juce::Rectangle<int>(margin, controlsHeight, getWidth() - margin * 2, 18);
 
 		g.drawText(m_detectedHz > 0.0 ? EditorGuiText::Wave3D::pitchFound.get() + juce::String(m_detectedHz, 1) + " Hz"
 			: EditorGuiText::Wave3D::pitchMissing.get(), info, juce::Justification::centredRight, false);
