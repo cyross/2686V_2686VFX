@@ -125,6 +125,18 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - The minimum window size went from 520x360 to 740x388 so the slider and buttons fit
   - The test (`Wave3DTest`) now checks the height, the slider, the nudges, the wheel and that the zoom is kept
   - All plugins except 2686VFX
+- **Added "Peak values" to the 3D waveform view**
+  - Marks the peaks and dips of the front line (the slot in use, for Wavetable) and labels them. Waterfall shows frequency and level (dB); Wavetable and 3D scope show amplitude. Values are those before the vertical zoom
+  - Up to the 8 most prominent are shown. Waterfall only takes peaks that stand out by 6 dB or more. Labels that would overlap are moved away and joined by a line, and left out if they still overlap
+  - The "Peak values" toggle to the right of Pause switches it. It is on by default and saved to the settings file as `wave3dPeakValues`
+  - The colours can be changed in COLORS as Wave3D.PeakBg / PeakText / PeakMark
+  - The test (`Wave3DTest`) now checks the peak and dip values, the toggle, and that silence shows none
+  - All plugins except 2686VFX
+- **Fix: the 3D scope of the 3D waveform view sometimes showed no lines**
+  - Changing "View" while paused threw away the old lines and no new ones came, leaving only the axes. Changing "View" now resumes
+  - Finding the pitch for the 3D scope was slow, and when the screen fell behind, all the missed lines were computed at once, putting it further behind. The search now uses an FFT, and lines whose sound is no longer kept are copied instead of recomputed
+  - The test (`Wave3DTest`) now checks that lines arrive after changing the view while paused, that falling behind does not add much work, and that the pitch is read for sounds with harmonics and at high sample rates
+  - All plugins except 2686VFX
 - **Fix: the time ticks of the 3D waveform view sometimes moved**
   - The depth ticks of the waterfall and 3D scope (-0.5 s, -1.0 s, -1.5 s) were put on the row whose capture time was nearest. Rows are captured by a timer whose interval wobbles a little, so whenever the nearest row changed, the tick jumped by one row
   - Rows are now made every 1/30 s of elapsed time, rather than once per timer call. The rows are always evenly spaced, so the ticks stay at fixed positions

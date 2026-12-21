@@ -94,6 +94,7 @@ namespace SettingsKey
 	static inline const juce::String wave3dWallpaperPath = "wave3dWallpaperPath";
 	static inline const juce::String wave3dWallpaperMode = "wave3dWallpaperMode";
 	static inline const juce::String wave3dZoom = "wave3dZoom";
+	static inline const juce::String wave3dPeakValues = "wave3dPeakValues";
 
 	// 生成過程プレビュー・ファイルブラウザーの行のプレビューの描画 (2D / 3D。4.5.0)
 	static inline const juce::String stageDrawStyle = "stageDrawStyle";

@@ -147,6 +147,133 @@ TEST_CASE("3D 波形表示: 周期の検出は正弦波の高さを読み、無�
 	CHECK(Wave3DMath::detectPeriod(silent.data(), (int)silent.size(), rate) == 0.0);
 }
 
+TEST_CASE("3D 波形表示: 周期の検出は、倍音の多い音でも高いサンプリング周波数でも総当たりと同じ高さを読む (4.5.0)")
+{
+	for (double rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
+	{
+		for (double hz : { 130.8, 261.6, 987.8 })
+		{
+			auto wave = sine(hz, rate, 4096, 0.02f);
+			const auto third = sine(hz * 3.0, rate, 4096, 0.015f, 1.1);
+
+			// 直流のずれと倍音を足す
+			for (size_t i = 0; i < wave.size(); ++i) wave[i] += third[i] + 0.05f;
+
+			const double period = Wave3DMath::detectPeriod(wave.data(), (int)wave.size(), rate);
+
+			CAPTURE(rate);
+			CAPTURE(hz);
+			REQUIRE(period > 0.0);
+			CHECK(rate / period == doctest::Approx(hz).epsilon(0.003));
+		}
+	}
+}
+
+TEST_CASE("3D 波形表示: 「ピーク値表示」は手前の段の山と谷を読み、既定で出す (4.5.0)")
+{
+	// 際立つ順。平らな山は真ん中、小さなこぶは拾わない
+	const std::vector<float> hills{ 0.0f, 0.5f, 0.2f, 0.22f, 0.1f, 0.9f, 0.9f, 0.9f, 0.0f };
+
+	CHECK(Wave3DMath::findPeaks(hills, 0.1f, 8) == std::vector<int>{ 6, 1 });
+	CHECK(Wave3DMath::findPeaks(hills, 0.1f, 1) == std::vector<int>{ 6 });
+	CHECK(Wave3DMath::findPeaks(hills, 0.1f, 8, -1.0f) == std::vector<int>{ 4 });
+	CHECK(Wave3DMath::findPeaks(std::vector<float>(16, 0.0f), 0.1f, 8).empty());
+
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	{
+		GuiWave3D view(context);
+
+		constexpr double rate = 48000.0;
+		auto wave = sine(440.0, rate, 8192, 0.5f);
+		const auto third = sine(1320.0, rate, 8192, 0.05f);
+
+		for (size_t i = 0; i < wave.size(); ++i) wave[i] += third[i];
+
+		host.levelMeterFeed.push(wave.data(), wave.data(), (int)wave.size(), rate);
+
+		// ウォーターフォール: 440Hz と 3 倍音。レベルは振幅の dB (窓の山の外れで 1.5dB まで低く出る)
+		view.setMode(GuiWave3D::Mode::waterfall);
+		view.tick();
+
+		const auto spectrum = view.peaks();
+
+		REQUIRE(spectrum.size() == 2);
+		CHECK(spectrum[0].text.upToFirstOccurrenceOf(" ", false, false).getDoubleValue() == doctest::Approx(440.0).epsilon(0.005));
+		CHECK(Wave3DMath::levelToDb(spectrum[0].value) == doctest::Approx(-6.8).epsilon(0.15));
+		CHECK(spectrum[1].text.startsWith("1.3"));
+
+		// 3D オシロ: 山と谷。縦の倍率を変えても値は変わらない
+		const auto pure = sine(440.0, rate, 8192, 0.02f);
+
+		host.levelMeterFeed.push(pure.data(), pure.data(), (int)pure.size(), rate);
+		view.setMode(GuiWave3D::Mode::cycles);
+		view.setZoom(8.0f);
+		view.tick();
+
+		const auto cycle = view.peaks();
+
+		REQUIRE(cycle.size() == 2);
+		CHECK(cycle[0].text == "+0.020");
+		CHECK(cycle[1].text == "-0.020");
+		CHECK(cycle[1].dip);
+
+		// 切り替え。はじめは入
+		std::vector<juce::ToggleButton*> toggles;
+
+		findAllInto<juce::ToggleButton>(view, [](juce::ToggleButton& t) { return t.getButtonText() == EditorGuiText::Wave3D::peakValues.get(); }, toggles);
+
+		REQUIRE(toggles.size() == 1);
+		CHECK(host.wave3dPeakValues);
+		CHECK(toggles[0]->getToggleState());
+
+		view.setSize(GuiWave3D::minWidth, GuiWave3D::minHeight);
+		CHECK(toggles[0]->getRight() <= view.getWidth());
+		CHECK(toggles[0]->getWidth() > 100);
+
+		const auto draw = [&] {
+			juce::Image image(juce::Image::ARGB, view.getWidth(), view.getHeight(), true);
+
+			{
+				juce::Graphics g(image);
+				view.paintEntireComponent(g, true);
+			}
+
+			int count = 0;
+
+			for (int y = GuiWave3D::minHeight / 4; y < image.getHeight(); ++y)
+				for (int x = 0; x < image.getWidth(); ++x)
+					if (image.getPixelAt(x, y) == GuiColor::Wave3D::PeakMark.get()) ++count;
+
+			return count;
+		};
+
+		CHECK(draw() > 0);
+
+		toggles[0]->setToggleState(false, juce::sendNotificationSync);
+		CHECK_FALSE(host.wave3dPeakValues);
+		CHECK(draw() == 0);
+
+		// 無音では何も出さない
+		const std::vector<float> silent(8192, 0.0f);
+
+		host.levelMeterFeed.push(silent.data(), silent.data(), (int)silent.size(), rate);
+		view.tick();
+		CHECK(view.peaks().empty());
+	}
+
+	editor.reset();
+}
+
 TEST_CASE("3D 波形表示: 1 周期の切り出しは上がりのゼロ交差から始まる (4.5.0)")
 {
 	constexpr double rate = 48000.0;
@@ -689,8 +816,33 @@ TEST_CASE("3D 波形表示: タイマーが揺れても段は 1/30 秒おきに�
 		CHECK(view.advance(5005.0) == 0);
 		CHECK(view.advance(5000.0 + stepMs * 3.0) == 3);
 		CHECK(view.rows().size() == 4);
+
+		// 段は 48 でも、音から計算するのは残っている音のぶんだけ (遅れるほど重くならないように)
+		const int analysed = view.analysedRows();
+
 		CHECK(view.advance(90000.0) == GuiWave3D::historyRows);
+		CHECK(view.analysedRows() - analysed <= 4);
 		CHECK(view.advance(90000.0 + stepMs) == 1);
+
+		// 止めたまま絵を変えても、軸だけにならずに段が来る
+		juce::TextButton* pause = nullptr;
+
+		for (auto* child : view.getChildren())
+			if (auto* b = dynamic_cast<juce::TextButton*>(child); b != nullptr && b->getButtonText() == EditorGuiText::Wave3D::pause.get()) pause = b;
+
+		REQUIRE(pause != nullptr);
+
+		for (const auto mode : { GuiWave3D::Mode::waterfall, GuiWave3D::Mode::cycles })
+		{
+			pause->onClick();
+			CHECK(view.isPaused());
+			CHECK(view.advance(95000.0) == 0);
+
+			view.setMode(mode);
+			CHECK_FALSE(view.isPaused());
+			CHECK(view.advance(96000.0) == 1);
+			CHECK(view.rows().size() == 1);
+		}
 	}
 
 	editor.reset();
@@ -1003,6 +1155,11 @@ TEST_CASE("生成過程プレビュー: FPS の右の「描画」で枠を 2D・
 	// 線の上にカーソルを置くと値の札が出る。周波数の描き方は周波数とレベル、ほかは振幅 (4.5.0)。
 	// 第 1 段の左から 2 枠目の真ん中を縦になぞる (FM の OP2 か、ほかの音源なら第 3 段も含めて)
 	{
+		// 頭のコマで止めて調べる。再生したままだと、なぞるあいだに絵が動き、混んでいるときに線を逃す
+		host.stageAutoPlay = false;
+		stage.finishGenerate(result);
+		REQUIRE(stage.isPlayerPaused());
+
 		const int x = GuiStageWave::margin + stage.currentViewWidth() + GuiStageWave::viewGap + stage.currentViewWidth() / 2;
 		const int fromY = stage.playbackArea().getY();
 		const int toY = stage.getHeight();
@@ -1042,6 +1199,8 @@ TEST_CASE("生成過程プレビュー: FPS の右の「描画」で枠を 2D・
 
 		CHECK(stage.hoverText().isEmpty());
 
+		host.stageAutoPlay = true;
+		stage.finishGenerate(result);
 		box.setSelectedId(4, juce::sendNotificationSync);
 	}
 

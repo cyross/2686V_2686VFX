@@ -42,6 +42,10 @@ namespace EditorGuiText
 		static inline const I18n::Text zoomLabel{ u8"縦の倍率", u8"V zoom" };
 		static inline const I18n::Text zoomTooltip{ u8"縦軸の拡大率 (0.1〜16 倍)。絵の上でホイールを回しても変えられます。ダブルクリックで 1 倍に戻ります。", u8"Magnification of the vertical axis (0.1x to 16x). The mouse wheel over the picture changes it too. Double-click returns to 1x." };
 
+		// 山と谷の値 (4.5.0)
+		static inline const I18n::Text peakValues{ u8"ピーク値表示", u8"Peak values" };
+		static inline const I18n::Text peakValuesTooltip{ u8"いちばん手前の線 (ウェーブテーブルでは鳴らしているスロット) の山と谷に、値を添えます。ウォーターフォールは周波数とレベル、ほかは振幅です。値は縦の倍率を掛ける前のものです。大きい順に 8 つまで出します。", u8"Labels the peaks and dips of the front line (the slot in use, for Wavetable). Waterfall shows frequency and level, the others amplitude, before the vertical zoom. Up to the 8 largest are shown." };
+
 		// 軸の見出し
 		static inline const I18n::Text axisPhase{ u8"位相 (1 周期)", u8"Phase (1 cycle)" };
 		static inline const I18n::Text axisFrequency{ u8"周波数", u8"Frequency" };

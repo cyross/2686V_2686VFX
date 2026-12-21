@@ -112,6 +112,23 @@ public:
 
 	bool isPaused() const { return m_paused; }
 
+	// 音から段を計算した回数 (テスト用)。遅れを埋めるときも、残っている音のぶんしか増えない
+	int analysedRows() const { return m_analysedRows; }
+
+	// 「ピーク値表示」で値を添える山と谷 (4.5.0)。position は横 0〜1、value は縦の倍率を掛ける前の値
+	struct Peak
+	{
+		float position = 0.0f;
+		float value = 0.0f;
+		bool dip = false;
+		juce::String text;
+	};
+
+	static constexpr int maxPeaks = 8;
+
+	// いちばん手前の段 (ウェーブテーブルでは鳴らしているスロット) の山と谷。際立つ順
+	std::vector<Peak> peaks();
+
 private:
 	GuiContext ctx;
 
@@ -128,6 +145,9 @@ private:
 	Wave3DTable::Source m_source = Wave3DTable::Source::wtPlus;
 	juce::TextButton pauseBtn;
 
+	// 山と谷に値を添えるか (4.5.0)
+	juce::ToggleButton peakToggle;
+
 	// 縦の倍率 (4.5.0)
 	juce::Label zoomLabel;
 	GuiZoomSlider zoomSlider;
@@ -143,6 +163,10 @@ private:
 	double m_frontMs = -1.0;
 
 	double m_detectedHz = 0.0;
+	int m_analysedRows = 0;
+
+	// ウォーターフォールの手前の段の山 (列の番号と周波数)。列は粗いので、周波数は FFT から詰めて覚えておく
+	std::vector<std::pair<int, double>> m_spectrumPeaks;
 
 	juce::dsp::FFT m_fft{ fftOrder };
 	std::array<float, fftSize> m_window{};
@@ -172,6 +196,7 @@ private:
 	Frame makeFrame(bool bipolar) const;
 
 	void drawAxes(juce::Graphics& g, const Frame& frame) const;
+	void drawPeaks(juce::Graphics& g, const Frame& frame, float depth);
 	void drawDepthTicks(juce::Graphics& g, const Frame& frame, const std::vector<std::pair<float, juce::String>>& ticks) const;
 
 	void paintWavetable(juce::Graphics& g);
