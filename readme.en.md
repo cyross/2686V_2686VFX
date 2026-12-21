@@ -99,17 +99,36 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - The choice is saved in the settings file (`stageDrawStyle` / `browserDrawStyle` value 3). The new choice was added at the end, so earlier choices are unchanged
   - The test (`Wave3DTest`) now checks that the harmonics stand at evenly spaced positions and that "View cycles" changes how many are shown
   - All plugins except 2686VFX
+- **Added "2D (frequency)" to the Draw choices of the build-process preview and the file browser**
+  - A single line like 2D, with frequency on the horizontal axis. It is for reading the frequency and harmonic distribution of the sound at the play position
+  - Both axes are those of "3D scope (frequency)" (linear from 0 Hz to 8, 16, 32 or 64 times the fundamental, and -90 to 0 dB). The display zoom does not apply
+  - The former "2D" is now called "2D (amplitude)". The Draw choices are, in order, 2D (amplitude), 2D (frequency), Waterfall, 3D scope (amplitude) and 3D scope (frequency)
+  - The line is a whitish yellow, changeable in COLORS as GenWave.LineFrequency, separately from 3D scope (frequency). In the build-process preview's views that overlay L / R, L and R keep their 2D (amplitude) colours (GenWave.LineL / LineR) and the centre uses this colour. In the file browser all three lanes (L / centre / R) use it
+  - It is saved in the settings file as `stageDrawStyle` / `browserDrawStyle` value 4. Earlier choices are unchanged
+  - The test (`Wave3DTest`) now checks that the harmonics stand at evenly spaced positions and that values can be read from the line
+  - All plugins except 2686VFX
+- **The Japanese wording for the level per frequency changed from 「強さ」 to 「レベル」**
+  - On the vertical axis of the 3D waveform view, in the tag under the cursor, and in the View and Draw tooltips. In English it is "Level" (the tooltips used to say "strength")
 - **The build-process preview now shows the value under the cursor when it is on a drawn line**
-  - In 2D, waterfall, 3D scope (amplitude) and 3D scope (frequency) alike, a tag appears above and to the right of the cursor when it is on a drawn line (within 3.5 pixels)
-  - The waterfall and 3D scope (frequency) show the frequency and level (dB), and 3D scope (frequency) also the multiple of the fundamental. 2D and 3D scope (amplitude) show the amplitude (before the display zoom). When 2D overlays L / R, the tag says which line. The time is not shown
+  - In 2D (amplitude), 2D (frequency), waterfall, 3D scope (amplitude) and 3D scope (frequency) alike, a tag appears above and to the right of the cursor when it is on a drawn line (within 3.5 pixels)
+  - The waterfall and 3D scope (frequency) show the frequency and level (dB), as does 2D (frequency); the two (frequency) views also show the multiple of the fundamental. 2D (amplitude) and 3D scope (amplitude) show the amplitude (before the display zoom). When 2D overlays L / R, the tag says which line. The time is not shown
   - In 3D, parts hidden behind nearer rows are not picked up
   - The tag colours can be changed in COLORS as Wave3D.HoverBg / HoverBorder / HoverText
   - The test (`Wave3DTest`) now checks that a value can be read from a point on a line, and that moving the cursor over the preview shows the tag
   - All plugins except 2686VFX
+- **The vertical axis of the 3D waveform view is 1.5 times taller, and its zoom can be changed**
+  - At the size the window opens with, the vertical axis is 1.5 times as tall as before. The depth looks the same; the window height went from 600 to 690
+  - A "V zoom" slider sits at the right of the control row. Like the realtime scope's, it goes from 0.1x to 16x, the mouse wheel over the picture changes it too, and a double-click returns to 1x. Wavetable, Waterfall and 3D scope share it
+  - Wavetable and 3D scope stretch up and down from 0 and are cut at the frame (±1). Waterfall stretches up from the floor (-90 dB), and what rises past the axis is still drawn. The numbers on the vertical axis follow the zoom
+  - Saved to the settings file as `wave3dZoom`
+  - The minimum window width went from 520 to 740 so the slider fits
+  - The test (`Wave3DTest`) now checks the height, the slider, the wheel and that the zoom is kept
+  - All plugins except 2686VFX
 - **Fix: the time ticks of the 3D waveform view sometimes moved**
   - The depth ticks of the waterfall and 3D scope (-0.5 s, -1.0 s, -1.5 s) were put on the row whose capture time was nearest. Rows are captured by a timer whose interval wobbles a little, so whenever the nearest row changed, the tick jumped by one row
-  - The ticks are now placed from the average speed of all the rows shown (rows per second). When the screen is busy and the rows spread out, they still land at about the right place
-  - The test (`Wave3DTest`) now checks that the ticks stay put when the row interval wobbles
+  - Rows are now made every 1/30 s of elapsed time, rather than once per timer call. The rows are always evenly spaced, so the ticks stay at fixed positions
+  - When the screen is busy and the timer is late, the missed rows are filled in from the sound of their own moment (the latest 8192 samples are kept)
+  - The test (`Wave3DTest`) now checks that the number of rows matches the elapsed time even when the timer wobbles
   - All plugins except 2686VFX
 - **Added 240 to the FPS choices of the build-process preview and the file browser**
   - The choices are 15 / 30 / 60 / 120 / 240

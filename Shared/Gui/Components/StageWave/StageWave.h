@@ -38,10 +38,11 @@
 //
 // 描画 (4.5.0)。FPS の右のコンボボックスで、枠の描き方を 2D・ウォーターフォール・3D オシロ
 // から選ぶ (全部の枠に効く)。3D は再生している位置から前へ、1/30 秒おきの段を奥へ並べる
-// (Wave3DRows)。「3D オシロ (周波数)」は、基音の何倍かまでの周波数ごとの強さを線形の横軸で並べる。
+// (Wave3DRows)。「3D オシロ (周波数)」は、基音の何倍かまでの周波数ごとのレベルを線形の横軸で並べる。
+// 「2D (周波数)」は、同じ横軸で今の音だけを 1 本の線にする。
 //
 // 線の上にカーソルを置くと、その点の値を札で出す (4.5.0)。周波数の描き方 (ウォーターフォール・
-// 3D オシロ (周波数)) は周波数と強さ、ほかは振幅。時間は出さない。
+// (周波数) の 2 つ) は周波数とレベル、ほかは振幅。時間は出さない。
 class GuiStageWave : public juce::Component, private juce::Timer, private juce::ScrollBar::Listener
 {
 public:
@@ -236,6 +237,12 @@ private:
 
 	// 描画を 3D にしたときの段。枠ごとに持ち、作り直したら捨てる (4.5.0)
 	Wave3DRowMaker m_rowMaker;
+
+	// 「2D (周波数)」で、いま描いている枠の L / 真ん中 / R のレベル (4.5.0)
+	std::array<std::vector<float>, 3> m_spectra;
+
+	// 「2D (周波数)」の線を描くところ。上の見出しと、下の「今どこか」の線を避ける
+	static juce::Rectangle<int> spectrumArea(juce::Rectangle<int> inner) { return inner.withTrimmedTop(12).withTrimmedBottom(4); }
 	std::array<std::array<Wave3DRows, StageProbe::maxOps>, 3> m_rows3d;
 
 	void clearRows3d();

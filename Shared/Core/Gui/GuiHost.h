@@ -236,7 +236,10 @@ public:
     juce::String wave3dWallpaperPath;
     int wave3dWallpaperMode = 0;
 
-    // 生成過程プレビューの枠の描画 (4.5.0。Wave3DStyle の番号。0=2D, 1=ウォーターフォール, 2=3D オシロ)
+    // 3D 波形表示の縦の倍率 (4.5.0。GuiWave3D)。範囲はリアルタイムのオシロと同じ 0.1〜16 倍
+    float wave3dZoom = 1.0f;
+
+    // 生成過程プレビューの枠の描画 (4.5.0。Wave3DStyle の番号。0=2D (振幅), 1=ウォーターフォール, 2=3D オシロ (振幅), 3=3D オシロ (周波数), 4=2D (周波数))
     int stageDrawStyle = 0;
 
     // 非表示にした枠 (4.5.0。GuiGroupFolds)。タブ (GuiGroupFoldKey) ごとに、隠した枠の
@@ -270,7 +273,7 @@ public:
     int browserCycles = 1;            // 生成周期 (枠に何周期ぶんを出すか。GuiStageWave::cycleChoices の番号)
     float browserZoom = 1.0f;         // 表示倍率 (x0.1〜x32。GuiZoom::choices の値)
     int browserFps = 30;              // 再生の 1 秒あたりのコマ数 (15 / 30 / 60 / 120 / 240。240 は 4.5.0)
-    int browserDrawStyle = 0;         // 行のプレビューの描画 (4.5.0。Wave3DStyle の番号。0=2D)
+    int browserDrawStyle = 0;         // 行のプレビューの描画 (4.5.0。Wave3DStyle の番号。0=2D (振幅))
     int browserRowHeight = 85;        // 行の高さ (4.5.0。ピクセル。85 が「中」= GuiParamBrowser::rowHeightMedium)
 
     // フォルダを開いたとき、プレビューが揃っていなければ全部を作る (SETTINGS)。既定は切

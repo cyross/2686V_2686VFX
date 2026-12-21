@@ -23,9 +23,9 @@ namespace Wave3DPaint
 
 		f.area = area;
 		f.depthDx = area.getWidth() * 0.22f;
-		f.depthDy = area.getHeight() * 0.5f;
+		f.depthDy = area.getHeight() * 0.422f;
 		f.rowWidth = area.getWidth() - f.depthDx;
-		f.rowHeight = area.getHeight() * (bipolar ? 0.4f : 0.45f);
+		f.rowHeight = area.getHeight() * (bipolar ? 0.507f : 0.57f);
 		f.bipolar = bipolar;
 
 		return f;

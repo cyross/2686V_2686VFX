@@ -2493,7 +2493,7 @@ void GuiParamBrowser::drawWave(juce::Graphics& g, juce::Rectangle<int> area, con
     // 3D (4.5.0)。窓の右端を今として、前へ奥に並べる。L / R は分けず、真ん中だけを描く
     const auto style = wave3DStyleFromIndex(ctx.audioProcessor.browserDrawStyle);
 
-    if (style != Wave3DStyle::flat)
+    if (!wave3DIsFlat(style))
     {
         const int points = juce::jlimit(48, 128, area.getWidth() / 2);
 
@@ -2517,6 +2517,18 @@ void GuiParamBrowser::drawWave(juce::Graphics& g, juce::Rectangle<int> area, con
     {
         auto strip = juce::Rectangle<int>(area.getX(), area.getY() + laneHeight * lane,
             area.getWidth(), laneHeight);
+
+        // 2D (周波数) (4.5.0)。2D (振幅) と同じ 3 段で、線の色は 1 つ
+        if (style == Wave3DStyle::flatHarmonics)
+        {
+            const auto plot = strip.reduced(0, 1);
+
+            drawFlatSpectrum(g, plot, m_rowMaker.harmonics(item.wave, (double)juce::jmin(start + window, total),
+                Wave3DRows::harmonicsFor(GuiStageWave::cycleChoices[(size_t)cycleIndex]), juce::jmax(2, plot.getWidth()), lane),
+                GuiColor::GenWave::LineFrequency, 1.0f);
+
+            continue;
+        }
 
         juce::Path path;
 
