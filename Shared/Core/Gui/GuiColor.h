@@ -508,6 +508,8 @@ namespace GuiColor {
 		inline Entry LineL{ "GenWave.LineL", []() -> juce::Colour { return juce::Colours::blue.brighter(0.4f); } };
 		inline Entry LineM{ "GenWave.LineM", []() -> juce::Colour { return juce::Colours::green.brighter(0.5f); } };
 		inline Entry LineR{ "GenWave.LineR", []() -> juce::Colour { return juce::Colours::red.brighter(0.2f); } };
+		// 「描画」の「2D (周波数)」の線 (4.5.0)。白に寄せた黄色
+		inline Entry LineFrequency{ "GenWave.LineFrequency", []() -> juce::Colour { return juce::Colour(0xfffff3a6); } };
 
 		// 10 秒のうち今どこを見ているかを示す帯
 		inline Entry Progress{ "GenWave.Progress", []() -> juce::Colour { return Palette::MikuPink; } };

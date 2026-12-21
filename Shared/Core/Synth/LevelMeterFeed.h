@@ -70,14 +70,16 @@ public:
 	float takePeakL() { return peakL.exchange(0.0f, std::memory_order_relaxed); }
 	float takePeakR() { return peakR.exchange(0.0f, std::memory_order_relaxed); }
 
-	// 最新の count 点を古い順に dest へ写す。count は ringSize 以下
-	void copyLatest(float* dest, int count) const
+	// 最新の count 点を古い順に dest へ写す。count は ringSize 以下。
+	// back を渡すと、最新から back 点だけ前で終わる count 点を写す (輪に残っているところまで。4.5.0)
+	void copyLatest(float* dest, int count, int back = 0) const
 	{
 		count = std::clamp(count, 0, ringSize);
+		back = std::clamp(back, 0, ringSize - count);
 
-		int pos = writePos.load(std::memory_order_acquire) - count;
+		const int pos0 = writePos.load(std::memory_order_acquire) - count - back;
 
-		if (pos < 0) pos += ringSize;
+		int pos = pos0 & (ringSize - 1);
 
 		for (int i = 0; i < count; ++i) {
 			dest[i] = ring[(size_t)pos];

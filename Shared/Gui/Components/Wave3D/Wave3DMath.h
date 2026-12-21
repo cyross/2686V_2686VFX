@@ -49,7 +49,7 @@ namespace Wave3DMath
 	// frequencyToPosition の逆。軸の 0〜1 の位置を周波数 (Hz) にする
 	double positionToFrequency(double position, double maxHz = maxFreqHz);
 
-	// 0〜1 の強さ (spectrumRow の値) を dB にする
+	// 0〜1 のレベル (spectrumRow の値) を dB にする
 	inline float levelToDb(float level) { return floorDb + level * -floorDb; }
 
 	// 1 周期ぶんの波形を points 点へ直線でつなぎ直す (周期の頭と尻はつながっているものとして扱う)

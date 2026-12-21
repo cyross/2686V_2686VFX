@@ -32,17 +32,21 @@ namespace EditorGuiText
 		// ウェーブテーブルを選んでいるあいだ、コンボボックスの右に出す「対象」(4.5.0)
 		static inline const I18n::Text sourceTooltip{ u8"スロットを奥へ並べる音源を選びます。WT+ は 32 スロットの波形、WT・WT2 の PITCH MOD・AMP MOD は 8 スロットの変調波形、ADPCM+ は 32 スロットの素材です。ADPCM+ は P.OFFSET・P.RATIO で切り出した区間を、音色モードの端折り方が表を作るもの (圧縮〜倍音抽出) ならその表で、ほかは区間全体を 1 周期へ間引いて描きます。このプラグインに無い音源は選べません。",
 			u8"Chooses whose slots are lined up into the depth. WT+ shows the waveforms of its 32 slots, the PITCH MOD and AMP MOD of WT and WT2 their 8 modulation-wave slots, and ADPCM+ the samples of its 32 slots. For ADPCM+, the region cut by P.OFFSET and P.RATIO is drawn as the tone-mode table when the fit builds one (Compress to Harmonics), and otherwise squeezed whole into one cycle. Sources this plugin lacks cannot be chosen." };
-		static inline const I18n::Text modeWaterfallTooltip{ u8"鳴っている音 (FX の後) の周波数ごとの強さを、時間とともに奥へ送ります。手前が今です。", u8"Plots the strength per frequency of the output (after the FX), pushing it back over time. The front is now." };
+		static inline const I18n::Text modeWaterfallTooltip{ u8"鳴っている音 (FX の後) の周波数ごとのレベルを、時間とともに奥へ送ります。手前が今です。", u8"Plots the level per frequency of the output (after the FX), pushing it back over time. The front is now." };
 		static inline const I18n::Text modeCyclesTooltip{ u8"鳴っている音 (FX の後) から音の高さに合わせて 1 周期を切り出し、時間とともに奥へ送ります。手前が今です。", u8"Cuts one cycle out of the output (after the FX), in step with its pitch, and pushes it back over time. The front is now." };
 
 		static inline const I18n::Text pause{ u8"一時停止", u8"Pause" };
 		static inline const I18n::Text resume{ u8"再開", u8"Resume" };
 
+		// 縦の倍率 (4.5.0)。リアルタイムのオシロのつまみと同じ
+		static inline const I18n::Text zoomLabel{ u8"縦の倍率", u8"V zoom" };
+		static inline const I18n::Text zoomTooltip{ u8"縦軸の拡大率 (0.1〜16 倍)。絵の上でホイールを回しても変えられます。ダブルクリックで 1 倍に戻ります。", u8"Magnification of the vertical axis (0.1x to 16x). The mouse wheel over the picture changes it too. Double-click returns to 1x." };
+
 		// 軸の見出し
 		static inline const I18n::Text axisPhase{ u8"位相 (1 周期)", u8"Phase (1 cycle)" };
 		static inline const I18n::Text axisFrequency{ u8"周波数", u8"Frequency" };
 		static inline const I18n::Text axisAmplitude{ u8"振幅", u8"Amplitude" };
-		static inline const I18n::Text axisLevel{ u8"強さ", u8"Level" };
+		static inline const I18n::Text axisLevel{ u8"レベル", u8"Level" };
 		static inline const I18n::Text axisSlot{ u8"奥行き: スロット", u8"Depth: slot" };
 		static inline const I18n::Text axisTime{ u8"奥行き: 時間 (手前が今)", u8"Depth: time (front = now)" };
 		static inline const I18n::Text slotPrefix{ u8"スロット ", u8"Slot " };
@@ -56,17 +60,18 @@ namespace EditorGuiText
 
 		// 生成過程プレビュー・ファイルブラウザーの「描画」(描き方の選択)
 		static inline const I18n::Text styleLabel{ u8"描画", u8"Draw" };
-		static inline const I18n::Text style2D{ u8"2D", u8"2D" };
+		static inline const I18n::Text styleFlatAmplitude{ u8"2D (振幅)", u8"2D (amplitude)" };
+		static inline const I18n::Text styleFlatFrequency{ u8"2D (周波数)", u8"2D (frequency)" };
 		// 3D の窓の「3D オシロ」と同じ絵。周波数の描き方 (4.5.0) と見分けるため、こちらは振幅と添える
 		static inline const I18n::Text styleCyclesAmplitude{ u8"3D オシロ (振幅)", u8"3D scope (amplitude)" };
 		static inline const I18n::Text styleCyclesFrequency{ u8"3D オシロ (周波数)", u8"3D scope (frequency)" };
-		static inline const I18n::Text styleTooltip{ u8"作った波形の描き方を選びます。2D はこれまでどおりの線です。ウォーターフォールは周波数ごとの強さ (横軸は対数) を、3D オシロ (振幅) は 1 周期の形を、3D オシロ (周波数) は基音の何倍かまでの周波数ごとの強さ (横軸は線形で、倍音が等間隔に並ぶ。何倍までかは表示周期の 1・2・5・10 で 8・16・32・64 倍) を、再生している位置から前へさかのぼって奥に並べます。",
-			u8"Chooses how the made waveform is drawn. 2D is the usual line. Waterfall (strength per frequency, log axis), 3D scope (amplitude) (the shape of one cycle) and 3D scope (frequency) (strength per frequency up to a multiple of the fundamental, on a linear axis so the harmonics are evenly spaced; View cycles 1, 2, 5 and 10 show up to the 8th, 16th, 32nd and 64th) line up the moments before the play position, going back into the depth." };
+		static inline const I18n::Text styleTooltip{ u8"作った波形の描き方を選びます。2D (振幅) は音の形の線です。2D (周波数) は、再生している位置の音の周波数ごとのレベルの線です。ウォーターフォールは周波数ごとのレベル (横軸は対数) を、3D オシロ (振幅) は 1 周期の形を、3D オシロ (周波数) は周波数ごとのレベルを、再生している位置から前へさかのぼって奥に並べます。2D と 3D オシロの (周波数) は、横軸が線形で倍音が等間隔に並び、基音の何倍までかは表示周期の 1・2・5・10 で 8・16・32・64 倍になります。",
+			u8"Chooses how the made waveform is drawn. 2D (amplitude) is the line of the sound's shape. 2D (frequency) is the line of the level per frequency at the play position. Waterfall (level per frequency, log axis), 3D scope (amplitude) (the shape of one cycle) and 3D scope (frequency) (level per frequency) line up the moments before the play position, going back into the depth. The (frequency) views of 2D and the 3D scope use a linear axis, so the harmonics are evenly spaced; View cycles 1, 2, 5 and 10 show up to the 8th, 16th, 32nd and 64th." };
 
 		// 生成過程プレビューで、線の上にカーソルを置いたときに出す値 (4.5.0)
 		static inline const I18n::Text hoverAmplitude{ u8"振幅 ", u8"Amplitude " };
 		static inline const I18n::Text hoverFrequency{ u8"周波数 ", u8"Frequency " };
-		static inline const I18n::Text hoverLevel{ u8"強さ ", u8"Level " };
+		static inline const I18n::Text hoverLevel{ u8"レベル ", u8"Level " };
 		static inline const I18n::Text hoverMultiple{ u8" 倍", u8"x" };
 
 		// 枠の中の 3D の奥行き。「奥: 0.8 秒前」

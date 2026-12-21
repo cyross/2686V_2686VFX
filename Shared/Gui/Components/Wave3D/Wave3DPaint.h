@@ -30,7 +30,7 @@ namespace Wave3DPaint
 		float baseY(float depth) const;
 	};
 
-	// 面 (area) いっぱいに奥行きを取る。奥へずらす幅は横の 22%、高さの半分
+	// 面 (area) いっぱいに奥行きを取る。奥へずらす幅は横の 22%、高さの 42%。残りの高さを段の振れ幅に使う
 	Frame makeFrame(juce::Rectangle<float> area, bool bipolar);
 
 	// 段を 1 本描く。線の下を cover で塗って奥の段を隠す

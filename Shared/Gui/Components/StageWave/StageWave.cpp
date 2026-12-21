@@ -1195,8 +1195,40 @@ juce::String GuiStageWave::hoverValue(juce::Rectangle<int> inner, const GenWaveR
 
 	float position = 0.0f;
 	float value = 0.0f;
+	juce::String lane;
 
-	if (!rows.hitTest(inner, 12, style, zoom, point, position, value)) return {};
+	if (style == Wave3DStyle::flatHarmonics)
+	{
+		// L / R / 真ん中のうち、カーソルにいちばん近い線
+		const auto plot = spectrumArea(inner);
+
+		float bestDistance = 3.5f;
+		bool found = false;
+
+		for (int channel : stereo ? std::vector<int>{ 1, 0, 2 } : std::vector<int>{ 1 })
+		{
+			float y = 0.0f;
+			float v = 0.0f;
+
+			if (!flatSpectrumAt(plot, m_spectra[(size_t)channel], point.x, y, v)) continue;
+
+			const float distance = std::abs(y - point.y);
+
+			// 重なっているときは真ん中を採る
+			if (found ? distance >= bestDistance : distance > bestDistance) continue;
+
+			found = true;
+			bestDistance = distance;
+			value = v;
+
+			if (stereo) lane = channel == 0 ? "L " : channel == 2 ? "R " : "M ";
+		}
+
+		if (!found) return {};
+
+		position = (point.x - (float)plot.getX()) / (float)juce::jmax(1, plot.getWidth() - 1);
+	}
+	else if (!rows.hitTest(inner, 12, style, zoom, point, position, value)) return {};
 
 	if (style == Wave3DStyle::cycles) return Wave3D::hoverAmplitude.get() + juce::String(value, 3);
 
@@ -1211,10 +1243,10 @@ juce::String GuiStageWave::hoverValue(juce::Rectangle<int> inner, const GenWaveR
 		hz = position * Wave3DRowMaker::harmonicTopHz(wave, Wave3DRows::harmonicsFor(cycles));
 	}
 
-	juce::String text = Wave3D::hoverFrequency.get() + frequencyText(hz);
+	juce::String text = lane + Wave3D::hoverFrequency.get() + frequencyText(hz);
 
-	// 3D オシロ (周波数) は、基音の何倍かも添える (倍数の分布を読むための絵なので)
-	if (style == Wave3DStyle::harmonics && wave.noteHz > 0.0)
+	// (周波数) の 2 つは、基音の何倍かも添える (倍数の分布を読むための絵なので)
+	if (wave3DIsHarmonic(style) && wave.noteHz > 0.0)
 		text << " (" << juce::String(hz / wave.noteHz, 1) << Wave3D::hoverMultiple.get() << ")";
 
 	return text + "  " + Wave3D::hoverLevel.get() + levelText(value);
@@ -1440,7 +1472,7 @@ void GuiStageWave::drawView(juce::Graphics& g, juce::Rectangle<int> area, const 
 	const auto inner = area.reduced(1);
 	const auto style = drawStyle();
 
-	// 真ん中の線は 2D のときだけ (3D は床の線を描く)
+	// 真ん中の線は 2D (振幅) のときだけ (3D は床の線を描き、2D (周波数) は下端が底)
 	if (style == Wave3DStyle::flat || off || wave == nullptr || wave->isEmpty())
 	{
 		g.setColour(GuiColor::GenWave::Axis);
@@ -1465,7 +1497,25 @@ void GuiStageWave::drawView(juce::Graphics& g, juce::Rectangle<int> area, const 
 		const int window = windowSamples();
 		const int start = m_player.windowStart(*time, window, nowMs);
 
-		if (style != Wave3DStyle::flat)
+		if (style == Wave3DStyle::flatHarmonics)
+		{
+			// 2D (周波数) (4.5.0)。窓の右端までの音を、0Hz から基音の何倍かまでの線形の横軸で描く
+			const int cycles = cycleChoices[(size_t)juce::jlimit(0, (int)cycleChoices.size() - 1, ctx.audioProcessor.stageCycles)];
+			const auto plot = spectrumArea(inner);
+
+			for (int channel : stereo ? std::vector<int>{ 0, 2, 1 } : std::vector<int>{ 1 })
+			{
+				auto& spectrum = m_spectra[(size_t)channel];
+
+				spectrum = m_rowMaker.harmonics(*wave, (double)juce::jmin((size_t)(start + window), wave->size()),
+					Wave3DRows::harmonicsFor(cycles), juce::jmax(2, plot.getWidth()), channel);
+
+				// 2D (振幅) と同じく L / R を重ね、真ん中をいちばん上に描く
+				drawFlatSpectrum(g, plot, spectrum, channel == 0 ? GuiColor::GenWave::LineL.get()
+					: channel == 2 ? GuiColor::GenWave::LineR.get() : GuiColor::GenWave::LineFrequency.get(), 1.1f);
+			}
+		}
+		else if (style != Wave3DStyle::flat)
 		{
 			// 3D (4.5.0)。窓の右端を今として、前へ奥に並べる。周期の数は「表示周期」に合わせる
 			const int cycles = cycleChoices[(size_t)juce::jlimit(0, (int)cycleChoices.size() - 1, ctx.audioProcessor.stageCycles)];
