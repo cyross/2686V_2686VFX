@@ -117,12 +117,13 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - The test (`Wave3DTest`) now checks that a value can be read from a point on a line, and that moving the cursor over the preview shows the tag
   - All plugins except 2686VFX
 - **The vertical axis of the 3D waveform view is 1.5 times taller, and its zoom can be changed**
-  - At the size the window opens with, the vertical axis is 1.5 times as tall as before. The depth looks the same; the window height went from 600 to 690
-  - A "V zoom" slider sits at the right of the control row. Like the realtime scope's, it goes from 0.1x to 16x, the mouse wheel over the picture changes it too, and a double-click returns to 1x. Wavetable, Waterfall and 3D scope share it
+  - At the size the window opens with, the vertical axis is 1.5 times as tall as before. The depth looks the same; the window height went from 600 to 718 (including the slider and button row below)
+  - A "V zoom" slider sits below the control row. Like the realtime scope's, it goes from 0.1x to 16x, the mouse wheel over the picture changes it too, and a double-click returns to 1x. Wavetable, Waterfall and 3D scope share it
+  - Nudge buttons sit to the right of the slider. x0.1, x0.5, x1.0, x1.5, x2.0, x4.0, x8.0 and x16 set the zoom in one press, and -0.1 / +0.1 at the ends move it a little. Their colours are ValueNudge.Step / Base / Up / Down in COLORS (shared with the other value nudges)
   - Wavetable and 3D scope stretch up and down from 0 and are cut at the frame (±1). Waterfall stretches up from the floor (-90 dB), and what rises past the axis is still drawn. The numbers on the vertical axis follow the zoom
   - Saved to the settings file as `wave3dZoom`
-  - The minimum window width went from 520 to 740 so the slider fits
-  - The test (`Wave3DTest`) now checks the height, the slider, the wheel and that the zoom is kept
+  - The minimum window size went from 520x360 to 740x388 so the slider and buttons fit
+  - The test (`Wave3DTest`) now checks the height, the slider, the nudges, the wheel and that the zoom is kept
   - All plugins except 2686VFX
 - **Fix: the time ticks of the 3D waveform view sometimes moved**
   - The depth ticks of the waterfall and 3D scope (-0.5 s, -1.0 s, -1.5 s) were put on the row whose capture time was nearest. Rows are captured by a timer whose interval wobbles a little, so whenever the nearest row changed, the tick jumped by one row
