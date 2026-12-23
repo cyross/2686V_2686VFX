@@ -562,11 +562,13 @@ namespace Io
 		}
 	}
 
-	bool ParamWriter::writeTo(const juce::File& file) const
+	bool ParamWriter::writeTo(const juce::File& file) const { return writeTo(file, g_fileFormat); }
+
+	bool ParamWriter::writeTo(const juce::File& file, FileFormat fileFormat) const
 	{
 		juce::var root(m_root.get());
 
-		if (g_fileFormat == FileFormat::yaml) return file.replaceWithText(toYamlText(root));
+		if (fileFormat == FileFormat::yaml) return file.replaceWithText(toYamlText(root));
 
 		return file.replaceWithText(juce::JSON::toString(root));
 	}

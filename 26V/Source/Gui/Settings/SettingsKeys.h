@@ -24,6 +24,7 @@ namespace SettingsKey
 	static inline const juce::String defaultSsgHwEnvParamDir = "defaultSsgHwEnvParamDir";
 	static inline const juce::String defaultDetuneParamDir = "defaultDetuneParamDir";
 	static inline const juce::String defaultUnisonParamDir = "defaultUnisonParamDir";
+	static inline const juce::String defaultMidiParamDir = "defaultMidiParamDir";
 	static inline const juce::String defaultQualityParamDir = "defaultQualityParamDir";
 	static inline const juce::String defaultPcmPlayParamDir = "defaultPcmPlayParamDir";
 	static inline const juce::String defaultToneNoiseParamDir = "defaultToneNoiseParamDir";

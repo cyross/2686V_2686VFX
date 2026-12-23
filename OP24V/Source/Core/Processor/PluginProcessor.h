@@ -38,6 +38,7 @@
 #include "Shared/Core/Gui/GuiHost.h"
 #include "Shared/Synth/Op24/Gpu/Op24GpuEngine.h"
 #include "Shared/Processor/Threads/VoiceThreads.h"
+#include "Shared/Core/Io/IoMidiParam.h"
 
 class RetroSynthesiser : public juce::Synthesiser
 {
@@ -444,6 +445,9 @@ private:
     RetroSynthesiser m_synth;
 
     void loadStartupSettings(); // 設定の自動読み込み用関数
+
+    // スタンドアロンの起動時は、前回の状態より MIDI の標準設定を優先する (4.5.0)
+    MidiParamFile::StandaloneStartup m_midiStartup{ wrapperType };
     void setPresetToXml(std::unique_ptr<juce::XmlElement>& xml);
     void getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlState);
 public:
@@ -637,6 +641,7 @@ public:
         visit(SettingsKey::defaultSsgHwEnvParamDir, defaultSsgHwEnvParamDir);
         visit(SettingsKey::defaultDetuneParamDir, defaultDetuneParamDir);
         visit(SettingsKey::defaultUnisonParamDir, defaultUnisonParamDir);
+        visit(SettingsKey::defaultMidiParamDir, defaultMidiParamDir);
         visit(SettingsKey::defaultQualityParamDir, defaultQualityParamDir);
         visit(SettingsKey::defaultPcmPlayParamDir, defaultPcmPlayParamDir);
         visit(SettingsKey::defaultToneNoiseParamDir, defaultToneNoiseParamDir);

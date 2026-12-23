@@ -2,6 +2,7 @@
 #include "Shared/Gui/Components/StageWave/StageRig.h"
 #include "Shared/Core/Synth/StepTableIo.h"
 #include "Shared/Core/Io/IoStepEnvLegacy.h"
+#include "Shared/Core/Io/IoMidiParam.h"
 #include "Shared/Core/Io/IoParamEnvLegacy.h"
 #include "../../Processor/Rhythm/ProcessorRhythmPads.h"
 #include "../Const/ConstPlugin.h"
@@ -172,6 +173,9 @@ AudioPlugin2686V::AudioPlugin2686V()
     m_synth.voiceThreads = &m_voiceThreads;
 
     loadStartupSettings();
+
+    // MIDI の標準設定 (4.5.0)。DAW の状態やプリセットを読めば、そちらの MIDI の設定に替わる
+    MidiParamFile::applyAtStartup(getPluginDirectory(), apvts);
 }
 
 // ============================================================================
@@ -575,6 +579,8 @@ void AudioPlugin2686V::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
 // ============================================================================
 juce::AudioProcessorEditor* AudioPlugin2686V::createEditor()
 {
+    m_midiStartup.editorCreated();
+
     // Use custom editor instead of Generic editor
     return new AudioPlugin2686VEditor(*this);
 }
@@ -828,6 +834,9 @@ void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlSt
         while (auto* tables = xmlState->getChildByName(StepTableIo::xmlTag)) xmlState->removeChildElement(tables, true);
         while (auto* pats = xmlState->getChildByName(PatternStore::xmlTag)) xmlState->removeChildElement(pats, true);
 
+        // MIDI の設定が書かれていなければ、標準設定ファイルの値を使う (4.5.0)
+        MidiParamFile::fillMissing(getPluginDirectory(), *xmlState, apvts);
+
         // パラメータ復帰 (書かれていないものは初期値へ戻す)
         fillMissingParamsWithDefaults(*xmlState);
 
@@ -1062,6 +1071,7 @@ void AudioPlugin2686V::setStateInformation(const void* data, int sizeInBytes) {
         // if (xmlState->hasTagName("Plugin_2686V") || xmlState->hasTagName("Parameters")) 
         // {
         getPresetFromXml(xmlState);
+        m_midiStartup.stateLoaded(getPluginDirectory(), apvts);
         // }
     }
     else
@@ -1408,6 +1418,18 @@ void AudioPlugin2686V::loadStartupSettings()
         }
 
         defaultUnisonParamDir = newUnisonParamDir.getFullPathName();
+    }
+
+    if (defaultMidiParamDir.isEmpty() || !juce::File(defaultMidiParamDir).isDirectory())
+    {
+        auto newMidiParamDir = pluginDir.getChildFile(Io::Folder::midiParam);
+
+        // 存在していなければ作成
+        if (!newMidiParamDir.exists()) {
+            newMidiParamDir.createDirectory();
+        }
+
+        defaultMidiParamDir = newMidiParamDir.getFullPathName();
     }
 
     if (defaultQualityParamDir.isEmpty() || !juce::File(defaultQualityParamDir).isDirectory())

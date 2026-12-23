@@ -113,6 +113,8 @@ namespace Io
 		static inline const juce::String PitchEnvParam = "pitchEnv";
 		static inline const juce::String DetuneParam = "detune";
 		static inline const juce::String UnisonParam = "unison";
+		// MIDI 区分 (4.5.0)。演奏データの .midi と取り違えない名前にしてある
+		static inline const juce::String MidiParam = "midiParam";
 		static inline const juce::String QualityParam = "quality";
 		static inline const juce::String PcmQualityParam = "pcmQuality";
 		static inline const juce::String PcmPlayParam = "pcmPlay";
@@ -172,6 +174,7 @@ namespace Io
 		static inline const juce::String SsgSwPEnvParam256 = "*.ssgSwPEnv256.json;*.ssgSwPEnv256.yaml;*.ssgSwPEnv256;*.ssgSwPEnv11.json;*.ssgSwPEnv11.yaml;*.ssgSwPEnv11";
 		static inline const juce::String DetuneParam = "*.detune.json;*.detune.yaml;*.detune";
 		static inline const juce::String UnisonParam = "*.unison.json;*.unison.yaml;*.unison";
+		static inline const juce::String MidiParam = "*.midiParam.json;*.midiParam.yaml;*.midiParam";
 		static inline const juce::String QualityParam = "*.quality.json;*.quality.yaml;*.quality";
 		static inline const juce::String PcmQualityParam = "*.pcmQuality.json;*.pcmQuality.yaml;*.pcmQuality";
 		static inline const juce::String PcmPlayParam = "*.pcmPlay.json;*.pcmPlay.yaml;*.pcmPlay";
@@ -200,6 +203,7 @@ namespace Io
 		static inline const juce::String ssgSwEnvParam = "SsgSwEnvParams";
 		static inline const juce::String detuneParam = "DetuneParams";
 		static inline const juce::String unisonParam = "UnisonParams";
+		static inline const juce::String midiParam = "MidiParams";
 		static inline const juce::String qualityParam = "QualityParams";
 		static inline const juce::String pcmPlayParam = "PcmPlayParams";
 		static inline const juce::String toneNoiseParam = "ToneNoiseParams";

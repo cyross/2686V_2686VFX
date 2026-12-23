@@ -150,7 +150,11 @@ namespace Io
 		// 読んだ中身を丸ごと写す。ほかの種類のファイルを元に書き直すため。
 		void copyFrom(const ParamReader& source);
 
+		// 選ばれている形で書き出す
 		bool writeTo(const juce::File& file) const;
+
+		// 形を決めて書き出す。名前が決まっているファイル (midi_std.params.json) に使う
+		bool writeTo(const juce::File& file, FileFormat fileFormat) const;
 	};
 
 	class ParamReader

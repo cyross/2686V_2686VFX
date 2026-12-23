@@ -114,6 +114,9 @@ class GuiSettings : public GuiBase
     GuiLabel unisonParamDirLabel;
     GuiLabel unisonParamDirPathLabel;
     GuiTextButton unisonParamDirBrowseBtn;
+    GuiLabel midiParamDirLabel{ ctx }; // MIDI 設定ファイル (4.5.0)
+    GuiLabel midiParamDirPathLabel{ ctx };
+    GuiTextButton midiParamDirBrowseBtn{ ctx };
 
     GuiLabel qualityParamDirLabel;
     GuiLabel qualityParamDirPathLabel;

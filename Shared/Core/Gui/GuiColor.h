@@ -1027,6 +1027,24 @@ namespace GuiColor {
 		inline Entry PolyText{ "MidiButtons.PolyText", []() -> juce::Colour { return juce::Colours::black; } };
 		inline Entry PolyBg{ "MidiButtons.PolyBg", []() -> juce::Colour { return juce::Colours::orange.darker(0.5f); } };
 		inline Entry PolyBorder{ "MidiButtons.PolyBorder", []() -> juce::Colour { return juce::Colours::orange; } };
+
+		// ファイルのボタン (4.5.0)。インポート・エクスポート・標準設定保存・標準設定読込
+		// 白に寄せたシアン
+		inline Entry ImportText{ "MidiButtons.ImportText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry ImportBg{ "MidiButtons.ImportBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xD0, 0xF5, 0xF7); } };
+		inline Entry ImportBorder{ "MidiButtons.ImportBorder", []() -> juce::Colour { return juce::Colour::fromRGB(0x4F, 0xB8, 0xC0); } };
+		// 白に寄せた紫
+		inline Entry ExportText{ "MidiButtons.ExportText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry ExportBg{ "MidiButtons.ExportBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xE4, 0xD5, 0xF7); } };
+		inline Entry ExportBorder{ "MidiButtons.ExportBorder", []() -> juce::Colour { return juce::Colour::fromRGB(0x96, 0x72, 0xC8); } };
+		// 白に寄せた赤
+		inline Entry SaveStandardText{ "MidiButtons.SaveStandardText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry SaveStandardBg{ "MidiButtons.SaveStandardBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xF9, 0xD3, 0xD3); } };
+		inline Entry SaveStandardBorder{ "MidiButtons.SaveStandardBorder", []() -> juce::Colour { return juce::Colour::fromRGB(0xC8, 0x6A, 0x6A); } };
+		// 白に寄せた青
+		inline Entry LoadStandardText{ "MidiButtons.LoadStandardText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry LoadStandardBg{ "MidiButtons.LoadStandardBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xD2, 0xDE, 0xFA); } };
+		inline Entry LoadStandardBorder{ "MidiButtons.LoadStandardBorder", []() -> juce::Colour { return juce::Colour::fromRGB(0x6A, 0x86, 0xCC); } };
 	};
 	// FIX の Apply のボタン
 	namespace FixButton {

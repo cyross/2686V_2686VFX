@@ -8,13 +8,26 @@
 
 #include <JuceHeader.h>
 
+#include "Shared/Core/Io/IoMidiParam.h"
+
 int main(int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
+
+    // 使っている人の MIDI の標準設定ファイルを読み書きしない。テストの実行ごとに別の置き場
+    const auto midiDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+        .getChildFile("2686V-tests-" + juce::Uuid().toString());
+
+    midiDir.createDirectory();
+    MidiParamFile::standardDirectoryForTests() = midiDir;
 
     doctest::Context context;
 
     context.applyCommandLine(argc, argv);
 
-    return context.run();
+    const int result = context.run();
+
+    midiDir.deleteRecursively();
+
+    return result;
 }
