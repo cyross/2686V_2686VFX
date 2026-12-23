@@ -51,9 +51,21 @@ namespace
 		CHECK((get(CPK::Midi::pitchResetOnLegato) >= 0.5f) == v.reset);
 	}
 
-	constexpr Values factory{ true, true, 1.0f, true };
+	constexpr Values allOn{ true, true, 1.0f, true };
 	constexpr Values custom{ false, false, 0.3f, false };
 	constexpr Values other{ true, false, 0.7f, false };
+
+	// プラグインの初期値。OP24V だけは MonoPhonic が切で始まる
+	Values factoryOf(AudioPlugin2686V& p)
+	{
+		const auto initial = [&p](const juce::String& id) {
+			auto* param = p.apvts.getParameter(id);
+			return param->convertFrom0to1(param->getDefaultValue());
+		};
+
+		return { initial(CPK::Midi::monoMode) >= 0.5f, initial(CPK::Midi::useVelocity) >= 0.5f,
+			initial(CPK::Midi::fixedVelocity), initial(CPK::Midi::pitchResetOnLegato) >= 0.5f };
+	}
 
 	// 標準設定ファイルを残さない (ほかのテストの初期値が変わってしまう)
 	struct NoStandardFile
@@ -112,7 +124,7 @@ TEST_CASE("MIDI の標準設定: 起動時に反映され、状態に書かれ�
 	{
 		const auto processorOwner = std::make_unique<AudioPlugin2686V>(); // 大きいのでスタックに置かない
 		auto& processor = *processorOwner;
-		checkValues(processor, factory);
+		checkValues(processor, factoryOf(processor));
 	}
 
 	// 設定ファイルの形式を YAML にしていても、名前どおり JSON で書く
@@ -151,7 +163,7 @@ TEST_CASE("MIDI の標準設定: 起動時に反映され、状態に書かれ�
 	child(CPK::Midi::fixedVelocity)->setAttribute("value", 1.0);
 	child(CPK::Midi::pitchResetOnLegato)->setAttribute("value", 1.0);
 	loadState(*xml);
-	checkValues(processor, factory);
+	checkValues(processor, allOn);
 
 	// 欠けている項目だけ、標準設定の値
 	xml->removeChildElement(child(CPK::Midi::monoMode), true);
@@ -162,14 +174,14 @@ TEST_CASE("MIDI の標準設定: 起動時に反映され、状態に書かれ�
 	// 標準設定ファイルも無ければ、初期値
 	guard.file.deleteFile();
 	loadState(*xml);
-	checkValues(processor, factory);
+	checkValues(processor, factoryOf(processor));
 
 	// 壊れたファイルでも、初期値で立ち上がる
 	guard.file.replaceWithText("{ broken");
 	{
 		const auto freshOwner = std::make_unique<AudioPlugin2686V>(); // 大きいのでスタックに置かない
 		auto& fresh = *freshOwner;
-		checkValues(fresh, factory);
+		checkValues(fresh, factoryOf(fresh));
 	}
 }
 
