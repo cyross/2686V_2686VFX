@@ -12,8 +12,8 @@ namespace
 {
 	// ファイルの中身を見分ける印
 	const Io::ParamFormat qualityFormat{ "quality", 1 };
-	const Io::ParamFormat opzx7Format{ "opzx7", 1 };
-	const Io::ParamFormat opzx7OpFormat{ "opzx7Op", 1 };
+	const Io::ParamFormat op24Format{ "op24", 1 };
+	const Io::ParamFormat op24OpFormat{ "op24Op", 1 };
 	const Io::ParamFormat pcmPlayFormat{ "pcmPlay", 1 };
 }
 
@@ -3755,7 +3755,7 @@ void GuiOp24::applyChParamFile(const juce::File& file) {
 
         updateOpGraphs();
 
-        Io::ParamWriter writer(opzx7Format);
+        Io::ParamWriter writer(op24Format);
 
         writeChParams(writer);
 
@@ -3764,7 +3764,7 @@ void GuiOp24::applyChParamFile(const juce::File& file) {
         return;
     }
 
-    auto reader = Io::ParamReader::open(file, opzx7Format);
+    auto reader = Io::ParamReader::open(file, op24Format);
 
     if (!reader.has_value()) return;
 
@@ -3781,7 +3781,7 @@ void GuiOp24::exportChParam()
 {
     // 書き出す先も一覧から決める。名前は下の欄で直せる。
     editorOf(ctx).openParamBrowserToSave(pluginOf(ctx).defaultChannelParamDir,
-        { "OP24" }, Io::Extension::opzx7sParam,
+        { "OP24" }, Io::Extension::op24Param,
         [this](const juce::File& file) { writeChParamFile(file); });
 }
 
@@ -3796,7 +3796,7 @@ void GuiOp24::writeChParamFile(const juce::File& file)
 
     pluginOf(ctx).defaultChannelParamDir = file.getParentDirectory().getFullPathName();
 
-    Io::ParamWriter writer(opzx7Format);
+    Io::ParamWriter writer(op24Format);
     writeChParams(writer);
 
     writer.writeTo(file);
@@ -3843,7 +3843,7 @@ void GuiOp24::applyOpChParamFile(int opIndex, const juce::File& file)
 
         updateOpGraph(opIndex);
 
-        Io::ParamWriter writer(opzx7OpFormat);
+        Io::ParamWriter writer(op24OpFormat);
 
         writeOpChFileParams(opIndex, writer);
 
@@ -3852,7 +3852,7 @@ void GuiOp24::applyOpChParamFile(int opIndex, const juce::File& file)
         return;
     }
 
-    auto reader = Io::ParamReader::open(file, opzx7OpFormat);
+    auto reader = Io::ParamReader::open(file, op24OpFormat);
 
     if (!reader.has_value()) return;
 
@@ -3868,7 +3868,7 @@ void GuiOp24::exportOpChParam(int opIndex)
 {
     // 書き出す先も一覧から決める。名前は下の欄で直せる。
     editorOf(ctx).openParamBrowserToSave(pluginOf(ctx).defaultChannelParamDir,
-        { EditorGuiText::ParamBrowser::kindOp24Op }, Io::Extension::opzx7sOpParam,
+        { EditorGuiText::ParamBrowser::kindOp24Op }, Io::Extension::op24OpParam,
         [this, opIndex](const juce::File& file) { writeOpChParamFile(opIndex, file); });
 }
 
@@ -3883,7 +3883,7 @@ void GuiOp24::writeOpChParamFile(int opIndex, const juce::File& file)
 
     pluginOf(ctx).defaultChannelParamDir = file.getParentDirectory().getFullPathName();
 
-    Io::ParamWriter writer(opzx7OpFormat);
+    Io::ParamWriter writer(op24OpFormat);
     writeOpChFileParams(opIndex, writer);
 
     writer.writeTo(file);

@@ -58,6 +58,7 @@ namespace Io
 		static inline const juce::String opl3Param = "param.opl3";
 		static inline const juce::String opmParam = "param.opm";
 		static inline const juce::String opzx7sParam = "param.opzx7s";
+		static inline const juce::String op24Param = "param.op24";
 		static inline const juce::String ssgParam = "param.ssg";
 		static inline const juce::String wtParam = "param.wt";
 		static inline const juce::String wt2Param = "param.wt2";
@@ -72,6 +73,7 @@ namespace Io
 		static inline const juce::String opl3OpParam = "param.opl3.op";
 		static inline const juce::String opmOpParam = "param.opm.op";
 		static inline const juce::String opzx7sOpParam = "param.opzx7s.op";
+		static inline const juce::String op24OpParam = "param.op24.op";
 		static inline const juce::String rhythmPadParam = "param.rhythm.pad";
 		static inline const juce::String curveParam = "curve_";
 		// オペレータごとの HW LFO。音源全体の N88 LFO とは別物なので、
@@ -141,6 +143,7 @@ namespace Io
 		static inline const juce::String opl3Param = "*.param.opl3.json;*.param.opl3.yaml;*.param.opl3";
 		static inline const juce::String opmParam = "*.param.opm.json;*.param.opm.yaml;*.param.opm";
 		static inline const juce::String opzx7sParam = "*.param.opzx7s.json;*.param.opzx7s.yaml;*.param.opzx7s";
+		static inline const juce::String op24Param = "*.param.op24.json;*.param.op24.yaml;*.param.op24";
 		static inline const juce::String ssgParam = "*.param.ssg.json;*.param.ssg.yaml;*.param.ssg";
 		static inline const juce::String wtParam = "*.param.wt.json;*.param.wt.yaml;*.param.wt";
 		static inline const juce::String wt2Param = "*.param.wt2.json;*.param.wt2.yaml;*.param.wt2";
@@ -155,6 +158,7 @@ namespace Io
 		static inline const juce::String opl3OpParam = "*.param.opl3.op.json;*.param.opl3.op.yaml;*.param.opl3.op";
 		static inline const juce::String opmOpParam = "*.param.opm.op.json;*.param.opm.op.yaml;*.param.opm.op";
 		static inline const juce::String opzx7sOpParam = "*.param.opzx7s.op.json;*.param.opzx7s.op.yaml;*.param.opzx7s.op";
+		static inline const juce::String op24OpParam = "*.param.op24.op.json;*.param.op24.op.yaml;*.param.op24.op";
 		static inline const juce::String rhythmPadParam = "*.param.rhythm.pad.json;*.param.rhythm.pad.yaml;*.param.rhythm.pad";
 		static inline const juce::String OpnaHwLfoParam = "*.opnaHwLfo.json;*.opnaHwLfo.yaml;*.opnaHwLfo";
 		static inline const juce::String N88LfoParam = "*.lfoN88.json;*.lfoN88.yaml;*.lfoN88";

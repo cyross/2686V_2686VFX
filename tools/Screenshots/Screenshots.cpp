@@ -1296,7 +1296,7 @@ namespace
 
                         for (auto* b : boxes)
                         {
-                            if (b->getNumItems() > 0 && b->getItemText(0) == EditorGuiText::Wave3D::style2D.get()) { styleBox = b; break; }
+                            if (b->getNumItems() > 0 && b->getItemText(0) == EditorGuiText::Wave3D::styleFlatAmplitude.get()) { styleBox = b; break; }
                         }
 
                         if (styleBox != nullptr)

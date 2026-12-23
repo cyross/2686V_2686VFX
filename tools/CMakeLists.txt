@@ -6,7 +6,7 @@
 # ------------------------------------------------------------------------------
 # 道具は既定のビルド (ALL_BUILD) へ含めない
 # ------------------------------------------------------------------------------
-# この 2 つは、プラグインのソースと共有コードをもう一度まるごとコンパイルする
+# この 3 つは、プラグインのソースと共有コードをもう一度まるごとコンパイルする
 # (JUCE の組み方がコンソールアプリで、プラグインとは違うため)。出荷物を作る
 # だけのときには要らないのに、Release で 4 分ほど掛かる。
 #
@@ -142,6 +142,62 @@ if(MSVC)
 endif()
 
 cy_register_tool(ParamDumpFx)
+
+# ------------------------------------------------------------------------------
+# OP24V のパラメータの一覧を書き出す
+# ------------------------------------------------------------------------------
+# 書き出す中身はプラグインに依らず、プロセッサの型名も同じなので、
+# 見に行くソースを差し替えた的をもう 1 つ立てるだけでよい。OP24 は 2686V に無い音源なので、
+# OP24V から採る。
+juce_add_console_app(ParamDumpOp24 PRODUCT_NAME "ParamDumpOp24")
+
+juce_generate_juce_header(ParamDumpOp24)
+
+file(GLOB_RECURSE PARAM_DUMP_OP24_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/OP24V/Source/*.cpp"
+)
+
+target_sources(ParamDumpOp24 PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/ParamDump/ParamDump.cpp"
+    ${PARAM_DUMP_OP24_SOURCES}
+    ${PARAM_DUMP_SHARED_SOURCES}
+)
+
+target_include_directories(ParamDumpOp24 PRIVATE
+    "${CMAKE_SOURCE_DIR}/OP24V/Source"
+    "${CMAKE_SOURCE_DIR}"                  # 共有コード ("Shared/...")
+)
+
+target_link_libraries(ParamDumpOp24 PRIVATE
+    AppIconForAbout_OP24V
+    VstLogoForAbout_OP24V
+    yaml-cpp::yaml-cpp
+    juce::juce_audio_utils
+    juce::juce_dsp
+    juce::juce_recommended_config_flags
+)
+
+target_compile_definitions(ParamDumpOp24 PRIVATE
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_USE_CAMERA=0
+    JUCE_USE_CDREADER=0
+    JUCE_USE_CDBURNER=0
+
+    CY_HAS_CURVE=1
+
+    JucePlugin_Name="OP24V"
+    JucePlugin_VersionString="${PROJECT_VERSION}"
+)
+
+target_compile_features(ParamDumpOp24 PRIVATE cxx_std_20)
+
+if(MSVC)
+    target_compile_options(ParamDumpOp24 PRIVATE /utf-8 /FS /bigobj)
+endif()
+
+cy_register_tool(ParamDumpOp24)
 
 # ------------------------------------------------------------------------------
 # マニュアルに貼るスクリーンショットを撮る

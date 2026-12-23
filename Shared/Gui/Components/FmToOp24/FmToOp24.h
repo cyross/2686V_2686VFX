@@ -29,7 +29,7 @@ namespace FmToOp24
 {
     // 直した先のファイルの種類と拡張子。OP24S の [IM]CH Params と同じもの
     inline const juce::String kind = "OP24";
-    inline const juce::String extension = "param.opzx7s";
+    inline const juce::String extension = "param.op24";
 
     enum class Source
     {

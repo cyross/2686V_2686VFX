@@ -1,0 +1,426 @@
+# Features
+
+*Bold entries are new or extended in v3.0.0.*
+
+- Enjoy a wide variety of retro game sound sources (channels)
+  - *Each sound source is divided into a unit called a "channel".*
+  - Channels can be switched via tabs.
+  - **However, only one channel can sound at a time per plugin.**
+    - Designed on the idea that a DAW's tracks give you more flexibility in arranging the setup.
+- A hand-picked (and invented) set of FM channels, from traditional to modern
+  - Numerous hardware-derived FM channels
+    - Reproductions of many FM operators, with extensions that stay within the original design philosophy
+      - OPNA
+        - Covers OPNA's basic features.
+        - Carries the software LFO used in N88-BASIC.
+        - Carries the hardware LFO and the SSG hardware amp envelope.
+      - OPN
+        - Covers OPN's basic features.
+        - Carries the software LFO used in N88-BASIC.
+      - OPL
+        - Covers the basic features of OPL/OPLL.
+        - Carries a hardware LFO per operator.
+      - OPL3
+        - Covers OPL3's basic features.
+        - Adds original algorithms (2OPx2).
+        - Carries a hardware LFO per operator.
+      - OPM
+        - Covers OPM's basic features, hardware LFO included.
+        - Adds OPP's key scale setting.
+  - An original modern-style FM channel: OPZX7S
+    - My dream ultimate FM operator
+      - An operator that takes the best of OPZ/OPX/MA-7/OPS and adds original features.
+        - A lot of it is still a mystery (OPX especially), so this is an approximation, driven by the wish that **even if 100% reproduction is out of reach, whatever can be reproduced should be.**
+    - Up to 8 operators
+      - OPX/OPZ/MA-7/OPS algorithms are selectable.
+      - Original 1OP–8OP algorithms are selectable.
+      - **The algorithm diagram is now drawn in real time instead of from an image.**
+    - **Feedback can be set independently per operator.**
+      - The value is a real number in the range -8.0 to 8.0 (default: 0.0).
+    - **Algorithm Matrix**
+      - Customise algorithms freely, from 1OP to 8OP.
+      - You specify the modulation and feedback routing with checkboxes.
+      - The matrix is edited in a dialog opened with the "Edit" button (the main group shows only the OP graph).
+      - Feedback settings that the original specs could never express are possible.
+    - The per-operator amp envelope follows MA-7.
+      - A switch also lets you set it with real numbers.
+    - Key scale switches between the MA-7/OPZ/OPS settings.
+    - MUL combines MA-7 with an extended OPZ version.
+      - MA-7 compliant MUL selection.
+      - The OPZ MUL value (MulRatio) setting is extended, with a much higher upper limit.
+    - DT adds a freely settable DT3 on top of OPZ's DT/DT2.
+    - A wide range of waveforms
+      - The MA-7/OPZ waveforms, plus original ones.
+        - *The MA-3-like waveforms Gemini first brought in (which look nothing like the real MA-7 ones) seemed fun, so they went in as extra waveforms.*
+      - Audio files can be used as waveforms (reproducing OPX).
+        - Playback start position and playback ratio are supported.
+      - Wave memory can be used as waveforms (`.wt` and `.wt2` files are supported, reproducing MA-7).
+      - **Waveforms in loaded files can be previewed.**
+    - A powerful LFO
+      - Independent frequency and sync settings for AM and PM.
+      - A wide range of D/S values.
+      - Settable per channel and per operator.
+      - **Original waveforms added.**
+    - OPNA's hardware SSG envelope is available.
+    - Software envelopes per operator
+      - SSG software amp envelope (6-tap / **11-tap**)
+      - Pitch envelope (3-tap / **11-tap**)
+    - **Global software envelopes**
+      - Amp envelope
+      - SSG hardware amp envelope
+      - SSG software amp envelope (11-tap)
+      - Pitch envelope (3-tap / 11-tap)
+      - WT pitch modulation
+      - A parameter graph for the global set
+    - As a special feature, MML input per operator.
+  - Original options on the per-operator amp envelope of every FM channel
+    - KOR (Keep On Release)
+      - The level does not decay until the specified time after release.
+      - Used when you want the SSG software envelope to take priority.
+    - XOF
+      - Ignores RR and never decays.
+      - Used when you want the SSG software envelope to take priority.
+    - Bypass
+      - Bypasses the amp envelope.
+      - Used when you want the SSG software envelope to take priority.
+  - As hardware features, a sound effect mode and an operator mask per operator.
+  - As software features, envelopes per operator
+    - SSG software amp envelope (6-tap / **11-tap**)
+    - Pitch envelope (3-tap / **11-tap**)
+  - **As software features, global envelopes**
+    - Amp envelope
+    - SSG hardware amp envelope
+    - SSG software amp envelope (11-tap)
+    - Pitch envelope (3-tap / **11-tap**)
+    - WT pitch modulation
+    - A parameter graph for the global set
+  - As a special feature, MML input per operator.
+  - **The algorithm diagram is now drawn in real time instead of from an image.**
+- The SSG (PSG) channel, familiar from the YM2303/YM2608
+  - Not an exact reproduction, but an enhanced version that folds in PSG features.
+  - Square and triangle waves are provided.
+  - The pulse wave covers the duty ratios of the SSG, the FC and the KONAMI VRC VI.
+  - The duty ratio can also be set freely.
+  - The phase can be inverted.
+  - A switch changes the waveform to a FC-like one.
+  - The triangle wave's peak position can be adjusted.
+    - This also gives you a sawtooth.
+  - As software features, global envelopes
+    - Amp envelope
+    - SSG hardware amp envelope
+      - **Original waveforms added.**
+    - SSG software amp envelope (6-tap / **11-tap**)
+    - Pitch envelope (3-tap / **11-tap**)
+    - **WT pitch modulation**
+    - MUL/DET
+      - Uses the one from OPZX7S.
+    - LFO
+      - Uses the one from OPZX7S.
+      - **Original waveforms added.**
+    - Sound effect mode
+- The YM2303 and YM2608 never had it, but no retro game sound is complete without it! Wave memory channels (WT/WT2)
+  - Preset wave memory and custom wave memory are provided.
+  - WT sets values as real numbers; WT2 sets them in steps.
+  - Custom wave memory supports 32/64/128/256 samples.
+  - A range of helper buttons is provided.
+  - Value alignment while holding a key
+    - 0.01, 0.05, 0.1, 16 steps, 32 steps, 64 steps
+  - Import and export of wave memory
+    - Uses `.wt` and `.wt2` files (text files).
+  - As software features, global envelopes
+    - Amp envelope
+    - SSG hardware amp envelope
+      - **Original waveforms added.**
+    - SSG software amp envelope (6-tap / **11-tap**)
+    - Pitch envelope (3-tap / **11-tap**)
+    - **WT pitch modulation**
+    - MUL/DET
+      - Uses the one from OPZX7S.
+    - LFO
+      - Uses the one from OPZX7S.
+      - **Original waveforms added.**
+    - Sound effect mode
+  - **The waveform of each loaded file can be previewed.**
+- **For anyone who cannot live with only one waveform in WT/WT2! A wave memory switching channel (WT+)**
+  - Plays waveforms from existing `.wt` and `.wt2` files.
+  - Up to 32 can be loaded, switched in real time with a slider.
+  - They can also be switched in real time from DAW automation.
+  - As software features, global envelopes
+    - Amp envelope
+    - SSG hardware amp envelope
+      - **Original waveforms added.**
+    - SSG software amp envelope (6-tap / **11-tap**)
+    - Pitch envelope (3-tap / **11-tap**)
+    - **WT pitch modulation**
+    - MUL/DET
+      - Uses the one from OPZX7S.
+    - LFO
+      - Uses the one from OPZX7S.
+      - **Original waveforms added.**
+    - Sound effect mode
+  - **The waveform of each loaded file can be previewed.**
+- The rhythm channel (RHYTHM)
+  - A drum machine with a bit crusher
+    - A wide choice of bit rates and sampling rates
+      - Noise reduction (v3.6.0 onwards)
+      - 4-bit ADPCM supported
+      - 1-bit DPCM supported
+    - Playback start position, playback ratio and loop points are supported.
+  - 8 pads (6 in 86V)
+    - The YM-2608B had 6; this is extended to 8.
+      - Can also stand in for the 8-voice SSGPCM (PSGPCM) used by PPZ8 and the like.
+      - 86V keeps 6 to follow the 86 sound board.
+    - An audio file can be assigned to each pad.
+    - MIDI key assignment can be customised.
+  - As software features, envelopes on each pad
+    - Amp envelope
+    - SSG hardware amp envelope
+      - **Original waveforms added.**
+    - SSG software amp envelope (6-tap / **11-tap**)
+    - Pitch envelope (3-tap / **11-tap**)
+    - **WT pitch modulation**
+    - MUL/DET
+      - Uses the one from OPZX7S.
+    - LFO
+      - Uses the one from OPZX7S.
+      - **Original waveforms added.**
+    - Sound effect mode
+  - **The waveform loaded on each pad can be previewed.**
+- The audio file channel (ADPCM/PCM)
+  - Plays a single audio file like a sampler
+    - A wide choice of bit rates and sampling rates
+      - Noise reduction (v3.6.0 onwards)
+      - 4-bit ADPCM supported
+      - 1-bit DPCM supported
+    - Playback start position, playback ratio and loop points are supported.
+  - As software features, global envelopes
+    - Amp envelope
+    - SSG hardware amp envelope
+      - **Original waveforms added.**
+    - SSG software amp envelope (6-tap / **11-tap**)
+    - Pitch envelope (3-tap / **11-tap**)
+    - **WT pitch modulation**
+    - MUL/DET
+      - Uses the one from OPZX7S.
+    - LFO
+      - Uses the one from OPZX7S.
+      - **Original waveforms added.**
+    - Sound effect mode
+  - **The waveform of the loaded file can be previewed.**
+- **For anyone who wants to switch between audio files! The audio file switching channel (ADPCM+) (v3.3.0 onwards)**
+  - Loads up to 32 audio files and switches between them in real time with a slider.
+  - Can also be switched in real time from DAW automation.
+  - FORM, OPTIONAL and PAN hold separate values for each PCM.
+    - A PCM that is not sounding can still be picked with TARGET and edited.
+  - Software features are the same as ADPCM.
+  - **All 32 loaded waveforms can be previewed side by side.**
+- The BEEP channel
+  - Reproduces the beep (a square wave at a fixed duty ratio).
+    - Sound effect mode carries a button to switch to 2000Hz.
+  - As software features, global envelopes
+    - Amp envelope
+    - SSG hardware amp envelope
+      - **Original waveforms added.**
+    - SSG software amp envelope (6-tap / **11-tap**)
+    - Pitch envelope (3-tap / **11-tap**)
+    - **WT pitch modulation**
+    - MUL/DET
+      - Uses the one from OPZX7S.
+    - LFO
+      - Uses the one from OPZX7S.
+      - **Original waveforms added.**
+    - Sound effect mode
+- Additional envelopes
+  - The following four envelopes are added (treated as software envelopes)
+    - 6-tap SSG software envelope (SSG SW ENV)
+      - Based on FMP7's 6-tap SSG software envelope, with improvements.
+      - Same as FMP7 in having R1–R6, STL and L1–L6, with R6 and L6 as the release parameters.
+        - Rates can be set from 0.0 to 10.0 seconds.
+        - Levels can be set from 0.0 to 1.0.
+      - Looping between chosen taps is supported (the loop count is settable).
+        - Up to 200 loops.
+        - 0 means loop forever.
+    - **SSG hardware amp envelope**
+      - The SSG HW ENV carried by OPNA/OPZX7S/SSG, considerably extended.
+      - Original waveforms added.
+      - The MIN/MAX of the range can be set.
+      - Waveform preview.
+    - **SSG hardware pitch envelope (v3.1.0 onwards)**
+      - The pitch version of the SSG hardware amp envelope.
+    - 11-tap SSG software envelope (SSG SW ENV11)
+      - Extends the tap count to 11.
+        - Rates can be set from 0.0 to 10.0 seconds.
+        - Levels can be set from 0.0 to 1.0.
+      - The release parameters move to R11/L11.
+      - The loop feature is inherited from SSG SW ENV.
+    - 3-tap pitch envelope (Pitch Env)
+      - A 3-tap envelope that changes pitch.
+      - Three rates: AR/DR/RR
+        - Settable from 0.0 to 10.0 seconds.
+      - Four levels: STL/ATL/SSL/RLL
+        - Each settable from -4800 to 4800 cents.
+    - 11-tap pitch envelope (SSG SW PENV11)
+      - The pitch envelope version of SSG SW ENV11.
+      - Richer pitch movement.
+        - Rates and levels match the existing pitch envelope.
+          - Rates from 0.0 to 10.0 seconds.
+          - Levels from -4800 to 4800 cents.
+    - **Wave memory pitch modulation**
+      - The MODULATION carried by WT/WT, considerably extended.
+        - Many more waveforms to choose from.
+      - Also carries the PCE feature where the wave memory itself is used as the modulator.
+        - Switchable between 8 waveforms in real time.
+      - The FDS feature of customising the waveform on the spot is available.
+    - **Wave memory amp modulation (v3.1.0 onwards)**
+      - Wave memory pitch modulation, applied to level instead.
+  - Applies to every channel, operator and rhythm pad.
+- Independent effects
+  - A set of modern effects is built in
+    - Filter
+    - 3-band EQ
+    - Vibrato
+    - Tremolo
+    - Reverb
+    - Delay
+    - Modern bit crusher
+    - SFC echo
+      - An 8-tap FIR filter equivalent to the SPC-700.
+  - Bypass supported.
+- **Wave and playback extensions (v3.3.0 onwards)**
+  - Stopping a wave or playing part of it with HOLD / KEEP
+  - Changing the playback rate with SPEED
+  - Setting the number of loops with CNT
+  - Delaying the start with DELAY (per channel, operator and pad)
+  - Envelope KEEP (holding each stage) and ENDL (the level after release)
+- Extended settings and Curve Edit Mode (2686V/OPZX7S)
+  - A mode that gives you flexible control over how register values and envelope levels change
+    - A switch returns you to the traditional mode.
+    - OPZX7 uses Curve Edit Mode as standard (it cannot be switched back).
+    - 2686VLight and 86V do not carry Curve Edit Mode.
+      - To keep the load down.
+  - Extends the traditional linear mode
+    - Over 30 kinds of change logic
+      - Splitting the rate of change by pass-through points, and changes based on exponential curves, logarithmic curves and splines (one or two points).
+- Value ranges can be checked
+  - Hover over a slider's button to show its range.
+  - Can be switched on and off in the settings screen.
+- Unison / harmony mode
+  - Up to 8 voices.
+  - Harmony through detune and stereo spread.
+  - **Arpeggio**
+    - A fast arpeggio can be reproduced by frequency.
+    - The arpeggio content is fixed (Voice0 -> Voice1 -> ... -> VoiceN -> Voice0 -> ...).
+  - **Detune and spread can be set per voice.**
+- Chords can be played
+  - Switchable with monophonic mode.
+  - Up to 10 simultaneous voices.
+    - Combined with unison/harmony, up to 80 voices.
+  - The headroom gain can be changed.
+- Automation, of course.
+- Supports the pitch bend and modulation features of a MIDI keyboard.
+- Plenty of ways to nudge LEVEL
+  - Nudge buttons
+    - **Also on the RHYTHM pad's LEVEL (v3.3.0 onwards)**
+  - **Stepped input via Steps**
+- Three screen modes
+  - Full view
+  - Mini player view
+  - Minimum view
+- Waveform preview
+  - The oscilloscope trace while a key is held, in real time
+    - Drawn as L, M and R
+  - **The generated waveform has been added to the preview (v3.2.0 onwards)**
+    - From v4.4.0 it lives in the separate "Waveform stages" window, which adds the waveform of each stage and a note pattern
+    - Drawn as L, M and R
+    - Built with the generate (regenerate) button
+      - From v4.4.1, while the window is open it is also built automatically a moment after you stop editing parameters (on / off and the wait time are in SETTINGS)
+    - The generated waveform is shown as an animation
+    - It runs for 10 seconds, or until 0.5 seconds after the sound has died away
+    - The waveform repeats
+    - The number of cycles shown can be set to 1, 2, 5 or 10
+    - Generated waveforms can be deleted again
+- Presets can be saved and loaded
+  - Loaded audio and waveform files are saved as relative paths.
+  - A simple preset search is built in.
+  - **Reading and writing in `JSON` and `YAML` is supported.**
+    - `XML` is now read-only.
+  - **Favourites**
+    - Unlimited in theory.
+  - **Load history**
+    - Unlimited in theory.
+  - **Filtering by favourites and history while searching**
+  - **Filtering by the channel in question (v3.2.0 onwards)**
+- Each channel's parameters can be imported and exported
+  - **Input and output through `JSON` or `YAML` files**
+    - Plain text files are now read-only.
+  - Import and export per envelope is also possible.
+  - Curve Edit parameters can be imported and exported.
+- A wallpaper can be set
+  - Several display modes are provided.
+- The UTILITY category has been extended
+  - **Import and export of channel, operator and pad parameters**
+  - **Passing sounds between the FM chips (OPNA/OPN/OPL/OPL3/OPM) and OPZX7S (v3.4.0 onwards)**
+    - [EX]OPZX7S Params writes an OPZX7S sound; [IM]FM Params loads one into OPZX7S
+    - The algorithm becomes an algorithm matrix and AMP ENV goes into real mode
+- **The file format used for presets, settings and parameters has moved to `JSON` and `YAML`**
+  - `JSON` or `YAML` is switchable in the settings.
+  - The previous formats are read-only.
+    - Reading a parameter file converts it to `JSON` or `YAML` automatically.
+  - `.wt` and `.wt2` keep their previous format.
+    - Because of how they are used by OPZX7S/WT+/WT PITCH MOD.
+- **Colour customisation (the COLORS tab)**
+  - Customise the colours used in the UI.
+  - One button restores the defaults.
+  - Besides RGB/HSV, colours can be taken from colour names (JUCE plus original ones) and palettes (88/98/X68K/PCE/MD).
+  - Take a look through the entries — you may spot a few names you recognise...
+- **A major UI overhaul**
+  - The tabs are a little wider.
+  - The group title style has changed.
+  - Category labels have changed considerably.
+    - The open/closed state is now shown by a lamp rather than text.
+      - The colours are an homage to Hatsune Miku's hair clip and headphones.
+    - The style of the various components has changed.
+  - Shadows have been added to the components.
+  - Nudge buttons can be shown or hidden.
+    - Toggled with the "N" button.
+  - Many more waveform previews
+    - The global envelope graph on the FM channels
+    - The waveform loaded into SSG HW AMP ENV
+    - OPZX7S waveforms (WT, WT2, PCM)
+    - The audio files loaded into RHYTHM pads and ADPCM (PCM)
+    - The WS PITCH MOD waveform
+    - The waveforms loaded into WT+
+  - **Controls rationalised (v3.1.0 onwards)**
+    - The layout of sliders and load buttons has been tidied up.
+    - Values and waveform lists are shown separately.
+    - A considerably lighter load.
+    - **A shorter startup time (2686V) (v3.2.0 onwards)**
+  - **Simple view (v3.1.0 onwards)**
+    - A mode that shows only the sections you need.
+    - A lighter load, and fewer sections to read.
+    - Which sections stay visible can be customised.
+  - **Import and export file picking moved from a dialog to a browser (v3.2.0 onwards)**
+    - Shown as a popup over the screen
+      - It closes on a click outside the browser as well
+    - Searching and filtering have been added to the file list
+    - The preview sits at the far right of the browser
+    - Built with the generate (regenerate) button
+      - From v4.4.1, with the SETTINGS toggle on, missing previews are built automatically when a folder is opened (off by default)
+      - From v4.4.1, how previews are built (tempo, bars, key-on interval, note length, key) and shown (cycles, zoom, FPS) can be chosen
+    - The generated waveform is shown as an animation
+      - Wave files and audio files are drawn as a still picture instead
+    - Previews are generated (regenerated) and deleted with buttons
+      - The whole of what the browser lists can be generated (regenerated) or deleted at once
+      - A button that deletes every preview has been added to the SETTINGS tab
+    - Some places, the effects among them, still use the file dialog
+  - **A loading screen (v3.2.0 onwards)**
+    - Shown while files are loaded and saved, while waveform preview stills and animations are built, while the file list is built, and so on
+  - **The FM and RHYTHM tabs as pictures plus one set of settings (v3.3.0 onwards)**
+    - Pictures for each operator (or pad) on top; a single set of settings switched by TARGET
+    - Sections laid out side by side and scrolled sideways
+    - TARGET from the keyboard (Ctrl + ← / → / digits)
+    - OPZX7S's pictures show the WAVE SHAPE wave
+  - **Major categories [[AMP ENV]] / [[PITCH ENV]] (v3.4.0 onwards)**
+    - The channel-wide level and pitch sections each fold under one heading
+  - **Controls in a switched-off (Bypass / Enable) section are disabled (v3.6.0 onwards)**
+    - So you do not end up adjusting controls that have no effect.
