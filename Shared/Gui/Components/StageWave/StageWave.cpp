@@ -8,6 +8,7 @@
 #include "Shared/Core/Gui/GuiColor.h"
 #include "Shared/Core/Gui/GuiValues.h"
 #include "Shared/Gui/Components/Loading/GuiLoading.h"
+#include "Shared/Gui/Components/Wave3D/Wave3DMath.h"
 
 namespace
 {
@@ -97,9 +98,7 @@ GuiStageWave::GuiStageWave(const GuiContext& context) : ctx(context)
 	drawStyleLabel.setTooltip(EditorGuiText::Wave3D::styleTooltip);
 	addAndMakeVisible(drawStyleLabel);
 
-	drawStyleBox.addItem(EditorGuiText::Wave3D::style2D, 1);
-	drawStyleBox.addItem(EditorGuiText::Wave3D::modeWaterfall, 2);
-	drawStyleBox.addItem(EditorGuiText::Wave3D::modeCycles, 3);
+	addWave3DStyleItems(drawStyleBox);
 	drawStyleBox.setTooltip(EditorGuiText::Wave3D::styleTooltip);
 	drawStyleBox.onChange = [this] {
 		if (drawStyleBox.getSelectedId() > 0) ctx.audioProcessor.stageDrawStyle = drawStyleBox.getSelectedId() - 1;
@@ -255,6 +254,10 @@ GuiStageWave::GuiStageWave(const GuiContext& context) : ctx(context)
 	refreshInfo();
 
 	applyFps();
+
+	// キー操作 (4.5.0) はこの窓でまとめて受ける
+	GuiKeys::leaveKeysToWindow(*this);
+	setWantsKeyboardFocus(true);
 }
 
 GuiStageWave::~GuiStageWave()
@@ -528,7 +531,7 @@ void GuiStageWave::resized()
 
 		// FPS の右に描画 (4.5.0)
 		drawStyleLabel.setBounds(fpsBox.getRight() + groupGap, margin, 34, controlHeight);
-		drawStyleBox.setBounds(drawStyleLabel.getRight() + itemGap, margin, 150, controlHeight);
+		drawStyleBox.setBounds(drawStyleLabel.getRight() + itemGap, margin, wave3DStyleBoxWidth(drawStyleBox, 150), controlHeight);
 
 		right = juce::jmax(right, drawStyleBox.getRight() + scroll);
 
@@ -973,6 +976,8 @@ int GuiStageWave::divisionIndex(int division)
 
 void GuiStageWave::timerCallback()
 {
+	m_keyLatch.refresh();
+
 	checkAutoGenerate();
 
 	// SETTINGS の「必ず最前面」を、開いている窓にもすぐ当てる (4.4.1)
@@ -1007,6 +1012,58 @@ juce::Rectangle<int> GuiStageWave::playbackArea() const
 	const int top = playerArea().getY();
 
 	return { 0, top, getWidth(), juce::jmax(0, getHeight() - top) };
+}
+
+// ============================================================================
+// キー (4.5.0)
+// ============================================================================
+bool GuiStageWave::keyPressed(const juce::KeyPress& key)
+{
+	// 作っているあいだは窓を覆っているので、受けない
+	if (m_busy || GuiKeys::isTyping()) return false;
+
+	const double nowMs = juce::Time::getMillisecondCounterHiRes();
+	const auto* wave = timeline();
+	const int arrow = key.isKeyCode(juce::KeyPress::rightKey) ? 1 : key.isKeyCode(juce::KeyPress::leftKey) ? -1 : 0;
+
+	if (GuiKeys::isCtrlOnly(key))
+	{
+		if (arrow != 0) m_player.nudgeZoom(arrow);
+		else if (GuiKeys::isLetter(key, 'Q')) m_player.setZoom(GuiZoom::initial);
+		else return false;
+	}
+	else if (!GuiKeys::isPlain(key)) return false;
+	else if (arrow != 0) m_player.stepFrame(wave, key.getModifiers().isShiftDown() ? arrow * 10 : arrow, nowMs);
+	else if (key.isKeyCode(juce::KeyPress::spaceKey))
+	{
+		if (m_keyLatch.press(juce::KeyPress::spaceKey) && wave != nullptr)
+		{
+			if (m_player.isPaused()) m_player.resume(wave, nowMs);
+			else m_player.pause(wave, nowMs);
+		}
+	}
+	else if (GuiKeys::isLetter(key, 'R'))
+	{
+		if (m_keyLatch.press('R'))
+		{
+			// ループの入り切りは、ボタンと同じく設定に残す
+			m_player.setLooping(!m_player.isLooping());
+			ctx.audioProcessor.stageLoop = m_player.isLooping();
+		}
+	}
+	else if (key.isKeyCode('0') || key.isKeyCode(juce::KeyPress::numberPad0)) m_player.rewind(wave, nowMs);
+	else return false;
+
+	repaint();
+
+	return true;
+}
+
+bool GuiStageWave::keyStateChanged(bool)
+{
+	m_keyLatch.refresh();
+
+	return false;
 }
 
 // ============================================================================
@@ -1117,6 +1174,167 @@ void GuiStageWave::mouseWheelMove(const juce::MouseEvent& event, const juce::Mou
 	}
 
 	juce::Component::mouseWheelMove(event, wheel);
+}
+
+void GuiStageWave::mouseMove(const juce::MouseEvent& event)
+{
+	m_hover = event.getPosition();
+	m_hoverOn = true;
+
+	// 札は枠の段 (再生の段から下) にだけ出る
+	repaint(playbackArea());
+}
+
+void GuiStageWave::mouseExit(const juce::MouseEvent&)
+{
+	if (!m_hoverOn) return;
+
+	m_hoverOn = false;
+
+	repaint(playbackArea());
+}
+
+namespace
+{
+	juce::String frequencyText(double hz)
+	{
+		return hz >= 1000.0 ? juce::String(hz / 1000.0, 2) + " kHz" : juce::String(hz, 1) + " Hz";
+	}
+
+	juce::String levelText(float level)
+	{
+		return juce::String(Wave3DMath::levelToDb(level), 1) + " dB";
+	}
+}
+
+juce::String GuiStageWave::hoverValue(juce::Rectangle<int> inner, const GenWaveRender::Wave& wave, bool stereo, int start, int window,
+	Wave3DStyle style, const Wave3DRows& rows, int cycles) const
+{
+	using namespace EditorGuiText;
+
+	const auto point = m_hover.toFloat();
+	const float zoom = (float)m_player.zoom();
+
+	if (style == Wave3DStyle::flat)
+	{
+		// drawView の線と同じところを見る。L / R / 真ん中のうち、カーソルにいちばん近い線
+		const float centreY = (float)inner.getCentreY();
+		const float halfHeight = (inner.getHeight() * 0.5f - 1.0f) * zoom;
+		const int width = juce::jmax(1, inner.getWidth());
+		const size_t index = (size_t)start + (size_t)((juce::int64)window * (m_hover.x - inner.getX()) / width);
+
+		if (index >= wave.size()) return {};
+
+		constexpr float tolerance = 3.5f;
+
+		int bestChannel = -1;
+		float bestDistance = tolerance;
+		float bestValue = 0.0f;
+
+		for (int channel : stereo ? std::vector<int>{ 1, 0, 2 } : std::vector<int>{ 1 })
+		{
+			const float v = wave.at(channel, index);
+			const float distance = std::abs(centreY - v * halfHeight - point.y);
+
+			if (distance <= bestDistance)
+			{
+				bestDistance = distance;
+				bestChannel = channel;
+				bestValue = v;
+			}
+		}
+
+		if (bestChannel < 0) return {};
+
+		const juce::String lane = stereo ? juce::String(bestChannel == 0 ? "L " : bestChannel == 2 ? "R " : "M ") : juce::String();
+
+		return lane + Wave3D::hoverAmplitude.get() + juce::String(bestValue, 3);
+	}
+
+	float position = 0.0f;
+	float value = 0.0f;
+	juce::String lane;
+
+	if (style == Wave3DStyle::flatHarmonics)
+	{
+		// L / R / 真ん中のうち、カーソルにいちばん近い線
+		const auto plot = spectrumArea(inner);
+
+		float bestDistance = 3.5f;
+		bool found = false;
+
+		for (int channel : stereo ? std::vector<int>{ 1, 0, 2 } : std::vector<int>{ 1 })
+		{
+			float y = 0.0f;
+			float v = 0.0f;
+
+			if (!flatSpectrumAt(plot, m_spectra[(size_t)channel], point.x, y, v)) continue;
+
+			const float distance = std::abs(y - point.y);
+
+			// 重なっているときは真ん中を採る
+			if (found ? distance >= bestDistance : distance > bestDistance) continue;
+
+			found = true;
+			bestDistance = distance;
+			value = v;
+
+			if (stereo) lane = channel == 0 ? "L " : channel == 2 ? "R " : "M ";
+		}
+
+		if (!found) return {};
+
+		position = (point.x - (float)plot.getX()) / (float)juce::jmax(1, plot.getWidth() - 1);
+	}
+	else if (!rows.hitTest(inner, 12, style, zoom, point, position, value)) return {};
+
+	if (style == Wave3DStyle::cycles) return Wave3D::hoverAmplitude.get() + juce::String(value, 3);
+
+	double hz = 0.0;
+
+	if (style == Wave3DStyle::waterfall)
+	{
+		hz = Wave3DMath::positionToFrequency(position, wave.sampleRate * 0.5);
+	}
+	else
+	{
+		hz = position * Wave3DRowMaker::harmonicTopHz(wave, Wave3DRows::harmonicsFor(cycles));
+	}
+
+	juce::String text = lane + Wave3D::hoverFrequency.get() + frequencyText(hz);
+
+	// (周波数) の 2 つは、基音の何倍かも添える (倍数の分布を読むための絵なので)
+	if (wave3DIsHarmonic(style) && wave.noteHz > 0.0)
+		text << " (" << juce::String(hz / wave.noteHz, 1) << Wave3D::hoverMultiple.get() << ")";
+
+	return text + "  " + Wave3D::hoverLevel.get() + levelText(value);
+}
+
+void GuiStageWave::drawHover(juce::Graphics& g) const
+{
+	if (!m_hoverOn || m_hoverText.isEmpty()) return;
+
+	const juce::Font font(juce::FontOptions(11.0f));
+	const int textWidth = juce::GlyphArrangement::getStringWidthInt(font, m_hoverText);
+	const int w = textWidth + 10;
+	const int h = 18;
+
+	// カーソルの右上に出す。はみ出すなら左・下へ寄せる
+	int x = m_hover.x + 12;
+	int y = m_hover.y - h - 6;
+
+	if (x + w > getWidth() - 2) x = m_hover.x - w - 12;
+	if (y < playerArea().getBottom()) y = m_hover.y + 14;
+
+	const juce::Rectangle<int> box(juce::jmax(2, x), y, w, h);
+
+	g.setColour(GuiColor::Wave3D::HoverBg);
+	g.fillRect(box);
+	g.setColour(GuiColor::Wave3D::HoverBorder);
+	g.drawRect(box, 1);
+	g.setColour(GuiColor::Wave3D::HoverText);
+	g.setFont(font);
+	g.drawText(m_hoverText, box.reduced(5, 0), juce::Justification::centredLeft, false);
 }
 
 // ============================================================================
@@ -1256,6 +1474,9 @@ void GuiStageWave::paint(juce::Graphics& g)
 			juce::Justification::centredLeft, true);
 	}
 
+	// 線の上のカーソルで拾う値は、描きながら決める (4.5.0)
+	m_hoverText.clear();
+
 	// ---- 第 1 段・第 2 段
 	const int columns = opColumns();
 
@@ -1294,6 +1515,8 @@ void GuiStageWave::paint(juce::Graphics& g)
 	}
 
 	m_player.draw(g, playerArea(), timeline(), juce::Time::getMillisecondCounterHiRes());
+
+	drawHover(g);
 }
 
 void GuiStageWave::drawView(juce::Graphics& g, juce::Rectangle<int> area, const juce::String& title,
@@ -1307,7 +1530,7 @@ void GuiStageWave::drawView(juce::Graphics& g, juce::Rectangle<int> area, const 
 	const auto inner = area.reduced(1);
 	const auto style = drawStyle();
 
-	// 真ん中の線は 2D のときだけ (3D は床の線を描く)
+	// 真ん中の線は 2D (振幅) のときだけ (3D は床の線を描き、2D (周波数) は下端が底)
 	if (style == Wave3DStyle::flat || off || wave == nullptr || wave->isEmpty())
 	{
 		g.setColour(GuiColor::GenWave::Axis);
@@ -1332,7 +1555,25 @@ void GuiStageWave::drawView(juce::Graphics& g, juce::Rectangle<int> area, const 
 		const int window = windowSamples();
 		const int start = m_player.windowStart(*time, window, nowMs);
 
-		if (style != Wave3DStyle::flat)
+		if (style == Wave3DStyle::flatHarmonics)
+		{
+			// 2D (周波数) (4.5.0)。窓の右端までの音を、0Hz から基音の何倍かまでの線形の横軸で描く
+			const int cycles = cycleChoices[(size_t)juce::jlimit(0, (int)cycleChoices.size() - 1, ctx.audioProcessor.stageCycles)];
+			const auto plot = spectrumArea(inner);
+
+			for (int channel : stereo ? std::vector<int>{ 0, 2, 1 } : std::vector<int>{ 1 })
+			{
+				auto& spectrum = m_spectra[(size_t)channel];
+
+				spectrum = m_rowMaker.harmonics(*wave, (double)juce::jmin((size_t)(start + window), wave->size()),
+					Wave3DRows::harmonicsFor(cycles), juce::jmax(2, plot.getWidth()), channel);
+
+				// 2D (振幅) と同じく L / R を重ね、真ん中をいちばん上に描く
+				drawFlatSpectrum(g, plot, spectrum, channel == 0 ? GuiColor::GenWave::LineL.get()
+					: channel == 2 ? GuiColor::GenWave::LineR.get() : GuiColor::GenWave::LineFrequency.get(), 1.1f);
+			}
+		}
+		else if (style != Wave3DStyle::flat)
 		{
 			// 3D (4.5.0)。窓の右端を今として、前へ奥に並べる。周期の数は「表示周期」に合わせる
 			const int cycles = cycleChoices[(size_t)juce::jlimit(0, (int)cycleChoices.size() - 1, ctx.audioProcessor.stageCycles)];
@@ -1342,7 +1583,7 @@ void GuiStageWave::drawView(juce::Graphics& g, juce::Rectangle<int> area, const 
 			rows.update(m_rowMaker, *wave, style, (size_t)(start + window), cycles, points);
 
 			rows.paint(g, inner, 12, style, m_player.zoom(),
-				GuiColor::Wave3D::PreviewLine, GuiColor::Wave3D::PreviewAxis, GuiColor::Wave3D::PreviewText);
+				wave3DPreviewLine(style), GuiColor::Wave3D::PreviewAxis, GuiColor::Wave3D::PreviewText);
 		}
 		else
 		{
@@ -1383,6 +1624,14 @@ void GuiStageWave::drawView(juce::Graphics& g, juce::Rectangle<int> area, const 
 			lane(1, GuiColor::GenWave::LineM);
 		}
 
+		// 線の上にカーソルがあれば、値を拾う (札は最後にまとめて描く。4.5.0)
+		if (m_hoverOn && m_hoverText.isEmpty() && inner.contains(m_hover))
+		{
+			const int cycles = cycleChoices[(size_t)juce::jlimit(0, (int)cycleChoices.size() - 1, ctx.audioProcessor.stageCycles)];
+
+			m_hoverText = hoverValue(inner, *wave, stereo, start, window, style, rows, cycles);
+		}
+
 		// 全体のうち今どこか
 		g.setColour(GuiColor::GenWave::Progress);
 		g.fillRect((float)inner.getX(), (float)inner.getBottom() - 2.0f, inner.getWidth() * m_player.progress(*time, nowMs), 2.0f);
@@ -1409,6 +1658,10 @@ namespace
 			setScrollBarThickness(CoreGuiValue::ScrollBar::vertical);
 			applyColours();
 		}
+
+		// 横のスクロールバーが出ていると、外側が ←・→ を取ってしまう。先に中身へ渡す (4.5.0)
+		bool keyPressed(const juce::KeyPress& key) override { return m_stage.keyPressed(key) || juce::Viewport::keyPressed(key); }
+		bool keyStateChanged(bool isKeyDown) override { return m_stage.keyStateChanged(isKeyDown) || juce::Viewport::keyStateChanged(isKeyDown); }
 
 		// 作っているあいだは、見えているところ全体をローディング画面で覆う
 		void setBusy(bool busy)

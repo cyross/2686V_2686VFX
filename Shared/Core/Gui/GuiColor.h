@@ -508,6 +508,8 @@ namespace GuiColor {
 		inline Entry LineL{ "GenWave.LineL", []() -> juce::Colour { return juce::Colours::blue.brighter(0.4f); } };
 		inline Entry LineM{ "GenWave.LineM", []() -> juce::Colour { return juce::Colours::green.brighter(0.5f); } };
 		inline Entry LineR{ "GenWave.LineR", []() -> juce::Colour { return juce::Colours::red.brighter(0.2f); } };
+		// 「描画」の「2D (周波数)」の線 (4.5.0)。白に寄せた黄色
+		inline Entry LineFrequency{ "GenWave.LineFrequency", []() -> juce::Colour { return juce::Colour(0xfffff3a6); } };
 
 		// 10 秒のうち今どこを見ているかを示す帯
 		inline Entry Progress{ "GenWave.Progress", []() -> juce::Colour { return Palette::MikuPink; } };
@@ -567,12 +569,22 @@ namespace GuiColor {
 		// 軸と目盛り、その字
 		inline Entry Axis{ "Wave3D.Axis", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.35f); } };
 		inline Entry AxisText{ "Wave3D.AxisText", []() -> juce::Colour { return Palette::OffWhite; } };
+		// 「ピーク値表示」の札の地と字、山と谷の印 (4.5.0)
+		inline Entry PeakBg{ "Wave3D.PeakBg", []() -> juce::Colour { return juce::Colour(0xb0101018); } };
+		inline Entry PeakText{ "Wave3D.PeakText", []() -> juce::Colour { return juce::Colour(0xfffff3a6); } };
+		inline Entry PeakMark{ "Wave3D.PeakMark", []() -> juce::Colour { return juce::Colour(0xfffff3a6); } };
 
 		// 生成過程プレビューの枠・ファイルブラウザーの行を「描画」で 3D にしたときの線・床・奥行きの字。
 		// 枠の地は 2D と同じ GenWave.Bg
 		inline Entry PreviewLine{ "Wave3D.PreviewLine", []() -> juce::Colour { return juce::Colours::green.brighter(0.5f); } };
 		inline Entry PreviewAxis{ "Wave3D.PreviewAxis", []() -> juce::Colour { return juce::Colours::yellow.withAlpha(0.35f); } };
 		inline Entry PreviewText{ "Wave3D.PreviewText", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.5f); } };
+		// 「3D オシロ (周波数)」の線 (4.5.0)。白に寄せた黄色
+		inline Entry PreviewFrequencyLine{ "Wave3D.PreviewFrequencyLine", []() -> juce::Colour { return juce::Colour(0xfffff3a6); } };
+		// 線の上にカーソルを置いたときに出す値の札 (4.5.0)
+		inline Entry HoverBg{ "Wave3D.HoverBg", []() -> juce::Colour { return juce::Colour(0xe0101018); } };
+		inline Entry HoverBorder{ "Wave3D.HoverBorder", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.5f); } };
+		inline Entry HoverText{ "Wave3D.HoverText", []() -> juce::Colour { return Palette::OffWhite; } };
 	};
 
 	namespace WaveFile {
@@ -1015,6 +1027,24 @@ namespace GuiColor {
 		inline Entry PolyText{ "MidiButtons.PolyText", []() -> juce::Colour { return juce::Colours::black; } };
 		inline Entry PolyBg{ "MidiButtons.PolyBg", []() -> juce::Colour { return juce::Colours::orange.darker(0.5f); } };
 		inline Entry PolyBorder{ "MidiButtons.PolyBorder", []() -> juce::Colour { return juce::Colours::orange; } };
+
+		// ファイルのボタン (4.5.0)。インポート・エクスポート・標準設定保存・標準設定読込
+		// 白に寄せたシアン
+		inline Entry ImportText{ "MidiButtons.ImportText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry ImportBg{ "MidiButtons.ImportBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xD0, 0xF5, 0xF7); } };
+		inline Entry ImportBorder{ "MidiButtons.ImportBorder", []() -> juce::Colour { return juce::Colour::fromRGB(0x4F, 0xB8, 0xC0); } };
+		// 白に寄せた紫
+		inline Entry ExportText{ "MidiButtons.ExportText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry ExportBg{ "MidiButtons.ExportBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xE4, 0xD5, 0xF7); } };
+		inline Entry ExportBorder{ "MidiButtons.ExportBorder", []() -> juce::Colour { return juce::Colour::fromRGB(0x96, 0x72, 0xC8); } };
+		// 白に寄せた赤
+		inline Entry SaveStandardText{ "MidiButtons.SaveStandardText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry SaveStandardBg{ "MidiButtons.SaveStandardBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xF9, 0xD3, 0xD3); } };
+		inline Entry SaveStandardBorder{ "MidiButtons.SaveStandardBorder", []() -> juce::Colour { return juce::Colour::fromRGB(0xC8, 0x6A, 0x6A); } };
+		// 白に寄せた青
+		inline Entry LoadStandardText{ "MidiButtons.LoadStandardText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry LoadStandardBg{ "MidiButtons.LoadStandardBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xD2, 0xDE, 0xFA); } };
+		inline Entry LoadStandardBorder{ "MidiButtons.LoadStandardBorder", []() -> juce::Colour { return juce::Colour::fromRGB(0x6A, 0x86, 0xCC); } };
 	};
 	// FIX の Apply のボタン
 	namespace FixButton {

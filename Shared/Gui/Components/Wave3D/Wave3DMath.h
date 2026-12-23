@@ -41,6 +41,24 @@ namespace Wave3DMath
 	// 20kHz まで届かない音で、軸の上を空けないために縮める
 	std::vector<float> spectrumRow(const float* magnitudes, int numMagnitudes, double sampleRate, int fftSize, int columns, double maxHz = maxFreqHz);
 
+	// spectrumRow の、周波数の軸を線形にしたもの (4.5.0。生成過程プレビューの「3D オシロ (周波数)」)。
+	// 0Hz〜maxHz を columns 点に等間隔で並べる (列 c は maxHz × c / (columns - 1))。
+	// それぞれの点のまわり (隣の点との真ん中まで) の最大を、floorDb〜0dB の 0〜1 にして返す
+	std::vector<float> spectrumRowLinear(const float* magnitudes, int numMagnitudes, double sampleRate, int fftSize, int columns, double maxHz);
+
+	// frequencyToPosition の逆。軸の 0〜1 の位置を周波数 (Hz) にする
+	double positionToFrequency(double position, double maxHz = maxFreqHz);
+
+	// 山の番号を、際立ち (両側の、もっと高いところまでの谷からの高さ) の大きい順に maxCount 個まで返す (4.5.0)。
+	// 際立ちが minProminence に足りないものは拾わない。sign を -1 にすると谷を探す
+	std::vector<int> findPeaks(const std::vector<float>& values, float minProminence, int maxCount, float sign = 1.0f);
+
+	// spectrumRow の列 column の中でいちばん強い成分の周波数 (Hz)。bin の間まで詰める (4.5.0)
+	double peakFrequency(const float* magnitudes, int numMagnitudes, double sampleRate, int fftSize, int columns, int column, double maxHz = maxFreqHz);
+
+	// 0〜1 のレベル (spectrumRow の値) を dB にする
+	inline float levelToDb(float level) { return floorDb + level * -floorDb; }
+
 	// 1 周期ぶんの波形を points 点へ直線でつなぎ直す (周期の頭と尻はつながっているものとして扱う)
 	std::vector<float> resample(const std::vector<float>& wave, int points);
 

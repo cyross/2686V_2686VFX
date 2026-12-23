@@ -89,6 +89,76 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - While playing, the build-process preview now redraws only from the playback row down (the views). Even in 2D, combo boxes and other controls respond more readily during playback
   - Every plugin except 2686VFX
   - To fit "Draw" into the file browser's make/show row, the tempo and key sliders and the display-zoom box were narrowed a little
+- **Added "3D scope (frequency)" to the Draw choices of the build-process preview and the file browser**
+  - A view for reading the frequency and harmonic distribution (which multiples of the fundamental are strong) as the sound is built. It looks like the 3D scope, with frequency on the horizontal axis
+  - The horizontal axis is linear, from 0 Hz up to a multiple of the fundamental (the pitch of the played key), so the harmonics are evenly spaced. "View cycles" ("Cycles" in the file browser) 1, 2, 5 and 10 show up to the 8th, 16th, 32nd and 64th harmonic. Past the limit of the made waveform (8 kHz) it stops at that limit. Sounds with no pitch (RHYTHM) show 0 Hz to the limit
+  - The vertical axis is the level (-90 to 0 dB), made with an FFT like the waterfall
+  - The former "3D scope" is now called "3D scope (amplitude)". The "3D scope" of the 3D waveform view window keeps its name
+  - The Draw combo box is wider, so "3D scope (frequency)" fits
+  - The line is a whitish yellow, changeable in COLORS as Wave3D.PreviewFrequencyLine
+  - The choice is saved in the settings file (`stageDrawStyle` / `browserDrawStyle` value 3). The new choice was added at the end, so earlier choices are unchanged
+  - The test (`Wave3DTest`) now checks that the harmonics stand at evenly spaced positions and that "View cycles" changes how many are shown
+  - All plugins except 2686VFX
+- **Added "2D (frequency)" to the Draw choices of the build-process preview and the file browser**
+  - A single line like 2D, with frequency on the horizontal axis. It is for reading the frequency and harmonic distribution of the sound at the play position
+  - Both axes are those of "3D scope (frequency)" (linear from 0 Hz to 8, 16, 32 or 64 times the fundamental, and -90 to 0 dB). The display zoom does not apply
+  - The former "2D" is now called "2D (amplitude)". The Draw choices are, in order, 2D (amplitude), 2D (frequency), Waterfall, 3D scope (amplitude) and 3D scope (frequency)
+  - The line is a whitish yellow, changeable in COLORS as GenWave.LineFrequency, separately from 3D scope (frequency). In the build-process preview's views that overlay L / R, L and R keep their 2D (amplitude) colours (GenWave.LineL / LineR) and the centre uses this colour. In the file browser all three lanes (L / centre / R) use it
+  - It is saved in the settings file as `stageDrawStyle` / `browserDrawStyle` value 4. Earlier choices are unchanged
+  - The test (`Wave3DTest`) now checks that the harmonics stand at evenly spaced positions and that values can be read from the line
+  - All plugins except 2686VFX
+- **The Japanese wording for the level per frequency changed from 「強さ」 to 「レベル」**
+  - On the vertical axis of the 3D waveform view, in the tag under the cursor, and in the View and Draw tooltips. In English it is "Level" (the tooltips used to say "strength")
+- **The build-process preview now shows the value under the cursor when it is on a drawn line**
+  - In 2D (amplitude), 2D (frequency), waterfall, 3D scope (amplitude) and 3D scope (frequency) alike, a tag appears above and to the right of the cursor when it is on a drawn line (within 3.5 pixels)
+  - The waterfall and 3D scope (frequency) show the frequency and level (dB), as does 2D (frequency); the two (frequency) views also show the multiple of the fundamental. 2D (amplitude) and 3D scope (amplitude) show the amplitude (before the display zoom). When 2D overlays L / R, the tag says which line. The time is not shown
+  - In 3D, parts hidden behind nearer rows are not picked up
+  - The tag colours can be changed in COLORS as Wave3D.HoverBg / HoverBorder / HoverText
+  - The test (`Wave3DTest`) now checks that a value can be read from a point on a line, and that moving the cursor over the preview shows the tag
+  - All plugins except 2686VFX
+- **The vertical axis of the 3D waveform view is 1.5 times taller, and its zoom can be changed**
+  - At the size the window opens with, the vertical axis is 1.5 times as tall as before. The depth looks the same; the window height went from 600 to 718 (including the slider and button row below)
+  - A "V zoom" slider sits below the control row. Like the realtime scope's, it goes from 0.1x to 16x, the mouse wheel over the picture changes it too, and a double-click returns to 1x. Wavetable, Waterfall and 3D scope share it
+  - Nudge buttons sit to the right of the slider. x0.1, x0.5, x1.0, x1.5, x2.0, x4.0, x8.0 and x16 set the zoom in one press, and -0.1 / +0.1 at the ends move it a little. Their colours are ValueNudge.Step / Base / Up / Down in COLORS (shared with the other value nudges)
+  - Wavetable and 3D scope stretch up and down from 0 and are cut at the frame (±1). Waterfall stretches up from the floor (-90 dB), and what rises past the axis is still drawn. The numbers on the vertical axis follow the zoom
+  - Saved to the settings file as `wave3dZoom`
+  - The minimum window size went from 520x360 to 740x388 so the slider and buttons fit
+  - The test (`Wave3DTest`) now checks the height, the slider, the nudges, the wheel and that the zoom is kept
+  - All plugins except 2686VFX
+- **MIDI settings can be saved to and loaded from files**
+  - Below "-> Polyphonic" in the MIDI section there is now a divider and four buttons: Import, Export, Save as Default and Load Default. The import / export items in the section heading's right-click menu work too
+  - Import and Export read and write MonoPhonic, Use Velocity, Fixed Velocity and PitchEnv Reset On Legato as `*.midiParam.json` (`.yaml`)
+  - Save as Default writes the current values to `midi_std.params.json` directly under the `2686V` folder and shows a dialog when done. It is always JSON, even when the file format is set to YAML. Load Default reads that file and applies it at once
+  - If `midi_std.params.json` exists, it is applied at startup. MIDI settings stored in a DAW project or a preset take priority. The standalone app restores the state of its last run, but its MIDI settings come from the default file (or from the last run if there is no such file). All plugins share the file
+  - Added "MIDI settings folder" to the folder settings in SETTINGS. The default is `MidiParams`, stored as `defaultMidiParamDir`
+  - The button colours can be changed in COLORS: MidiButtons.Import… / Export… / SaveStandard… / LoadStandard… (Text, Bg, Border)
+  - The new test (`MidiFileTest`) checks the button order, reading and writing, the startup behaviour and the priority
+  - All plugins except 2686VFX, which has no MIDI section
+- **The 3D waveform view and the build-process preview can be operated from the keyboard**
+  - 3D waveform view: Space pauses and resumes, Ctrl + up / down change the vertical zoom by 0.1, Ctrl + right / left by 1.0, and Ctrl + Q returns it to 1x
+  - Build-process preview: Space pauses and resumes, R turns loop playback on and off, 0 (number pad too) goes back to the start, right / left move the playback position by 1 frame (10 with Shift), Ctrl + right / left change the display zoom by 1.0, and Ctrl + Q returns it to x1
+  - The keys work while that window is selected. They do nothing while a number is being typed. Holding Space or R down switches only once
+  - So that the window receives the keys, the combo boxes, toggles and buttons of these two windows can no longer be reached with Tab
+  - The test (`Wave3DTest`) now checks what each key does
+  - All plugins except 2686VFX
+- **Added "Peak values" to the 3D waveform view**
+  - Marks the peaks and dips of the front line (the slot in use, for Wavetable) and labels them. Waterfall shows frequency and level (dB); Wavetable and 3D scope show amplitude. Values are those before the vertical zoom
+  - Up to the 8 most prominent are shown. Waterfall only takes peaks that stand out by 6 dB or more. Labels that would overlap are moved away and joined by a line, and left out if they still overlap
+  - The "Peak values" toggle to the right of Pause switches it. It is on by default and saved to the settings file as `wave3dPeakValues`
+  - The colours can be changed in COLORS as Wave3D.PeakBg / PeakText / PeakMark
+  - The test (`Wave3DTest`) now checks the peak and dip values, the toggle, and that silence shows none
+  - All plugins except 2686VFX
+- **Fix: the 3D scope of the 3D waveform view sometimes showed no lines**
+  - Changing "View" while paused threw away the old lines and no new ones came, leaving only the axes. Changing "View" now resumes
+  - Finding the pitch for the 3D scope was slow, and when the screen fell behind, all the missed lines were computed at once, putting it further behind. The search now uses an FFT, and lines whose sound is no longer kept are copied instead of recomputed
+  - The test (`Wave3DTest`) now checks that lines arrive after changing the view while paused, that falling behind does not add much work, and that the pitch is read for sounds with harmonics and at high sample rates
+  - All plugins except 2686VFX
+- **Fix: the time ticks of the 3D waveform view sometimes moved**
+  - The depth ticks of the waterfall and 3D scope (-0.5 s, -1.0 s, -1.5 s) were put on the row whose capture time was nearest. Rows are captured by a timer whose interval wobbles a little, so whenever the nearest row changed, the tick jumped by one row
+  - Rows are now made every 1/30 s of elapsed time, rather than once per timer call. The rows are always evenly spaced, so the ticks stay at fixed positions
+  - When the screen is busy and the timer is late, the missed rows are filled in from the sound of their own moment (the latest 8192 samples are kept)
+  - The test (`Wave3DTest`) now checks that the number of rows matches the elapsed time even when the timer wobbles
+  - All plugins except 2686VFX
 - **Added 240 to the FPS choices of the build-process preview and the file browser**
   - The choices are 15 / 30 / 60 / 120 / 240
 - **Added "HEADROOM" to the on/off switches of the build-process preview**

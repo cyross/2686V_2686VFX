@@ -39,6 +39,7 @@
 #include "Shared/Core/Gui/GuiHost.h"
 
 #include "Shared/Processor/Threads/VoiceThreads.h"
+#include "Shared/Core/Io/IoMidiParam.h"
 
 class RetroSynthesiser : public juce::Synthesiser
 {
@@ -525,6 +526,9 @@ private:
 
     void loadStartupSettings(); // 設定の自動読み込み用関数
 
+    // スタンドアロンの起動時は、前回の状態より MIDI の標準設定を優先する (4.5.0)
+    MidiParamFile::StandaloneStartup m_midiStartup{ wrapperType };
+
     // オーディオスレッドから頼まれた符号化をここで行う (メッセージスレッド)
     void handleAsyncUpdate() override;
     void setPresetToXml(std::unique_ptr<juce::XmlElement>& xml);
@@ -709,6 +713,7 @@ public:
         visit(SettingsKey::defaultSsgHwEnvParamDir, defaultSsgHwEnvParamDir);
         visit(SettingsKey::defaultDetuneParamDir, defaultDetuneParamDir);
         visit(SettingsKey::defaultUnisonParamDir, defaultUnisonParamDir);
+        visit(SettingsKey::defaultMidiParamDir, defaultMidiParamDir);
         visit(SettingsKey::defaultQualityParamDir, defaultQualityParamDir);
         visit(SettingsKey::defaultPcmPlayParamDir, defaultPcmPlayParamDir);
         visit(SettingsKey::defaultToneNoiseParamDir, defaultToneNoiseParamDir);
@@ -767,6 +772,8 @@ public:
         visit(SettingsKey::stageWallpaperMode, stageWallpaperMode);
         visit(SettingsKey::wave3dWallpaperPath, wave3dWallpaperPath);
         visit(SettingsKey::wave3dWallpaperMode, wave3dWallpaperMode);
+        visit(SettingsKey::wave3dZoom, wave3dZoom);
+        visit(SettingsKey::wave3dPeakValues, wave3dPeakValues);
         visit(SettingsKey::stageDrawStyle, stageDrawStyle);
         visit(SettingsKey::browserBpm, browserBpm);
         visit(SettingsKey::browserFollowDaw, browserFollowDaw);

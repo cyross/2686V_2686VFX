@@ -532,6 +532,27 @@ void GuiSettings::setup()
         );
         };
 
+    // --- MIDI Param Dir (4.5.0) ---
+    setupFolderRow(midiParamDirLabel, SettingsGuiText::Dir::midiParam, midiParamDirPathLabel, midiParamDirBrowseBtn);
+    midiParamDirPathLabel.setText(pluginOf(ctx).defaultMidiParamDir, juce::dontSendNotification);
+    midiParamDirPathLabel.setWantsKeyboardFocus(false);
+
+    midiParamDirBrowseBtn.setWantsKeyboardFocus(true);
+    midiParamDirBrowseBtn.setExplicitFocusOrder(++tabOrder);
+    midiParamDirBrowseBtn.onClick = [this] {
+        editorOf(ctx).openFolderChooser(
+            SettingsGuiText::Dir::midiParamChoose,
+            pluginOf(ctx).defaultMidiParamDir.isEmpty() ? pluginOf(ctx).getPluginDirectory() : juce::File(pluginOf(ctx).defaultMidiParamDir),
+            [this](const juce::FileChooser& fc) {
+                auto file = fc.getResult();
+                if (file.isDirectory()) {
+                    pluginOf(ctx).defaultMidiParamDir = file.getFullPathName();
+                    midiParamDirPathLabel.setText(file.getFullPathName(), juce::dontSendNotification);
+                }
+            }
+        );
+        };
+
     // --- Quality Param Dir ---
     setupFolderRow(qualityParamDirLabel, SettingsGuiText::Dir::qualityParam, qualityParamDirPathLabel, qualityParamDirBrowseBtn);
     qualityParamDirPathLabel.setText(pluginOf(ctx).defaultQualityParamDir, juce::dontSendNotification);
@@ -1347,6 +1368,9 @@ void GuiSettings::layout(juce::Rectangle<int> content)
     unisonParamDirLabel.setVisible(dirVisible);
     unisonParamDirPathLabel.setVisible(dirVisible);
     unisonParamDirBrowseBtn.setVisible(dirVisible);
+    midiParamDirLabel.setVisible(dirVisible);
+    midiParamDirPathLabel.setVisible(dirVisible);
+    midiParamDirBrowseBtn.setVisible(dirVisible);
     wavetableDirLabel.setVisible(dirVisible);
     wavetableDirPathLabel.setVisible(dirVisible);
     wavetableDirBrowseBtn.setVisible(dirVisible);
@@ -1452,6 +1476,16 @@ void GuiSettings::layout(juce::Rectangle<int> content)
         unisonParamDirLabel.setBounds(rowUnisonParamDir.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
         unisonParamDirBrowseBtn.setBounds(rowUnisonParamDir.removeFromRight(SettingsGuiValue::Settings::BrowseButtonWidth));
         unisonParamDirPathLabel.setBounds(rowUnisonParamDir);
+
+        sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
+
+        // MIDI Param Dir (4.5.0)
+        auto rowMidiParamDir = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
+        midiParamDirLabel.setBounds(rowMidiParamDir.removeFromLeft(SettingsGuiValue::Settings::LabelWidth));
+        midiParamDirBrowseBtn.setBounds(rowMidiParamDir.removeFromRight(SettingsGuiValue::Settings::BrowseButtonWidth));
+        midiParamDirPathLabel.setBounds(rowMidiParamDir);
+
+        sRect.removeFromTop(SettingsGuiValue::Settings::PaddingHeight);
 
         // 16. Quality Param Dir
         auto rowQualityParamDir = sRect.removeFromTop(SettingsGuiValue::Settings::RowHeight);
@@ -1827,6 +1861,7 @@ void GuiSettings::setSettings()
     ssgHwEnvParamDirPathLabel.setText(pluginOf(ctx).defaultSsgHwEnvParamDir, juce::dontSendNotification);
     detuneParamDirPathLabel.setText(pluginOf(ctx).defaultDetuneParamDir, juce::dontSendNotification);
     unisonParamDirPathLabel.setText(pluginOf(ctx).defaultUnisonParamDir, juce::dontSendNotification);
+    midiParamDirPathLabel.setText(pluginOf(ctx).defaultMidiParamDir, juce::dontSendNotification);
     qualityParamDirPathLabel.setText(pluginOf(ctx).defaultQualityParamDir, juce::dontSendNotification);
     pcmPlayParamDirPathLabel.setText(pluginOf(ctx).defaultPcmPlayParamDir, juce::dontSendNotification);
     toneNoiseParamDirPathLabel.setText(pluginOf(ctx).defaultToneNoiseParamDir, juce::dontSendNotification);

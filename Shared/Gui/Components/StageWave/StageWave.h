@@ -9,6 +9,7 @@
 
 #include "./StageWaveRender.h"
 #include "Shared/Core/Gui/GuiColor.h"
+#include "Shared/Core/Gui/GuiComponents.h"
 #include "Shared/Core/Gui/GuiContext.h"
 #include "Shared/Gui/Components/GenWave/GenWavePlayer.h"
 #include "Shared/Gui/Components/Wallpaper/Wallpaper.h"
@@ -38,7 +39,11 @@
 //
 // 描画 (4.5.0)。FPS の右のコンボボックスで、枠の描き方を 2D・ウォーターフォール・3D オシロ
 // から選ぶ (全部の枠に効く)。3D は再生している位置から前へ、1/30 秒おきの段を奥へ並べる
-// (Wave3DRows)。
+// (Wave3DRows)。「3D オシロ (周波数)」は、基音の何倍かまでの周波数ごとのレベルを線形の横軸で並べる。
+// 「2D (周波数)」は、同じ横軸で今の音だけを 1 本の線にする。
+//
+// 線の上にカーソルを置くと、その点の値を札で出す (4.5.0)。周波数の描き方 (ウォーターフォール・
+// (周波数) の 2 つ) は周波数とレベル、ほかは振幅。時間は出さない。
 class GuiStageWave : public juce::Component, private juce::Timer, private juce::ScrollBar::Listener
 {
 public:
@@ -128,6 +133,10 @@ public:
 	// 再生が止まっているか (テストと、作り終えたらすぐに再生するかの確かめ用。4.5.0)
 	bool isPlayerPaused() const { return m_player.isPaused(); }
 
+	// いまのコマと表示倍率 (テスト用。4.5.0)
+	int playerFrame(double nowMs) const { const auto* wave = timeline(); return wave != nullptr ? m_player.frame(*wave, nowMs) : 0; }
+	float playerZoom() const { return m_player.zoom(); }
+
 	// 再生で描き変わるところ (再生の段から下)。再生中はここだけを描き直す (4.5.0)
 	juce::Rectangle<int> playbackArea() const;
 
@@ -167,10 +176,20 @@ public:
 
 	void paint(juce::Graphics& g) override;
 	void resized() override;
+	// スペースで再生・停止、R でループの入り切り、0 で頭へ戻す、←・→ で 1 コマ (Shift で 10 コマ) 送る。
+	// Ctrl + ←・→ で表示倍率を 1.0 ずつ、Ctrl + Q で x1 (4.5.0)
+	bool keyPressed(const juce::KeyPress& key) override;
+	bool keyStateChanged(bool isKeyDown) override;
+
 	void mouseDown(const juce::MouseEvent& event) override;
 	void mouseDrag(const juce::MouseEvent& event) override;
 	void mouseUp(const juce::MouseEvent& event) override;
 	void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
+	void mouseMove(const juce::MouseEvent& event) override;
+	void mouseExit(const juce::MouseEvent& event) override;
+
+	// いま出している値の札の字 (無ければ空。テスト用。4.5.0)
+	const juce::String& hoverText() const { return m_hoverText; }
 
 private:
 	GuiContext ctx;
@@ -225,12 +244,30 @@ private:
 	StageWaveRender::Result m_result;
 
 	GenWavePlayer m_player;
+	GuiKeys::Latch m_keyLatch;
 
 	// 描画を 3D にしたときの段。枠ごとに持ち、作り直したら捨てる (4.5.0)
 	Wave3DRowMaker m_rowMaker;
+
+	// 「2D (周波数)」で、いま描いている枠の L / 真ん中 / R のレベル (4.5.0)
+	std::array<std::vector<float>, 3> m_spectra;
+
+	// 「2D (周波数)」の線を描くところ。上の見出しと、下の「今どこか」の線を避ける
+	static juce::Rectangle<int> spectrumArea(juce::Rectangle<int> inner) { return inner.withTrimmedTop(12).withTrimmedBottom(4); }
 	std::array<std::array<Wave3DRows, StageProbe::maxOps>, 3> m_rows3d;
 
 	void clearRows3d();
+
+	// カーソルの位置と、そこで拾った値の札 (paint で決める。4.5.0)
+	juce::Point<int> m_hover;
+	bool m_hoverOn = false;
+	juce::String m_hoverText;
+
+	// 枠 1 つの線の上にカーソルがあれば、値の札の字を返す (無ければ空)
+	juce::String hoverValue(juce::Rectangle<int> inner, const GenWaveRender::Wave& wave, bool stereo, int start, int window,
+		Wave3DStyle style, const Wave3DRows& rows, int cycles) const;
+
+	void drawHover(juce::Graphics& g) const;
 
 	Wave3DStyle drawStyle() const { return wave3DStyleFromIndex(ctx.audioProcessor.stageDrawStyle); }
 
@@ -334,6 +371,10 @@ public:
 	GuiStageWave& content() { return *m_content; }
 
 	void closeButtonPressed() override { if (m_onClose) m_onClose(); }
+
+	// 開いた直後は窓そのものがキー入力を受けるので、中身へ渡す (4.5.0)
+	bool keyPressed(const juce::KeyPress& key) override { return m_content->keyPressed(key) || juce::DocumentWindow::keyPressed(key); }
+	bool keyStateChanged(bool isKeyDown) override { return m_content->keyStateChanged(isKeyDown) || juce::DocumentWindow::keyStateChanged(isKeyDown); }
 
 private:
 	GuiStageWave* m_content = nullptr;

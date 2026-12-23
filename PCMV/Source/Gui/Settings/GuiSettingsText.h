@@ -92,7 +92,7 @@ namespace SettingsGuiText
 	static inline const I18n::Text wave3dWallpaperMode{ u8"表示スケール:", u8"Fit:" };
 	static inline const I18n::Text browserAutoGenerate{ u8"プレビュー一律自動生成", u8"Auto-generate all previews" };
 	static inline const I18n::Text liveGraphFps{ u8"速さ", u8"Rate" };
-	static inline const I18n::Text voiceThreads{ u8"声を CPU スレッドで分けて鳴らす", u8"Render voices on several CPU threads" };
+	static inline const I18n::Text voiceThreads{ u8"CPU スレッド別に生成", u8"Render voices on several CPU threads" };
 	static inline const I18n::Text voiceThreadsCount{ u8"スレッド数", u8"Threads" };
 	static inline const I18n::Text voiceThreadsTooltip{
 		u8"同時に鳴っている声を、いくつかの CPU スレッドで分けて鳴らします。UNISON を多くしたときなどの重さを分けられます。"
@@ -151,6 +151,8 @@ namespace SettingsGuiText
 		static inline const I18n::Text detuneParamChoose{ u8"DETUNE ファイルディレクトリを選択してください", u8"Choose the DETUNE folder" };
 		static inline const I18n::Text unisonParam{ u8"UNISON ファイルディレクトリ:", u8"UNISON folder:" };
 		static inline const I18n::Text unisonParamChoose{ u8"UNISON ファイルディレクトリを選択してください", u8"Choose the UNISON folder" };
+		static inline const I18n::Text midiParam{ u8"MIDI設定ファイルディレクトリ:", u8"MIDI settings folder:" };
+		static inline const I18n::Text midiParamChoose{ u8"MIDI設定ファイルディレクトリを選択してください", u8"Choose the MIDI settings folder" };
 		static inline const I18n::Text qualityParam{ u8"音質ファイルディレクトリ:", u8"Quality folder:" };
 		static inline const I18n::Text qualityParamChoose{ u8"音質ファイルディレクトリを選択してください", u8"Choose the quality folder" };
 		static inline const I18n::Text pcmPlayParam{ u8"PCM再生ファイルディレクトリ:", u8"PCM playback folder:" };

@@ -94,6 +94,7 @@ namespace
         { ".pitchenv", EditorGuiText::ParamBrowser::kindPitchEnv },
         { ".detune", EditorGuiText::ParamBrowser::kindDetune },
         { ".unison", EditorGuiText::ParamBrowser::kindUnison },
+        { ".midiparam", EditorGuiText::ParamBrowser::kindMidi },
         { ".quality", EditorGuiText::ParamBrowser::kindQuality },
         { ".pcmquality", EditorGuiText::ParamBrowser::kindPcmQuality },
         { ".pcmplay", EditorGuiText::ParamBrowser::kindPcmPlay },
@@ -293,9 +294,7 @@ void GuiParamBrowser::setupCustomControls()
     styleLabel(drawStyleLabel, EditorGuiText::Wave3D::styleLabel);
     addAndMakeVisible(drawStyleLabel);
 
-    drawStyleBox.addItem(EditorGuiText::Wave3D::style2D, 1);
-    drawStyleBox.addItem(EditorGuiText::Wave3D::modeWaterfall, 2);
-    drawStyleBox.addItem(EditorGuiText::Wave3D::modeCycles, 3);
+    addWave3DStyleItems(drawStyleBox);
     drawStyleBox.setTooltip(EditorGuiText::Wave3D::styleTooltip);
     drawStyleBox.onChange = [this] {
         if (drawStyleBox.getSelectedId() > 0) ctx.audioProcessor.browserDrawStyle = drawStyleBox.getSelectedId() - 1;
@@ -1934,7 +1933,7 @@ void GuiParamBrowser::layoutCustomRow()
     place(fpsBox, 64);
     group();
     place(drawStyleLabel, 30);
-    place(drawStyleBox, 130);
+    place(drawStyleBox, wave3DStyleBoxWidth(drawStyleBox, 130));
 }
 
 // ----------------------------------------------------------------------------
@@ -2495,7 +2494,7 @@ void GuiParamBrowser::drawWave(juce::Graphics& g, juce::Rectangle<int> area, con
     // 3D (4.5.0)。窓の右端を今として、前へ奥に並べる。L / R は分けず、真ん中だけを描く
     const auto style = wave3DStyleFromIndex(ctx.audioProcessor.browserDrawStyle);
 
-    if (style != Wave3DStyle::flat)
+    if (!wave3DIsFlat(style))
     {
         const int points = juce::jlimit(48, 128, area.getWidth() / 2);
 
@@ -2503,7 +2502,7 @@ void GuiParamBrowser::drawWave(juce::Graphics& g, juce::Rectangle<int> area, con
             GuiStageWave::cycleChoices[(size_t)cycleIndex], points);
 
         item.rows3d.paint(g, area, 0, style, zoom,
-            GuiColor::Wave3D::PreviewLine, GuiColor::Wave3D::PreviewAxis, GuiColor::Wave3D::PreviewText);
+            wave3DPreviewLine(style), GuiColor::Wave3D::PreviewAxis, GuiColor::Wave3D::PreviewText);
 
         return;
     }
@@ -2519,6 +2518,18 @@ void GuiParamBrowser::drawWave(juce::Graphics& g, juce::Rectangle<int> area, con
     {
         auto strip = juce::Rectangle<int>(area.getX(), area.getY() + laneHeight * lane,
             area.getWidth(), laneHeight);
+
+        // 2D (周波数) (4.5.0)。2D (振幅) と同じ 3 段で、線の色は 1 つ
+        if (style == Wave3DStyle::flatHarmonics)
+        {
+            const auto plot = strip.reduced(0, 1);
+
+            drawFlatSpectrum(g, plot, m_rowMaker.harmonics(item.wave, (double)juce::jmin(start + window, total),
+                Wave3DRows::harmonicsFor(GuiStageWave::cycleChoices[(size_t)cycleIndex]), juce::jmax(2, plot.getWidth()), lane),
+                GuiColor::GenWave::LineFrequency, 1.0f);
+
+            continue;
+        }
 
         juce::Path path;
 

@@ -1845,3 +1845,76 @@ private:
     float cornerRadius = 2.0f;
     juce::Colour lineColour = juce::Colours::grey.withAlpha(0.5f);
 };
+
+// ============================================================================
+// 別の窓 (3D 波形表示・生成過程プレビュー) のキー操作 (4.5.0)
+// ============================================================================
+namespace GuiKeys
+{
+	// Ctrl・Alt (Mac では Command) を伴わないか。伴うものはホストや本体のショートカットに譲る
+	inline bool isPlain(const juce::KeyPress& key)
+	{
+		const auto mods = key.getModifiers();
+
+		return !mods.isCtrlDown() && !mods.isAltDown() && !mods.isCommandDown();
+	}
+
+	// Ctrl (Mac では Command も) だけを伴うか
+	inline bool isCtrlOnly(const juce::KeyPress& key)
+	{
+		const auto mods = key.getModifiers();
+
+		return (mods.isCtrlDown() || mods.isCommandDown()) && !mods.isAltDown() && !mods.isShiftDown();
+	}
+
+	// 数値を打ち込んでいる最中か。入力欄が使わなかったキーが窓へ回ってきても、受けないようにする
+	inline bool isTyping()
+	{
+		return dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) != nullptr;
+	}
+
+	// 英字のキーか (大文字・小文字を問わない)。letter は大文字で渡す
+	inline bool isLetter(const juce::KeyPress& key, char letter)
+	{
+		// F2 などの特別なキーは、番号の下の桁が英字と重なる。文字の幅へ切り詰めずに比べる
+		const int code = key.getKeyCode();
+
+		return code == letter || code == letter + ('a' - 'A');
+	}
+
+	// 中の部品にキー入力を取らせない。コンボボックスは矢印キーで選択を変えてしまうので、
+	// 窓のキー操作と取り合わないようにする。数値の打ち込み (TextEditor) はそのまま使える
+	inline void leaveKeysToWindow(juce::Component& root)
+	{
+		for (auto* child : root.getChildren())
+		{
+			if (dynamic_cast<juce::TextEditor*>(child) != nullptr) continue;
+
+			child->setWantsKeyboardFocus(false);
+			leaveKeysToWindow(*child);
+		}
+	}
+
+	// 押しっぱなしの繰り返しで、入り切りがばたつくのを防ぐ。離すまで 1 回だけ通す
+	class Latch
+	{
+	public:
+		bool press(int keyCode)
+		{
+			if (m_held == keyCode) return false;
+
+			m_held = keyCode;
+
+			return true;
+		}
+
+		// 離していれば、次を通す
+		void refresh()
+		{
+			if (m_held != 0 && !juce::KeyPress::isKeyCurrentlyDown(m_held)) m_held = 0;
+		}
+
+	private:
+		int m_held = 0;
+	};
+}

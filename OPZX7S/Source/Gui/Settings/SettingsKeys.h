@@ -24,6 +24,7 @@ namespace SettingsKey
 	static inline const juce::String defaultSsgHwEnvParamDir = "defaultSsgHwEnvParamDir";
 	static inline const juce::String defaultDetuneParamDir = "defaultDetuneParamDir";
 	static inline const juce::String defaultUnisonParamDir = "defaultUnisonParamDir";
+	static inline const juce::String defaultMidiParamDir = "defaultMidiParamDir";
 	static inline const juce::String defaultQualityParamDir = "defaultQualityParamDir";
 	static inline const juce::String defaultPcmPlayParamDir = "defaultPcmPlayParamDir";
 	static inline const juce::String defaultToneNoiseParamDir = "defaultToneNoiseParamDir";
@@ -93,6 +94,8 @@ namespace SettingsKey
 	// 3D 波形表示の窓の壁紙 (4.5.0)
 	static inline const juce::String wave3dWallpaperPath = "wave3dWallpaperPath";
 	static inline const juce::String wave3dWallpaperMode = "wave3dWallpaperMode";
+	static inline const juce::String wave3dZoom = "wave3dZoom";
+	static inline const juce::String wave3dPeakValues = "wave3dPeakValues";
 
 	// 生成過程プレビュー・ファイルブラウザーの行のプレビューの描画 (2D / 3D。4.5.0)
 	static inline const juce::String stageDrawStyle = "stageDrawStyle";
