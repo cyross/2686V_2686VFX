@@ -56,6 +56,7 @@
 #include "Shared/Synth/Opzx7/Gpu/Opzx7GpuEngine.h"
 
 #include "Shared/Processor/Threads/VoiceThreads.h"
+#include "Shared/Core/Io/IoMidiParam.h"
 
 class RetroSynthesiser : public juce::Synthesiser
 {
@@ -765,6 +766,9 @@ private:
     VoiceThreads m_voiceThreads;
 
     void loadStartupSettings(); // 設定の自動読み込み用関数
+
+    // スタンドアロンの起動時は、前回の状態より MIDI の標準設定を優先する (4.5.0)
+    MidiParamFile::StandaloneStartup m_midiStartup{ wrapperType };
 
     // オーディオスレッドから頼まれた符号化をここで行う (メッセージスレッド)
     void handleAsyncUpdate() override;

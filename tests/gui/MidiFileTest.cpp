@@ -173,6 +173,64 @@ TEST_CASE("MIDI の標準設定: 起動時に反映され、状態に書かれ�
 	}
 }
 
+TEST_CASE("MIDI の標準設定: スタンドアロンの起動時は、読み戻した前回の状態より優先 (4.5.0)")
+{
+	const NoStandardFile guard;
+
+	const auto make = [](juce::AudioProcessor::WrapperType type) {
+		juce::AudioProcessor::setTypeOfNextNewPlugin(type);
+		auto p = std::make_unique<AudioPlugin2686V>(); // 大きいのでスタックに置かない
+		juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
+		return p;
+	};
+	const auto load = [](AudioPlugin2686V& p, const juce::MemoryBlock& b) { p.setStateInformation(b.getData(), (int)b.getSize()); };
+
+	constexpr auto standalone = juce::AudioProcessor::wrapperType_Standalone;
+
+	// 前回の終了時の状態 (other) と、標準設定 (custom)
+	juce::MemoryBlock last;
+
+	{
+		auto p = make(standalone);
+		setValues(*p, other);
+		p->getStateInformation(last);
+
+		// 標準設定ファイルが無ければ、これまでどおり前回の状態
+		auto next = make(standalone);
+		load(*next, last);
+		checkValues(*next, other);
+
+		setValues(*p, custom);
+		REQUIRE(MidiParamFile::saveStandard({}, p->apvts));
+	}
+
+	// 起動時の読み戻しは標準設定、そのあとに読む状態は書かれている値
+	{
+		auto p = make(standalone);
+		load(*p, last);
+		checkValues(*p, custom);
+		CHECK_FALSE(p->undoManager.canUndo());
+		load(*p, last);
+		checkValues(*p, other);
+	}
+
+	// 読み戻すものが無いまま画面を作ったら、もう起動時ではない
+	{
+		auto p = make(standalone);
+		std::unique_ptr<juce::AudioProcessorEditor> editor(p->createEditor());
+		load(*p, last);
+		checkValues(*p, other);
+		editor.reset();
+	}
+
+	// DAW では、プロジェクトに書かれている値
+	{
+		auto p = make(juce::AudioProcessor::wrapperType_VST3);
+		load(*p, last);
+		checkValues(*p, other);
+	}
+}
+
 TEST_CASE("MIDI 区分: インポート・エクスポート・標準設定のボタンで読み書きできる (4.5.0)")
 {
 	const NoStandardFile guard;

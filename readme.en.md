@@ -129,7 +129,7 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - Below "-> Polyphonic" in the MIDI section there is now a divider and four buttons: Import, Export, Save as Default and Load Default. The import / export items in the section heading's right-click menu work too
   - Import and Export read and write MonoPhonic, Use Velocity, Fixed Velocity and PitchEnv Reset On Legato as `*.midiParam.json` (`.yaml`)
   - Save as Default writes the current values to `midi_std.params.json` directly under the `2686V` folder and shows a dialog when done. It is always JSON, even when the file format is set to YAML. Load Default reads that file and applies it at once
-  - If `midi_std.params.json` exists, it is applied at startup. MIDI settings stored in a DAW project, a preset, or the state the standalone app kept from its last run take priority. All plugins share the file
+  - If `midi_std.params.json` exists, it is applied at startup. MIDI settings stored in a DAW project or a preset take priority. The standalone app restores the state of its last run, but its MIDI settings come from the default file (or from the last run if there is no such file). All plugins share the file
   - Added "MIDI settings folder" to the folder settings in SETTINGS. The default is `MidiParams`, stored as `defaultMidiParamDir`
   - The button colours can be changed in COLORS: MidiButtons.Import… / Export… / SaveStandard… / LoadStandard… (Text, Bg, Border)
   - The new test (`MidiFileTest`) checks the button order, reading and writing, the startup behaviour and the priority

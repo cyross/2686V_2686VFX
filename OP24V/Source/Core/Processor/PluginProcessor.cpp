@@ -443,6 +443,8 @@ void AudioPlugin2686V::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
 // ============================================================================
 juce::AudioProcessorEditor* AudioPlugin2686V::createEditor()
 {
+    m_midiStartup.editorCreated();
+
     // Use custom editor instead of Generic editor
     return new AudioPlugin2686VEditor(*this);
 }
@@ -833,6 +835,7 @@ void AudioPlugin2686V::setStateInformation(const void* data, int sizeInBytes) {
         // if (xmlState->hasTagName("Plugin_2686V") || xmlState->hasTagName("Parameters")) 
         // {
         getPresetFromXml(xmlState);
+        m_midiStartup.stateLoaded(getPluginDirectory(), apvts);
         // }
     }
     else

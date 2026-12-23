@@ -136,6 +136,35 @@ namespace MidiParamFile
 		if (apvts.undoManager != nullptr) apvts.undoManager->clearUndoHistory();
 	}
 
+	// スタンドアロンの起動時だけ、標準設定を前回の状態より優先するための印。
+	//
+	// スタンドアロンは起動すると前回の終了時の状態を読み戻す。そこには MIDI の設定も
+	// 必ず入っているので、そのままでは標準設定が 2 回目の起動から効かない。
+	// 読み戻しは画面を作る前に 1 度だけ走るので、最初の状態を読むか、画面を作るまでを
+	// 起動時とみなす。あとから読むプリセットや状態は、書かれている MIDI の設定が優先。
+	class StandaloneStartup
+	{
+	public:
+		explicit StandaloneStartup(juce::AudioProcessor::WrapperType wrapper)
+			: m_starting(wrapper == juce::AudioProcessor::wrapperType_Standalone)
+		{
+		}
+
+		// 状態を読んだあと
+		void stateLoaded(const juce::File& pluginDir, juce::AudioProcessorValueTreeState& apvts)
+		{
+			if (m_starting) applyAtStartup(pluginDir, apvts);
+
+			m_starting = false;
+		}
+
+		// 画面を作るとき
+		void editorCreated() { m_starting = false; }
+
+	private:
+		bool m_starting;
+	};
+
 	// プリセットや DAW の状態を読む前。MIDI の設定が書かれていればそちらを使い、
 	// 書かれていない項目だけを標準設定で埋める
 	inline void fillMissing(const juce::File& pluginDir, juce::XmlElement& state, const juce::AudioProcessorValueTreeState& apvts)

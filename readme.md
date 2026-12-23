@@ -129,7 +129,7 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
   - MIDI 区分の「-> Polyphonic」の下に区切り線を引き、「インポート」「エクスポート」「標準設定保存」「標準設定読込」のボタンを並べた。見出しの右クリックの読み込み・書き出しも使える
   - 「インポート」「エクスポート」は、MonoPhonic・Use Velocity・Fixed Velocity・PitchEnv Reset On Legato を `*.midiParam.json` (`.yaml`) で読み書きする
   - 「標準設定保存」は、今の値を `2686V` フォルダーの直下の `midi_std.params.json` へ書き、完了のダイアログを出す。設定ファイルの形式を YAML にしていても JSON で書く。「標準設定読込」は、そのファイルを読んですぐに反映する
-  - `midi_std.params.json` があれば、起動時に読んで反映する。DAW のプロジェクト・プリセット・スタンドアロンが前回の終了時に残した状態に MIDI の設定が書かれていれば、そちらを優先する。ファイルは全プラグインで共通
+  - `midi_std.params.json` があれば、起動時に読んで反映する。DAW のプロジェクトやプリセットに MIDI の設定が書かれていれば、そちらを優先する。スタンドアロンは前回の終了時の状態を読み戻すが、MIDI の設定だけは標準設定を優先する (ファイルが無ければ前回の値)。ファイルは全プラグインで共通
   - SETTINGS の「フォルダ設定」に「MIDI設定ファイルディレクトリ」を足した。初期値は `MidiParams`。設定ファイルには `defaultMidiParamDir` で保存
   - ボタンの色は COLORS の MidiButtons.Import… / Export… / SaveStandard… / LoadStandard… (Text・Bg・Border) で変えられる
   - テスト (`MidiFileTest`) に、ボタンの並び・読み書き・起動時の反映・優先の順を確かめるものを足した
