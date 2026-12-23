@@ -92,7 +92,7 @@ namespace SettingsGuiText
 	static inline const I18n::Text wave3dWallpaperMode{ u8"表示スケール:", u8"Fit:" };
 	static inline const I18n::Text browserAutoGenerate{ u8"プレビュー一律自動生成", u8"Auto-generate all previews" };
 	static inline const I18n::Text liveGraphFps{ u8"速さ", u8"Rate" };
-	static inline const I18n::Text voiceThreads{ u8"声を CPU スレッドで分けて鳴らす", u8"Render voices on several CPU threads" };
+	static inline const I18n::Text voiceThreads{ u8"CPU スレッド別に生成", u8"Render voices on several CPU threads" };
 	static inline const I18n::Text voiceThreadsCount{ u8"スレッド数", u8"Threads" };
 	static inline const I18n::Text voiceThreadsTooltip{
 		u8"同時に鳴っている声を、いくつかの CPU スレッドで分けて鳴らします。UNISON を多くしたときなどの重さを分けられます。"
