@@ -116,6 +116,7 @@ public:
     juce::String defaultSsgSwEnvParamDir;
     juce::String defaultDetuneParamDir;
     juce::String defaultUnisonParamDir;
+    juce::String defaultMidiParamDir; // MIDI 区分のファイル (4.5.0)
     juce::String defaultAlgMatrixParamDir; // ALG/FB (アルゴリズムマトリックス) のファイル
 
     // 読み込める音声ファイルの形式

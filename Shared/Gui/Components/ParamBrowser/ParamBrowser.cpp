@@ -94,6 +94,7 @@ namespace
         { ".pitchenv", EditorGuiText::ParamBrowser::kindPitchEnv },
         { ".detune", EditorGuiText::ParamBrowser::kindDetune },
         { ".unison", EditorGuiText::ParamBrowser::kindUnison },
+        { ".midiparam", EditorGuiText::ParamBrowser::kindMidi },
         { ".quality", EditorGuiText::ParamBrowser::kindQuality },
         { ".pcmquality", EditorGuiText::ParamBrowser::kindPcmQuality },
         { ".pcmplay", EditorGuiText::ParamBrowser::kindPcmPlay },

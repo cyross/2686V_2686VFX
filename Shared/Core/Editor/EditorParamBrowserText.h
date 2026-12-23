@@ -130,6 +130,7 @@ namespace EditorGuiText
 		static inline const juce::String kindPitchEnv = "PITCH ENV";
 		static inline const juce::String kindDetune = "MUL/DET";
 		static inline const juce::String kindUnison = "UNISON";
+		static inline const juce::String kindMidi = "MIDI";
 		static inline const juce::String kindQuality = "QUALITY";
 		static inline const juce::String kindPcmQuality = "PCM QUALITY";
 		static inline const juce::String kindPcmPlay = "PCM PLAY";

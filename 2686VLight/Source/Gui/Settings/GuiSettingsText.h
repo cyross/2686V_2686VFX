@@ -151,6 +151,8 @@ namespace SettingsGuiText
 		static inline const I18n::Text detuneParamChoose{ u8"DETUNE ファイルディレクトリを選択してください", u8"Choose the DETUNE folder" };
 		static inline const I18n::Text unisonParam{ u8"UNISON ファイルディレクトリ:", u8"UNISON folder:" };
 		static inline const I18n::Text unisonParamChoose{ u8"UNISON ファイルディレクトリを選択してください", u8"Choose the UNISON folder" };
+		static inline const I18n::Text midiParam{ u8"MIDI設定ファイルディレクトリ:", u8"MIDI settings folder:" };
+		static inline const I18n::Text midiParamChoose{ u8"MIDI設定ファイルディレクトリを選択してください", u8"Choose the MIDI settings folder" };
 		static inline const I18n::Text qualityParam{ u8"音質ファイルディレクトリ:", u8"Quality folder:" };
 		static inline const I18n::Text qualityParamChoose{ u8"音質ファイルディレクトリを選択してください", u8"Choose the quality folder" };
 		static inline const I18n::Text pcmPlayParam{ u8"PCM再生ファイルディレクトリ:", u8"PCM playback folder:" };

@@ -26,6 +26,16 @@ class GuiComponentMidi : public GuiBase {
     NormalSeparator resetSeparator;
     GuiTextButton monoButton;
     GuiTextButton polyButton;
+
+    // ファイル (4.5.0)
+    NormalSeparator fileSeparator;
+    GuiTextButton importButton;
+    GuiTextButton exportButton;
+    GuiTextButton saveStandardButton;
+    GuiTextButton loadStandardButton;
+
+    void setupFileButtons(juce::Component& parent, int& tabOrder);
+    void setFileButtonsVisible(bool visible);
 public:
     // 区分の見出し。右クリックの IMPORT / EXPORT をつなぐのに使う
     GuiCategoryLabel& category() { return cat; }
@@ -41,7 +51,12 @@ public:
         pitchResetOnLegato(context),
         resetSeparator(context),
         monoButton(context),
-        polyButton(context)
+        polyButton(context),
+        fileSeparator(context),
+        importButton(context),
+        exportButton(context),
+        saveStandardButton(context),
+        loadStandardButton(context)
     {
     }
 
@@ -49,4 +64,14 @@ public:
     void layoutComponent(juce::Rectangle<int>& rect);
     void layoutComponentRow(juce::Rectangle<int>& rect);
     void setEnables(bool enabled);
+
+    // MIDI 区分のファイル (*.midiParam) の読み書き (4.5.0)
+    void importParams();
+    void exportParams();
+    void applyParamsFile(const juce::File& file);
+    void writeParamsFile(const juce::File& file);
+
+    // 標準設定ファイル (midi_std.params.json) の読み書き (4.5.0)
+    void saveStandard();
+    void loadStandard();
 };

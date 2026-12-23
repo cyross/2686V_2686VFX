@@ -637,6 +637,7 @@ public:
         visit(SettingsKey::defaultSsgHwEnvParamDir, defaultSsgHwEnvParamDir);
         visit(SettingsKey::defaultDetuneParamDir, defaultDetuneParamDir);
         visit(SettingsKey::defaultUnisonParamDir, defaultUnisonParamDir);
+        visit(SettingsKey::defaultMidiParamDir, defaultMidiParamDir);
         visit(SettingsKey::defaultQualityParamDir, defaultQualityParamDir);
         visit(SettingsKey::defaultPcmPlayParamDir, defaultPcmPlayParamDir);
         visit(SettingsKey::defaultToneNoiseParamDir, defaultToneNoiseParamDir);
