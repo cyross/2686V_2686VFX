@@ -30,8 +30,15 @@
 // 区分の札 (Bypass / Enable) は表を持たずに見つける。区分の中のトグルを 1 つずつ
 // 切り替え、ほかの部品が止まる / 戻るものを札とみなす。区分を足しても手が要らない。
 //
-// 同じ中身の画像は書かない (画素の MD5 で見分ける)。書かなかったものは
-// duplicates.tsv に「書かなかった名前 → 同じ中身の名前」で残す。
+// 同じ中身の画像も、名前が違えばすべて書く (どの区分・パラメーターも名前から引けるように)。
+// --dedupe を渡すと 1 枚だけ残し、書かなかったものを duplicates_<プラグイン名>.tsv に
+// 「書かなかった名前 → 同じ中身の名前」で残す。
+//
+// SHOW / HIDE のボタンで初めは隠れているまとまりは、区分を開いた姿 (open) とは別に、
+// すべて出した姿 (…_shown) も撮り、中のパラメーターも撮る。選択 (波形の種類など) を
+// 替えないと出ない区分・パラメーターは、選択を 1 つずつ替えて、新しく出たものを撮る。
+//
+// 画面に部品はあるのに撮れなかった区分・パラメーターは missing_<プラグイン名>.tsv に残す。
 //
 // 画面はデスクトップへ出さない。メッセージの配送 (タイマー・後回しの処理) も
 // 回さないので、2686VFX のスタンドアロンが出す「ミュートします」の知らせや、
@@ -68,6 +75,11 @@
 #define CY_SHOT_HAS_STAGE 1
 #endif
 
+#if __has_include("Shared/Gui/Components/ShowHide/ShowHide.h")
+#include "Shared/Gui/Components/ShowHide/ShowHide.h"
+#define CY_SHOT_HAS_SHOW_HIDE 1
+#endif
+
 #if __has_include("Shared/Gui/Components/AlgMatrix/GuiFmAlgMatrixDialog.h")
 #include "Shared/Gui/Components/AlgMatrix/GuiFmAlgMatrixDialog.h"
 #define CY_SHOT_HAS_ALG_DIALOG 1
@@ -97,6 +109,14 @@ namespace
 
         // 撮らずに、撮るはずの数だけ数える
         bool verbose = false;
+
+        // 同じ中身の画像を 1 枚だけにする
+        bool dedupe = false;
+
+        // 手分けして撮るとき: タブを shards 組に分けた shard 組目だけ撮る。
+        // タブのほかのもの (全体・FX ペイン・波形プレビュー・窓) は 0 組目が撮る
+        int shard = 0;
+        int shards = 1;
     };
 
     // ------------------------------------------------------------------
@@ -142,12 +162,12 @@ namespace
     class Writer
     {
     public:
-        explicit Writer(const juce::File& dir) : m_dir(dir)
+        Writer(const juce::File& dir, bool dedupe) : m_dir(dir), m_dedupe(dedupe)
         {
             m_dir.createDirectory();
         }
 
-        // 書いたら true。同じ中身がもうあれば書かずに false。
+        // 書いたら true。省いたら false (省くのは、同じ名前で同じ中身のもの。m_dedupe なら名前が違っても)。
         // dir は出力先からのディレクトリ (「/」区切り)。名前・重複の記録は dir/名前.png で書く
         bool write(const juce::Image& image, const juce::String& dir, const juce::String& baseName, const juce::String& kind)
         {
@@ -156,6 +176,10 @@ namespace
             auto name = baseName;
 
             if (name.isEmpty()) return false;
+
+            const auto hash = hashOf(image);
+
+            if (!m_dedupe && !m_hashesOfName[baseName].insert(hash).second) return false;
 
             // 同じ名前で中身が違うときは番号を足す
             if (m_names.count(name) != 0)
@@ -167,10 +191,9 @@ namespace
                 name = name + "-" + juce::String(n);
             }
 
-            const auto hash = hashOf(image);
             const auto rel = (dir.isEmpty() ? juce::String() : dir + "/") + name + ".png";
 
-            if (auto it = m_hashes.find(hash); it != m_hashes.end())
+            if (auto it = m_hashes.find(hash); m_dedupe && it != m_hashes.end())
             {
                 m_duplicates.add(rel + "\t" + it->second);
                 return false;
@@ -204,14 +227,29 @@ namespace
             const auto manifest = m_dir.getChildFile("manifest_" + sanitize(pluginName) + ".tsv");
             manifest.replaceWithText("file\tkind\twidth\theight\n" + m_manifest.joinIntoString("\n") + "\n", false, false, "\n");
 
-            const auto dup = m_dir.getChildFile("duplicates_" + sanitize(pluginName) + ".tsv");
-            dup.replaceWithText("skipped\tsame_as\n" + m_duplicates.joinIntoString("\n") + "\n", false, false, "\n");
+            if (m_dedupe)
+            {
+                const auto dup = m_dir.getChildFile("duplicates_" + sanitize(pluginName) + ".tsv");
+                dup.replaceWithText("skipped\tsame_as\n" + m_duplicates.joinIntoString("\n") + "\n", false, false, "\n");
+            }
+
+            if (!missing.isEmpty())
+            {
+                const auto file = m_dir.getChildFile("missing_" + sanitize(pluginName) + ".tsv");
+                file.replaceWithText("pane\tkind\tname\tid\treason\n" + missing.joinIntoString("\n") + "\n", false, false, "\n");
+            }
+
+            std::printf("%s: 撮れなかった区分・パラメーター %d 件\n", pluginName.toRawUTF8(), missing.size());
 
             std::printf("%s: %d 枚を書き、同じ中身の %d 枚を省きました\n", pluginName.toRawUTF8(), m_written, m_duplicates.size());
         }
 
+        juce::StringArray missing;
+
     private:
         juce::File m_dir;
+        bool m_dedupe = false;
+        std::map<juce::String, std::set<juce::String>> m_hashesOfName;
         std::map<juce::String, juce::String> m_hashes;
         std::set<juce::String> m_names;
         juce::StringArray m_manifest;
@@ -309,7 +347,7 @@ namespace
     class Shooter
     {
     public:
-        Shooter(const Options& o) : opt(o), writer(o.outDir)
+        Shooter(const Options& o) : opt(o), writer(o.outDir, o.dedupe)
         {
         }
 
@@ -328,6 +366,12 @@ namespace
         int blockSize = 512;
         double phase = 0.0;
         bool noteOn = false;
+
+        // 撮った区分とパラメーター (抜けを調べるため)
+        std::set<juce::Component*> shotComponents;
+
+        // 選択をたどるあいだに出した SHOW / HIDE を戻す手続き
+        std::vector<std::function<void()>> choiceUndos;
 
         AudioPlugin2686VEditor& ed() { return *editor; }
 
@@ -746,6 +790,7 @@ namespace
                 if (!isParamComponent(c) || done.count(c) != 0) continue;
 
                 done.insert(c);
+                shotComponents.insert(c);
 
                 Path path = base;
                 path.param = paramLabel(c);
@@ -804,6 +849,321 @@ namespace
             }
         }
 
+        // ---- SHOW / HIDE ----
+        // 区分の中のまとまりをすべて出す。出したものがあれば、元へ戻す手続きを返す
+        std::function<void()> showHiddenParts(GuiCategoryLabel& label)
+        {
+#if defined(CY_SHOT_HAS_SHOW_HIDE)
+            auto* parent = label.getParentComponent();
+            std::vector<GuiShowHideButton*> opened;
+
+            // 出すと区分が伸びるので、出すものが無くなるまで繰り返す
+            for (bool again = true; again;)
+            {
+                again = false;
+
+                // 板は末尾の余白を差し引いて閉じるので、いちばん下のボタンは少しはみ出す
+                const auto area = categoryArea(label);
+
+                for (auto* c : componentsIn(*parent, area.withBottom(area.getBottom() + 24)))
+                {
+                    auto* b = dynamic_cast<GuiShowHideButton*>(c);
+
+                    if (b == nullptr || b->isShown()) continue;
+
+                    b->setShown(true);
+                    relayout();
+                    opened.push_back(b);
+                    again = true;
+                    break;
+                }
+            }
+
+            if (opened.empty()) return {};
+
+            return [this, opened] {
+                for (auto* b : opened) b->setShown(false);
+                relayout();
+            };
+#else
+            juce::ignoreUnused(label);
+            return {};
+#endif
+        }
+
+        // ---- 選択を替えると出るもの ----
+        static bool sameLabelParent(GuiCategoryLabel* a, juce::Component* c)
+        {
+            auto* parent = a->getParentComponent();
+            return parent != nullptr && isDescendantOf(c, parent);
+        }
+
+        // 枠の名前がまだ無ければ、いちばん外の枠の名前を付ける
+        void nameGroup(Path& path, juce::Component* c)
+        {
+            if (path.group.isNotEmpty()) return;
+
+            for (auto* p = c->getParentComponent(); p != nullptr && p != editor; p = p->getParentComponent())
+            {
+                if (auto* g = dynamic_cast<ColoredGroupComponent*>(p)) path.group = g->getText();
+            }
+        }
+
+        // いま見えていて、まだ撮っていない区分・パラメーターを撮る。撮れば true
+        bool shootNewlyShown(juce::Component& root, const Path& base)
+        {
+            std::vector<GuiCategoryLabel*> all;
+            collectAll<GuiCategoryLabel>(root, all);
+
+            std::vector<ColoredGroupComponent*> paramGroups;
+
+            if (dynamic_cast<ColoredGroupComponent*>(&root) != nullptr) collectAll<ColoredGroupComponent>(root, paramGroups);
+
+            bool any = false;
+
+            // label を中に持つ、開いた大区分
+            auto majorOf = [&](GuiCategoryLabel* label) -> GuiCategoryLabel* {
+                for (auto* other : all)
+                {
+                    if (other == label || other->getParentComponent() != label->getParentComponent() || !isShownIn(other, editor)) continue;
+                    if (other->backdropBounds().contains(label->getBounds().getCentre())) return other;
+                }
+
+                return nullptr;
+            };
+
+            for (auto* label : all)
+            {
+                if (shotComponents.count(label) != 0 || label->isHidden() || !isShownIn(label, editor)) continue;
+
+                Path path = base;
+                nameGroup(path, label);
+
+                if (auto* major = majorOf(label)) path.major = major->getCaption();
+
+                std::set<juce::Component*> done;
+                shootCategory(*label, path, all, paramGroups, done);
+                any = true;
+
+                // 中の選択もたどれるように、開いたままにする (shootByChoices が終わりに戻す)
+                setCategoryOpen(*label, true);
+
+                if (auto undo = showHiddenParts(*label)) choiceUndos.push_back(undo);
+            }
+
+            // 撮ってある区分の中に、新しく出たパラメーター
+            // 表の行などは、撮っているあいだに作り直されて消えることがある
+            std::vector<juce::Component*> found;
+            collectAll<juce::Component>(root, found);
+
+            std::vector<juce::Component::SafePointer<juce::Component>> comps(found.begin(), found.end());
+
+            for (auto& safe : comps)
+            {
+                auto* c = safe.getComponent();
+
+                if (c == nullptr || shotComponents.count(c) != 0 || dynamic_cast<GuiCategoryLabel*>(c) != nullptr) continue;
+                if (!isParamComponent(c) || !isShownIn(c, editor)) continue;
+
+                // 中心が入る区分のうち、いちばん小さいもの
+                GuiCategoryLabel* owner = nullptr;
+                int ownerHeight = 0;
+
+                for (auto* label : all)
+                {
+                    if (!isShownIn(label, editor) || !sameLabelParent(label, c)) continue;
+
+                    const auto area = categoryArea(*label);
+
+                    if (!area.contains(label->getParentComponent()->getLocalArea(c, c->getLocalBounds()).getCentre())) continue;
+                    if (owner != nullptr && area.getHeight() >= ownerHeight) continue;
+
+                    owner = label;
+                    ownerHeight = area.getHeight();
+                }
+
+                Path path = base;
+                nameGroup(path, c);
+
+                if (owner != nullptr)
+                {
+                    path.category = owner->getCaption();
+
+                    if (auto* major = majorOf(owner)) path.major = major->getCaption();
+                }
+
+                std::set<juce::Component*> done;
+                shootParams({ c }, path, done, paramGroups);
+                any = true;
+            }
+
+            return any;
+        }
+
+        int countUnshot(juce::Component& root)
+        {
+            std::vector<juce::Component*> all;
+            collectAll<juce::Component>(root, all);
+
+            int n = 0;
+
+            for (auto* c : all)
+            {
+                if (shotComponents.count(c) == 0 && (dynamic_cast<GuiCategoryLabel*>(c) != nullptr || isParamComponent(c))) ++n;
+            }
+
+            return n;
+        }
+
+        // 出しているのに、置き場が無くて大きさの無いもの (--verbose のとき)
+        void printSqueezed(juce::Component& root, const juce::String& state)
+        {
+            std::vector<juce::Component*> all;
+            collectAll<juce::Component>(root, all);
+
+            for (auto* c : all)
+            {
+                if (!isParamComponent(c) || !c->isVisible() || !isShownIn(c->getParentComponent(), editor)) continue;
+                if (c->getWidth() > 0 && c->getHeight() > 0) continue;
+
+                std::printf("    大きさ無し [%s] %s %s\n", state.toRawUTF8(), paramLabel(c).toRawUTF8(), c->getBounds().toString().toRawUTF8());
+            }
+        }
+
+        // 選択を 1 つずつ替える。新しく選択が出たら、その中もたどる
+        void exploreCombos(juce::Component& root, const Path& base, bool withoutId, std::set<juce::Component*>& visited, int depth)
+        {
+            std::vector<GuiComboBox*> combos;
+            collectAll<GuiComboBox>(root, combos);
+
+            for (auto* combo : combos)
+            {
+                if (countUnshot(root) == 0) return;
+                if (visited.count(combo) != 0 || !isShownIn(combo, editor) || combo->getNumItems() > 128) continue;
+                if (!withoutId && paramOf(combo) == nullptr) continue;
+
+                visited.insert(combo);
+
+                const int initial = combo->getSelectedItemIndex();
+
+                for (int item = 0; item < combo->getNumItems(); ++item)
+                {
+                    if (item == initial) continue;
+
+                    combo->setSelectedItemIndex(item, juce::sendNotificationSync);
+                    relayout();
+
+                    if (opt.verbose) printSqueezed(root, combo->label.getText() + " = " + combo->getItemText(item));
+
+                    if (shootNewlyShown(root, base) && depth < 3) exploreCombos(root, base, withoutId, visited, depth + 1);
+                }
+
+                combo->setSelectedItemIndex(initial, juce::sendNotificationSync);
+                relayout();
+            }
+
+            // トグルを切り替えると出るもの
+            std::vector<GuiToggleButton*> toggles;
+            collectAll<GuiToggleButton>(root, toggles);
+
+            for (auto* toggle : toggles)
+            {
+                if (countUnshot(root) == 0) return;
+
+                auto* p = paramOf(toggle);
+
+                if (p == nullptr || visited.count(toggle) != 0 || !isShownIn(toggle, editor)) continue;
+
+                visited.insert(toggle);
+
+                const float before = p->getValue();
+
+                p->setValueNotifyingHost(before >= 0.5f ? 0.0f : 1.0f);
+                relayout();
+                shootNewlyShown(root, base);
+                p->setValueNotifyingHost(before);
+                relayout();
+            }
+        }
+
+        // 選択を替えないと出ないものを撮る。終わったら、パラメータと開閉をすべて元へ戻す
+        void shootByChoices(juce::Component& root, const Path& base)
+        {
+            if (!opt.params || countUnshot(root) == 0) return;
+
+            std::vector<std::pair<juce::AudioProcessorParameter*, float>> values;
+
+            for (auto* p : processor->getParameters()) values.push_back({ p, p->getValue() });
+
+            // 区分とまとまりをすべて開く (大区分の中の区分は、大区分を開くと出る)
+            std::vector<GuiCategoryLabel*> all;
+            collectAll<GuiCategoryLabel>(root, all);
+
+            std::vector<std::pair<GuiCategoryLabel*, bool>> opens;
+
+            for (auto* label : all)
+            {
+                opens.push_back({ label, label->isDetailVisible() });
+                setCategoryOpen(*label, true);
+            }
+
+            for (auto* label : all)
+            {
+                if (!isShownIn(label, editor)) continue;
+                if (auto undo = showHiddenParts(*label)) choiceUndos.push_back(undo);
+            }
+
+            shootNewlyShown(root, base);
+
+            // カーブの編集だけは、選択がパラメータに束ねられていない
+            std::set<juce::Component*> visited;
+            exploreCombos(root, base, base.pane == "ADV", visited, 0);
+
+            for (auto& [p, v] : values)
+            {
+                if (p->getValue() != v) p->setValueNotifyingHost(v);
+            }
+
+            for (auto& undo : choiceUndos) undo();
+
+            choiceUndos.clear();
+
+            for (auto it = opens.rbegin(); it != opens.rend(); ++it) setCategoryOpen(*it->first, it->second);
+
+            relayout();
+        }
+
+        // 枠をまたいで効くもの (AMP ENV の Register Mode で KEY SCALE に出るものなど) と、
+        // 枠の外の部品を撮る。枠をすべて開いてたどり、終わったら畳み直す
+        void shootAcrossGroups(juce::Component& paneRoot, const Path& base)
+        {
+            if (!opt.groups || !opt.params || countUnshot(paneRoot) == 0) return;
+
+            std::vector<ColoredGroupComponent*> groups;
+            collectAll<ColoredGroupComponent>(paneRoot, groups);
+
+            std::vector<ColoredGroupComponent*> unfolded;
+
+            auto toggleFold = [this](ColoredGroupComponent* g, bool folded) {
+                if (g->onTitleClick) g->onTitleClick();
+                else g->setFolded(folded);
+
+                relayout();
+            };
+
+            for (auto* g : groups)
+            {
+                if (g->isGroupHidden() || !g->isFolded()) continue;
+
+                toggleFold(g, false);
+                unfolded.push_back(g);
+            }
+
+            shootByChoices(paneRoot, base);
+
+            for (auto* g : unfolded) toggleFold(g, true);
+        }
+
         // ---- 区分 1 つ ----
         void shootCategory(GuiCategoryLabel& label, const Path& base, const std::vector<GuiCategoryLabel*>& all,
             const std::vector<ColoredGroupComponent*>& paramGroups, std::set<juce::Component*>& doneParams)
@@ -811,6 +1171,8 @@ namespace
             auto* parent = label.getParentComponent();
 
             if (parent == nullptr) return;
+
+            shotComponents.insert(&label);
 
             const bool initialOpen = label.isDetailVisible();
 
@@ -894,10 +1256,25 @@ namespace
             setCategoryOpen(label, true);
             setFlag(flag ? flag->enabledValue : 0.0f);
 
+            // SHOW / HIDE で隠れているまとまりを出す
+            const auto undoShown = showHiddenParts(label);
+
+            if (undoShown)
+            {
+                juce::StringArray conditions{ label.canChangeDetailVisible() ? "open" : "" };
+
+                if (flag) conditions.add("enabled");
+
+                conditions.add("shown");
+                save(shoot(*parent, categoryArea(label)), path.parts(), "category", conditions);
+            }
+
             const auto area = categoryArea(label);
 
             shootParamGroups(paramGroups, path, area, *parent);
             shootParams(componentsIn(*parent, area), path, doneParams, paramGroups);
+
+            if (undoShown) undoShown();
 
             if (flag) setFlag(initialFlag);
 
@@ -1051,6 +1428,7 @@ namespace
                     }
 
                     shootContainer(*g, path);
+                    shootByChoices(*g, path);
                 }
 
                 if (wasFolded)
@@ -1081,6 +1459,34 @@ namespace
                 }
 
                 if (anyOutside) shootContainer(paneRoot, base);
+            }
+        }
+
+        // 撮れなかった区分とパラメーターを控える
+        void reportMissing(juce::Component& paneRoot, const juce::String& pane)
+        {
+            if (!opt.groups || !opt.params) return;
+
+            std::vector<juce::Component*> all;
+            collectAll<juce::Component>(paneRoot, all);
+
+            for (auto* c : all)
+            {
+                if (shotComponents.count(c) != 0) continue;
+
+                auto* label = dynamic_cast<GuiCategoryLabel*>(c);
+
+                if (label == nullptr && !isParamComponent(c)) continue;
+
+                juce::String reason = "other";
+
+                if (label != nullptr && label->isHidden()) reason = "hidden-category";
+                else if (!c->isVisible()) reason = "invisible";
+                else if (c->getWidth() <= 0 || c->getHeight() <= 0) reason = "no-size";
+                else if (!isShownIn(c, editor)) reason = "parent-invisible";
+
+                writer.missing.add(pane + "\t" + (label != nullptr ? "category" : "param") + "\t"
+                    + (label != nullptr ? label->getCaption() : paramLabel(c)).replaceCharacters("\t\n", "  ") + "\t" + c->getComponentID() + "\t" + reason);
             }
         }
 
@@ -1324,7 +1730,7 @@ namespace
         }
 
         // ---- 選ぶと現れるボタンで開くダイアログ ----
-        // アルゴリズム行列の「編集」は、モードを行列にしたときにだけ出る。
+        // アルゴリズム行列の「編集」は、モードを行列にしたときにだけ出る (OP24V だけは初めから出ている)。
         // OP 図 (GuiFmAlgGraph) と並ぶ、APVTS に束ねていない選択 (モード) の値を順に選び、
         // 新しく見えたボタンを押して、画面に重なったダイアログを画面ごと撮る。
         // その値にしたときのペインも撮る
@@ -1345,6 +1751,43 @@ namespace
             collectAll<GuiFmAlgGraphView>(content, views);
 
             for (auto* v : views) graphParents.insert(v->getParentComponent());
+
+            const auto openedDialog = [this]
+            {
+                GuiFmAlgMatrixDialog* dialog = nullptr;
+
+                for (auto* c : ed().getChildren())
+                {
+                    if (auto* d = dynamic_cast<GuiFmAlgMatrixDialog*>(c); d != nullptr && d->isVisible()) dialog = d;
+                }
+
+                return dialog;
+            };
+
+            // モードの選択が無く、行列だけの画面 (OP24V) では、ボタンが初めから見えている。
+            // ほかのボタンを押さないよう、行列の OP 図と並ぶ「編集」だけを見る
+            for (auto* v : views)
+            {
+                for (auto* c : v->getParentComponent()->getChildren())
+                {
+                    auto* b = dynamic_cast<GuiTextButton*>(c);
+
+                    if (b == nullptr || !isShownIn(b, &ed()) || !b->onClick) continue;
+                    if (b->getButtonText() != juce::String(juce::CharPointer_UTF8("編集")) && b->getButtonText() != "Edit") continue;
+
+                    b->onClick();
+
+                    if (auto* dialog = openedDialog())
+                    {
+                        save(shootEditorArea(ed().getLocalBounds()), { opt.pluginName, tabName }, "window", { b->getButtonText() });
+
+                        dialog->close();
+                        relayout();
+                    }
+
+                    break;
+                }
+            }
 
             std::vector<GuiComboBox*> combos;
             collectAll<GuiComboBox>(content, combos);
@@ -1383,12 +1826,7 @@ namespace
 
                         b->onClick();
 
-                        GuiFmAlgMatrixDialog* dialog = nullptr;
-
-                        for (auto* c : ed().getChildren())
-                        {
-                            if (auto* d = dynamic_cast<GuiFmAlgMatrixDialog*>(c); d != nullptr && d->isVisible()) dialog = d;
-                        }
+                        auto* dialog = openedDialog();
 
                         if (dialog == nullptr) continue;
 
@@ -1426,6 +1864,9 @@ namespace
         // 設定ファイルから読んだ言語より、引数を優先する
         I18n::setCurrent(opt.lang == "en" ? I18n::Lang::en : I18n::Lang::ja);
 
+        // 簡易表示モードで隠れている区分も撮れるように、切っておく (設定ファイルは書かない)
+        if constexpr (requires(AudioPlugin2686V & p) { p.simpleView; }) processor->simpleView = false;
+
         prepareAudio();
 
         editorHolder.reset(processor->createEditor());
@@ -1444,7 +1885,7 @@ namespace
         const int initialTab = tabs.getCurrentTabIndex();
 
         // ---- 全体 ----
-        save(shootEditorArea(ed().getLocalBounds()), { opt.pluginName }, "whole");
+        if (opt.shard == 0) save(shootEditorArea(ed().getLocalBounds()), { opt.pluginName }, "whole");
 
         // FX ペイン (タブの横に置いたもの。2686VFX はタブなので無い)
         GuiFx* fxPane = nullptr;
@@ -1459,6 +1900,7 @@ namespace
         {
             const auto tabName = tabs.getTabNames()[i];
 
+            if (i % opt.shards != opt.shard) continue;
             if (!opt.onlyTabs.isEmpty() && !opt.onlyTabs.contains(tabName, true)) continue;
 
             std::printf("%s: タブ %s\n", opt.pluginName.toRawUTF8(), tabName.toRawUTF8());
@@ -1480,6 +1922,24 @@ namespace
             if (auto* content = tabs.getTabContentComponent(i))
             {
                 shootPane(*content, base);
+
+                // 簡易表示モードのカスタマイズは、簡易表示モードのときだけ出る
+                if constexpr (requires(AudioPlugin2686V & p) { p.simpleView; })
+                {
+                    if (tabName.equalsIgnoreCase("SETTINGS"))
+                    {
+                        processor->simpleView = true;
+                        relayout();
+                        shootByChoices(*content, base);
+                        processor->simpleView = false;
+                        relayout();
+                    }
+                }
+
+                // 枠の外の部品 (グラフの切り替えなど) と、枠を持たない頁
+                shootAcrossGroups(*content, base);
+
+                reportMissing(*content, tabName);
                 shootRevealedDialogs(*content, paneArea, tabName);
             }
         }
@@ -1488,7 +1948,7 @@ namespace
         relayout();
 
         // ---- FX ペイン ----
-        if (fxPane != nullptr && opt.fxName.isNotEmpty())
+        if (opt.shard == 0 && fxPane != nullptr && opt.fxName.isNotEmpty())
         {
             std::printf("%s: FX ペイン\n", opt.pluginName.toRawUTF8());
 
@@ -1498,14 +1958,19 @@ namespace
 
             save(shootEditorArea(fxPane->getBounds()), base.parts(), "pane");
             shootPane(*fxPane, base);
+            shootAcrossGroups(*fxPane, base);
+            reportMissing(*fxPane, "FX");
         }
 
         // ---- 波形プレビューと窓 ----
-        std::printf("%s: 波形プレビュー\n", opt.pluginName.toRawUTF8());
-        shootPreview();
+        if (opt.shard == 0)
+        {
+            std::printf("%s: 波形プレビュー\n", opt.pluginName.toRawUTF8());
+            shootPreview();
 
-        std::printf("%s: 窓\n", opt.pluginName.toRawUTF8());
-        shootWindows();
+            std::printf("%s: 窓\n", opt.pluginName.toRawUTF8());
+            shootWindows();
+        }
 
         writer.finish(opt.pluginName);
 
@@ -1520,7 +1985,7 @@ namespace
     {
         std::printf(
             "使い方: Screenshots_<プラグイン> --out <出力先> [--lang ja|en] [--fx-name <名前>]\n"
-            "        [--no-params] [--no-groups] [--no-windows] [--no-preview] [--tab <タブ名>]...\n");
+            "        [--no-params] [--no-groups] [--no-windows] [--no-preview] [--tab <タブ名>]... [--dedupe] [--shard <何組目> <組の数>]\n");
     }
 }
 
@@ -1543,6 +2008,8 @@ int main(int argc, char** argv)
         else if (a == "--no-windows") opt.windows = false;
         else if (a == "--no-preview") opt.preview = false;
         else if (a == "--tab") opt.onlyTabs.add(next());
+        else if (a == "--shard") { opt.shard = next().getIntValue(); opt.shards = juce::jmax(1, next().getIntValue()); }
+        else if (a == "--dedupe") opt.dedupe = true;
         else if (a == "--verbose") opt.verbose = true;
         else if (a == "--help" || a == "-h") { usage(); return 0; }
         else { usage(); return 2; }
