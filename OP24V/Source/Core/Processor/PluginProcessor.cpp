@@ -973,7 +973,7 @@ bool AudioPlugin2686V::loadEnvironment(const juce::File& file, bool tellIfLegacy
 void AudioPlugin2686V::loadStartupSettings()
 {
     // 1. 読み込むディレクトリとファイル名を指定
-    // 例: マイドキュメントフォルダ内の "2686V" フォルダにある "init_settings_opzx7s.xml"
+    // 例: マイドキュメントフォルダ内の "2686V" フォルダにある "init_settings_op24v.xml"
     auto docDir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
     auto pluginDir = docDir.getChildFile(Io::Folder::asset);
     auto presetFile = getStartupSettingsFile();
