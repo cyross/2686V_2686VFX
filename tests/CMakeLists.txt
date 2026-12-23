@@ -288,6 +288,7 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
     if(CY_PLUGIN STREQUAL "OP24V")
         target_sources(${CY_GUI_TEST} PRIVATE
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/Op24ThreadsTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/Op24FileTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/Op24GpuTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/Op24MainGroupTest.cpp")
     endif()

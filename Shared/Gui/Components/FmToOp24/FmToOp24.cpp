@@ -16,7 +16,7 @@ namespace
     using FmToOp24::Notes;
 
     // ファイルの中身を見分ける印。OP24S のチャンネルのファイルと同じもの
-    const Io::ParamFormat opzx7Format{ "opzx7", 1 };
+    const Io::ParamFormat op24Format{ "op24", 1 };
 
     // OP24 のオペレータの数 (4.5.0 で 8 から 24 へ)。元の音源に無いオペレーターは鳴らさずに埋める
     constexpr int op24Ops = 24;
@@ -971,7 +971,7 @@ namespace FmToOp24
 
                 writeSource(sourceWriter);
 
-                Io::ParamWriter writer(opzx7Format);
+                Io::ParamWriter writer(op24Format);
                 Notes notes;
 
                 convert(info.source, sourceWriter.reader(), writer, notes);
@@ -1036,7 +1036,7 @@ namespace FmToOp24
                     return;
                 }
 
-                Io::ParamWriter converted(opzx7Format);
+                Io::ParamWriter converted(op24Format);
                 Notes notes;
 
                 convert(found->source, *reader, converted, notes);
@@ -1058,7 +1058,7 @@ namespace FmToOp24
 
                             processor->defaultChannelParamDir = target.getParentDirectory().getFullPathName();
 
-                            Io::ParamWriter writer(opzx7Format);
+                            Io::ParamWriter writer(op24Format);
 
                             writeOp24(writer);
 
