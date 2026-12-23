@@ -2,448 +2,64 @@
 
 ## v4.5.0
 
-- **PCM: added "Fixed speed"**
-  - When an operator's waveform (WS) is "PCM file", the WS section has a new "Fixed speed" toggle. Off by default
-  - When on, the sample plays at its own speed (1x) whichever key is pressed. It works on carriers and modulators alike. When off, the speed follows the key as before
-  - FIX takes priority while it is on. It cannot be used while tone mode is on
-  - OPZX7 (2686V, 2686VLight, OPZX7S). Saved to the parameter files (operator and PCM play) as `pcmFixedSpeed`
-- **PCM: added "Tone mode" and "Fit"**
-  - When on, the loaded sample is treated as one tone (one cycle) and repeated as many times a second as the frequency of the key pressed (440 times for 440 Hz). Off by default
-  - The range cut out by the start position (P.OFFSET) and length (P.RATIO) is one cycle. Loop, loop points and the loop counter are not used (they are shown as unavailable while tone mode is on)
-  - "Fit" decides what to do with a sample too long for one cycle. "Decimate" (the default) shrinks the whole range into one cycle (the same as changing the speed). "Slice" keeps the sample's own speed and takes only as much from the start as fits in one cycle. When the range is shorter than one cycle, both stretch it
-  - Added five Fit choices that rebuild the range into a one-cycle table (2048 points). The table is built when a key is pressed; moving P.OFFSET and the like while a note sounds takes effect from the next key press
-    - "Compress (mean)": averages the samples that fall into each point. Gives a rounder sound
-    - "Compress (median)": takes their median instead. Keeps more body than the mean and shrugs off sharp noise
-    - "Peak": takes the sample with the largest absolute value, keeping its sign. Attacks and transients survive, giving a bright, gritty sound
-    - "Cycle average": finds the sample's own period and averages every cycle on top of each other (for long samples, up to 256 cycles picked evenly across the range). Pulls the actual timbre of a sustained sound such as a voice or a string into one cycle. Samples with no period (noise, drums and so on) are built with "Compress (mean)"
-    - "Harmonics": maps the range's spectrum onto harmonic strengths and adds up sines. No aliasing and no step at the seam. Samples with no period have their spectral outline spread over 64 harmonics from the bottom up. The level matches the RMS of the range
-    - Mean, median and peak stretch the whole range when it is shorter than 2048 points
-    - Except for Harmonics, the table is then tilted so its end joins its start without a step, and its DC offset is removed (a step would make a click at the note's frequency)
-  - Per OPZX7 operator (when WS is PCM file), ADPCM (PCM in 86V) and per ADPCM+ slot (TARGET). 2686V, 2686VLight, 86V, OPZX7S, PCMV
-  - Saved to the parameter files as `pcmTone` / `pcmToneFit`
-- **PCM: added "1 sec mode" with "If longer" / "If shorter"**
-  - When on, the range cut out by the start position (P.OFFSET) and length (P.RATIO) is first fitted into a one-second sample, which is then played. Off by default
-  - The playback speed works as before: it changes with the key pressed (unity at C3; for ADPCM and ADPCM+, unity at the ROOT key). With "Fixed speed" on an OPZX7 operator, every key plays at unity
-  - "If longer" decides how a range longer than one second is fitted. "Decimate" (the default) picks samples at intervals and shrinks the whole range into one second. "Slice" takes just the first second
-  - "If shorter" decides how a range shorter than one second is fitted. "Stretch" (the default) stretches the whole range to one second. "Repeat" goes back to the start when it reaches the end of the range. "Silence" stays silent from the end of the range up to one second
-  - Loop points and the loop counter are not used (they are shown as unavailable while 1 sec mode is on). LOOP on ADPCM and ADPCM+ still works and repeats the one-second sample
-  - Tone mode takes priority. While tone mode is on, 1 sec mode and its fit settings are unavailable
-  - Per OPZX7 operator (when WS is PCM file), ADPCM (PCM in 86V) and per ADPCM+ slot (TARGET). 2686V, 2686VLight, 86V, OPZX7S, PCMV
-  - Saved to the parameter files as `pcmOneSec` / `pcmOneSecLong` / `pcmOneSecShort`, and included in the OPZX7 operator section copy
-- **Added separators to the PCM settings**
-  - OPZX7 operator (when WS is PCM file): between "P.RATIO" and "Fixed speed", "Fixed speed" and "Tone mode", "Fit" and "1 sec mode", and "If shorter" and "Loop Point Enable"
-  - ADPCM (PCM in 86V) and ADPCM+: between "P.RATIO" and "Tone mode", and "Fit" and "1 sec mode"
-- **Build process preview: added "play right away" and a wallpaper**
-  - Under the build process preview settings in SETTINGS there is a new toggle, "Start playing the build process preview as soon as it is built". On by default (as before). When off, the preview waits at the first frame once it is built (press ▶ to play)
-  - Also added a wallpaper for the build process preview window ("Preview wallpaper:") and how it is fitted ("Preview wallpaper fit:"). It works like the plugin screen's wallpaper, with Stretch / Fill / Fit / Original, and applies to an open window straight away. When empty, the window keeps its usual background colour
-  - Saved to the settings file as `stageAutoPlay` / `stageWallpaperPath` / `stageWallpaperMode`. Every plugin except 2686VFX
-- **Added: 3D waveform view**
-  - "Open 3D waveform view" sits above "Preview build process" on the right. It opens a separate window, and the "View" combo box at the top chooses one of three views. Every view labels its depth axis and marks it with ticks. Every plugin except 2686VFX
-  - Wavetable: phase over one cycle across, amplitude up, slots into the depth (slot 1 at the front). Not a change over time but a map of how the tone shifts as the slot moves. The slot in use is drawn in the accent colour; slots with nothing loaded are not drawn
-    - While it is chosen, a "source" combo box to the right of "View" chooses whose slots are lined up. Sources the plugin lacks cannot be chosen, and a plugin with none of them cannot choose Wavetable at all
-    - WT+: the waveforms of its 32 slots (2686V, Light, WTV)
-    - WT PITCH MOD, WT AMP MOD, WT2 PITCH MOD, WT2 AMP MOD: the 8 modulation-wave slots (2686V, Light, WTV)
-    - ADPCM+: the samples of its 32 slots (2686V, Light, PCMV). The region cut by P.OFFSET and P.RATIO is drawn as the tone-mode table (the same cycle that sounds) when tone mode is on and the fit builds a table (Compress (mean) to Harmonics), and otherwise squeezed whole into one cycle
-  - Waterfall (3D spectrum): frequency across (20 Hz to 20 kHz, logarithmic), level up (-90 to 0 dB), time into the depth (front = now, about 1.6 seconds). It runs an FFT on the output (after the FX). You can see the overtones that rise at the attack, and how they fade as a modulator decays
-  - 3D scope: one cycle across, amplitude up, time into the depth (front = now). It detects the pitch of the output, cuts out one cycle starting at a rising zero crossing, and pushes it back. The detected pitch is shown at the top right. You can see the modulation depth change with the envelope, and the sway of PWM or an LFO
-  - The waterfall and the 3D scope can be paused to look at them. While the window is open it picks up the output even with the level meter off
-  - Colours are Wave3D.WindowBg / PlotBg / Line / CurrentSlot / Axis / AxisText in COLORS
-  - "3D view wallpaper" and "3D view wallpaper fit" in SETTINGS lay a wallpaper in the window (in the same form as the build-process preview's wallpaper). With a wallpaper, the plotting area is left unpainted so the wallpaper shows, and only the area under each row is painted in the plot colour (PlotBg). Saved to the settings file as `wave3dWallpaperPath` / `wave3dWallpaperMode`
-- **Added: 3D drawing for the build-process preview and the file browser**
-  - A "Draw" combo box sits right of FPS in the build-process preview, and at the right end of the make/show row in the file browser. It chooses 2D (as before), Waterfall or 3D scope. The default is 2D. The choice is saved in the settings file
-  - In the build-process preview it applies to every view. In the file browser it applies to the previews of parameter-file rows; the still pictures of wave files and audio files stay 2D
-  - 3D takes the play position (the right edge of the window) as now, and lines up rows going back from it every 1/30 s, about 0.8 s in all, into the depth. It follows play, pause and frame stepping. The top right of each view shows how many seconds ago the back edge is
-  - The 3D scope takes one cycle from the pitch of the played note and starts it at a cycle boundary counted from the head of the waveform, as 2D does. The shape holds still even for FM tones rich in overtones. It lines up as many cycles as "View cycles" ("Cycles" in the file browser) says, and the display zoom applies. Sounds with no pitch (RHYTHM) have their pitch estimated and are aligned at a zero crossing
-  - The waterfall's frequency axis goes up to the top of the made waveform (8 kHz)
-  - Colours are Wave3D.PreviewLine (lines) / PreviewAxis (floor lines) / PreviewText (depth label) in COLORS, separate from 2D. The view background is GenWave.Bg, the same as 2D
-  - So that redrawing 21 views stays light, the 3D inside a view is drawn straight into pixels with 1-pixel lines (parts hidden by rows in front are not drawn), and is redrawn only when the rows move on. The floor lines and the depth label are kept until the size or colours change
-  - While playing, the build-process preview now redraws only from the playback row down (the views). Even in 2D, combo boxes and other controls respond more readily during playback
+- **Added OP24V, an FM synth with 24 operators**
+  - A plugin that carries only OP24, our own chip based on OPZX7. It has 24 operators, and its algorithm is built with a 24 × 24 matrix
+- **Added the 3D waveform view**
+  - A separate window shows the wavetable (the row of slots), a waterfall (the level per frequency) or a 3D scope (the shape of one cycle) in 3D. It has vertical zoom, pause, peak values, a wallpaper and keyboard control
   - Every plugin except 2686VFX
-  - To fit "Draw" into the file browser's make/show row, the tempo and key sliders and the display-zoom box were narrowed a little
-- **Added "3D scope (frequency)" to the Draw choices of the build-process preview and the file browser**
-  - A view for reading the frequency and harmonic distribution (which multiples of the fundamental are strong) as the sound is built. It looks like the 3D scope, with frequency on the horizontal axis
-  - The horizontal axis is linear, from 0 Hz up to a multiple of the fundamental (the pitch of the played key), so the harmonics are evenly spaced. "View cycles" ("Cycles" in the file browser) 1, 2, 5 and 10 show up to the 8th, 16th, 32nd and 64th harmonic. Past the limit of the made waveform (8 kHz) it stops at that limit. Sounds with no pitch (RHYTHM) show 0 Hz to the limit
-  - The vertical axis is the level (-90 to 0 dB), made with an FFT like the waterfall
-  - The former "3D scope" is now called "3D scope (amplitude)". The "3D scope" of the 3D waveform view window keeps its name
-  - The Draw combo box is wider, so "3D scope (frequency)" fits
-  - The line is a whitish yellow, changeable in COLORS as Wave3D.PreviewFrequencyLine
-  - The choice is saved in the settings file (`stageDrawStyle` / `browserDrawStyle` value 3). The new choice was added at the end, so earlier choices are unchanged
-  - The test (`Wave3DTest`) now checks that the harmonics stand at evenly spaced positions and that "View cycles" changes how many are shown
-  - All plugins except 2686VFX
-- **Added "2D (frequency)" to the Draw choices of the build-process preview and the file browser**
-  - A single line like 2D, with frequency on the horizontal axis. It is for reading the frequency and harmonic distribution of the sound at the play position
-  - Both axes are those of "3D scope (frequency)" (linear from 0 Hz to 8, 16, 32 or 64 times the fundamental, and -90 to 0 dB). The display zoom does not apply
-  - The former "2D" is now called "2D (amplitude)". The Draw choices are, in order, 2D (amplitude), 2D (frequency), Waterfall, 3D scope (amplitude) and 3D scope (frequency)
-  - The line is a whitish yellow, changeable in COLORS as GenWave.LineFrequency, separately from 3D scope (frequency). In the build-process preview's views that overlay L / R, L and R keep their 2D (amplitude) colours (GenWave.LineL / LineR) and the centre uses this colour. In the file browser all three lanes (L / centre / R) use it
-  - It is saved in the settings file as `stageDrawStyle` / `browserDrawStyle` value 4. Earlier choices are unchanged
-  - The test (`Wave3DTest`) now checks that the harmonics stand at evenly spaced positions and that values can be read from the line
-  - All plugins except 2686VFX
-- **The Japanese wording for the level per frequency changed from 「強さ」 to 「レベル」**
-  - On the vertical axis of the 3D waveform view, in the tag under the cursor, and in the View and Draw tooltips. In English it is "Level" (the tooltips used to say "strength")
-- **The build-process preview now shows the value under the cursor when it is on a drawn line**
-  - In 2D (amplitude), 2D (frequency), waterfall, 3D scope (amplitude) and 3D scope (frequency) alike, a tag appears above and to the right of the cursor when it is on a drawn line (within 3.5 pixels)
-  - The waterfall and 3D scope (frequency) show the frequency and level (dB), as does 2D (frequency); the two (frequency) views also show the multiple of the fundamental. 2D (amplitude) and 3D scope (amplitude) show the amplitude (before the display zoom). When 2D overlays L / R, the tag says which line. The time is not shown
-  - In 3D, parts hidden behind nearer rows are not picked up
-  - The tag colours can be changed in COLORS as Wave3D.HoverBg / HoverBorder / HoverText
-  - The test (`Wave3DTest`) now checks that a value can be read from a point on a line, and that moving the cursor over the preview shows the tag
-  - All plugins except 2686VFX
-- **The vertical axis of the 3D waveform view is 1.5 times taller, and its zoom can be changed**
-  - At the size the window opens with, the vertical axis is 1.5 times as tall as before. The depth looks the same; the window height went from 600 to 718 (including the slider and button row below)
-  - A "V zoom" slider sits below the control row. Like the realtime scope's, it goes from 0.1x to 16x, the mouse wheel over the picture changes it too, and a double-click returns to 1x. Wavetable, Waterfall and 3D scope share it
-  - Nudge buttons sit to the right of the slider. x0.1, x0.5, x1.0, x1.5, x2.0, x4.0, x8.0 and x16 set the zoom in one press, and -0.1 / +0.1 at the ends move it a little. Their colours are ValueNudge.Step / Base / Up / Down in COLORS (shared with the other value nudges)
-  - Wavetable and 3D scope stretch up and down from 0 and are cut at the frame (±1). Waterfall stretches up from the floor (-90 dB), and what rises past the axis is still drawn. The numbers on the vertical axis follow the zoom
-  - Saved to the settings file as `wave3dZoom`
-  - The minimum window size went from 520x360 to 740x388 so the slider and buttons fit
-  - The test (`Wave3DTest`) now checks the height, the slider, the nudges, the wheel and that the zoom is kept
-  - All plugins except 2686VFX
-- **MIDI settings can be saved to and loaded from files**
-  - Below "-> Polyphonic" in the MIDI section there is now a divider and four buttons: Import, Export, Save as Default and Load Default. The import / export items in the section heading's right-click menu work too
-  - Import and Export read and write MonoPhonic, Use Velocity, Fixed Velocity and PitchEnv Reset On Legato as `*.midiParam.json` (`.yaml`)
-  - Save as Default writes the current values to `midi_std.params.json` directly under the `2686V` folder and shows a dialog when done. It is always JSON, even when the file format is set to YAML. Load Default reads that file and applies it at once
-  - If `midi_std.params.json` exists, it is applied at startup. MIDI settings stored in a DAW project or a preset take priority. The standalone app restores the state of its last run, but its MIDI settings come from the default file (or from the last run if there is no such file). All plugins share the file
-  - Added "MIDI settings folder" to the folder settings in SETTINGS. The default is `MidiParams`, stored as `defaultMidiParamDir`
-  - The button colours can be changed in COLORS: MidiButtons.Import… / Export… / SaveStandard… / LoadStandard… (Text, Bg, Border)
-  - The new test (`MidiFileTest`) checks the button order, reading and writing, the startup behaviour and the priority
-  - All plugins except 2686VFX, which has no MIDI section
-- **The 3D waveform view and the build-process preview can be operated from the keyboard**
-  - 3D waveform view: Space pauses and resumes, Ctrl + up / down change the vertical zoom by 0.1, Ctrl + right / left by 1.0, and Ctrl + Q returns it to 1x
-  - Build-process preview: Space pauses and resumes, R turns loop playback on and off, 0 (number pad too) goes back to the start, right / left move the playback position by 1 frame (10 with Shift), Ctrl + right / left change the display zoom by 1.0, and Ctrl + Q returns it to x1
-  - The keys work while that window is selected. They do nothing while a number is being typed. Holding Space or R down switches only once
-  - So that the window receives the keys, the combo boxes, toggles and buttons of these two windows can no longer be reached with Tab
-  - The test (`Wave3DTest`) now checks what each key does
-  - All plugins except 2686VFX
-- **Added "Peak values" to the 3D waveform view**
-  - Marks the peaks and dips of the front line (the slot in use, for Wavetable) and labels them. Waterfall shows frequency and level (dB); Wavetable and 3D scope show amplitude. Values are those before the vertical zoom
-  - Up to the 8 most prominent are shown. Waterfall only takes peaks that stand out by 6 dB or more. Labels that would overlap are moved away and joined by a line, and left out if they still overlap
-  - The "Peak values" toggle to the right of Pause switches it. It is on by default and saved to the settings file as `wave3dPeakValues`
-  - The colours can be changed in COLORS as Wave3D.PeakBg / PeakText / PeakMark
-  - The test (`Wave3DTest`) now checks the peak and dip values, the toggle, and that silence shows none
-  - All plugins except 2686VFX
-- **Fix: the 3D scope of the 3D waveform view sometimes showed no lines**
-  - Changing "View" while paused threw away the old lines and no new ones came, leaving only the axes. Changing "View" now resumes
-  - Finding the pitch for the 3D scope was slow, and when the screen fell behind, all the missed lines were computed at once, putting it further behind. The search now uses an FFT, and lines whose sound is no longer kept are copied instead of recomputed
-  - The test (`Wave3DTest`) now checks that lines arrive after changing the view while paused, that falling behind does not add much work, and that the pitch is read for sounds with harmonics and at high sample rates
-  - All plugins except 2686VFX
-- **Fix: the time ticks of the 3D waveform view sometimes moved**
-  - The depth ticks of the waterfall and 3D scope (-0.5 s, -1.0 s, -1.5 s) were put on the row whose capture time was nearest. Rows are captured by a timer whose interval wobbles a little, so whenever the nearest row changed, the tick jumped by one row
-  - Rows are now made every 1/30 s of elapsed time, rather than once per timer call. The rows are always evenly spaced, so the ticks stay at fixed positions
-  - When the screen is busy and the timer is late, the missed rows are filled in from the sound of their own moment (the latest 8192 samples are kept)
-  - The test (`Wave3DTest`) now checks that the number of rows matches the elapsed time even when the timer wobbles
-  - All plugins except 2686VFX
-- **Added 240 to the FPS choices of the build-process preview and the file browser**
-  - The choices are 15 / 30 / 60 / 120 / 240
-- **Added "HEADROOM" to the on/off switches of the build-process preview**
-  - HEADROOM appears in the row of switches at the top of the window only while SETTINGS uses headroom. Turning it off builds the preview without the headroom gain (the sound you hear does not change)
+- **The build process preview and the file browser can draw waveforms in different ways**
+  - "Draw" chooses 2D (amplitude), 2D (frequency), Waterfall, 3D scope (amplitude) or 3D scope (frequency). 240 was added to the FPS choices
   - Every plugin except 2686VFX
-- **Swapped and recoloured "Open 3D waveform view" and "Preview build process"**
-  - On the right, "Open 3D waveform view" is now on top and "Preview build process" below it
-  - "Open 3D waveform view" has a dark green background (`GenWave.Wave3DOpenBg`), "Preview build process" a dark red one (`GenWave.StageOpenBg`)
-- **Added "3DV" and "Stages" buttons to the right of the MIDI lamp**
-  - 4px to the right of the MIDI lamp at the bottom left, from left to right: "3DV" (open the 3D waveform view) and "Stages" (preview the build process; 「過程」 in Japanese). They use the same colours as the buttons on the right. Each opens or closes its window
-  - They also appear in the mini view
-  - Like the MIDI lamp, they show only while a sound-source tab is open, and are hidden on the ADV, PRESET, SETTINGS, COLORS and ABOUT tabs (at first they stayed visible there)
-  - Every plugin except 2686VFX
-- **The file browser's row height can be changed**
-  - "Row height" sits on the build/view row. It has five choices, Narrow- / Narrow / Medium / Wide / Wide+ (49 / 67 / 85 / 121 / 175px), and the number to its right takes any height from 49 to 400px. A height that matches no choice leaves the choice empty
-  - The default is Medium, the same height as before
-  - Only the waveform preview changes height (54px at Medium, 144px at Wide+). Text, buttons and the player keep their Medium size, and the separator lines keep their thickness
-  - Saved in the settings file as `browserRowHeight`
-  - Every plugin except 2686VFX
-- **File and folder names in the file browser are drawn 1.2 times larger**
-- **Fixed: waveforms in the build process preview and the file browser looked flattened at ±1**
-  - In the third row of the build process preview (before processing, after the chip's own processing, and so on), FM carriers stacked at a high TL go past 1. These values were cut to ±1 before drawing, so the tops looked flat even though the sound was not clipped, and lowering the display zoom could not show the real peaks. The values are now kept as they are, and anything outside the box is simply hidden by its edge
-  - The file browser's row previews cut the finished sound to ±1 in the same way. The cache file now stores a scale (format 3), so values past 1 are read back intact. Caches in the older format still load (they stay cut until they are rebuilt)
-  - The real-time waveform preview (oscilloscope) never cut its values
-- **Fixed: file names could grow long when saving parameters**
-  - The name field of the save browser showed the name with its extension (`default.param.opzx7s.json`). Typing into the middle of it left the name no longer ending in the extension, so the extension was added again, giving names like `default.param.opzx7s.test0001json.param.opzx7s.json`
-  - The field now shows only the name, with the extension shown as fixed text to its right. Clicking a file in the list also copies just its name. Typing the extension yourself does not add it twice
-- **Fixed: the build process preview could be made from a different sound while the file browser was making previews**
-  - The file browser's "Generate all in this folder" (and the automatic generation when a folder opens) applies the parameter files one by one, renders each, and restores the original sound at the end. Each apply counted as "touching a parameter", so when one file took longer than the auto-generate wait, the build process preview window auto-generated from the file being applied (it was regenerated after the restore, so the final picture was right)
-  - While the file browser is making previews, the build process preview is no longer made: both auto-generation and the Generate / Regenerate button stop. After the original sound is restored, auto-generation (if on) rebuilds from your sound after the wait
-  - Every plugin except 2686VFX
-- **Fixed: the file browser's stored previews only ever grew**
-  - Since 4.4.1, stored previews are kept per pattern (tempo, bars, key-on interval, note length, key). Rebuilding with a different pattern left the old pattern's files (and those from 4.4.0 and earlier) behind, unread. With "DAW sync" they grew every time the tempo changed
-  - Only the current pattern's preview is now kept per file: rebuilding a file deletes its previews from earlier patterns, and "Delete all previews" removes those too, not only the current pattern's
-  - Going back to an earlier pattern means rebuilding at that point
-  - Every plugin except 2686VFX
-- **Fixed: SSG DUTY PRESET played a different duty from the one shown**
-  - The table that is played has nine entries (50% / 43.75% / 37.5% / 31.25% / 25% / 20% / 18.75% / 12.5% / 6.25%), but the list had only eight, missing 43.75%. So from the second entry on, each one was off by one ("1: 3:5 (37.5%)" played 43.75%, and so on), and 6.25% could not be chosen
-  - Added "1: 7:9 (43.75%)" to make nine entries and renumbered them (up to "8: 1:15 (6.25%)"). Saved patches still play the same duty as before; the list now shows that value
-  - Every plugin with SSG (2686V, 2686VLight, 26V, 2686VOrigin, PULSEV). The DUTY of the PSG/SSG waveform on OPZX7 and OP24 is fixed the same way
-- **Groups can now be hidden**
-  - Right-clicking a group's title shows "Hide group". Clicking it hides that group. Below it, after a separator, the checklist of that group's sections (next item) is also shown
-  - Right-clicking an empty spot of the strip where groups line up shows a checklist of the groups. Groups that are shown are ticked. Ticking a group shows it (folded), unticking hides it. "Show all groups" and "Hide all groups" are also there. Clicking does not close the checklist; press ESC or click outside it to close it
-  - Which groups are hidden is saved per tab in the settings file (`opnaHiddenGroups` and so on), and written and read when the settings file is saved or loaded in SETTINGS
-  - FM operator columns (OPNA / OPN / OPL / OPL3 / OPM / OPZX7), RHYTHM pad columns, and 2686VFX's "Effects" and modulation columns. Every plugin (including 2686VFX)
-- **Added a checklist to open and close sections together**
-  - Right-clicking an empty spot inside a group (with no section), or the group's title, shows a checklist of that group's sections. Open sections are ticked. Ticking opens a section, unticking closes it. "Open all sections" and "Close all sections" are also there. Clicking does not close the checklist; press ESC or click outside it to close it
-  - Every plugin (including 2686VFX)
-- **Plugins with a sound source: the FX are now one "Effects" group**
-  - The groups that used to be split per effect are now one "Effects" group, with each effect as a section. Bypass, reset, order and so on from the old "Effects" frame are now the "Main" section
-  - The effect sections are in the order the effects are applied. Changing the order re-arranges them straight away
-  - The section titles are off-black text on off-white (`Category.FxBg` / `Category.FxText`)
-  - The FX pane is as wide as before. The group has a vertical scroll bar
-  - All sections start closed
-  - Every plugin except 2686VFX
-- **2686VFX: the effects are now one "Effects" group in one column**
-  - The old "Effects" frame (bypass, LEVEL, order and so on) is renamed "Main"
-  - The effect groups stacked in four columns are now one "Effects" group in one column, with each effect as a section. The section titles are off-black text on off-white. They are in the order the effects are applied, and changing the order re-arranges them straight away
-  - The group has a vertical scroll bar and sits left of the modulation columns
-  - Folding is remembered for the one "Effects" group. The old per-effect folding is not carried over
-  - All sections start closed
-- **Envelopes and sequencers now have "patterns" that can be switched while playing**
-  - Sections: SSG HW AMP ENV, SSG HW PITCH ENV, SSG SW AMP ENV[256], SSG SW PITCH ENV[256], TAP AMP SEQUENCER, TAP PITCH SEQUENCER and UNISON/HARMONY, for each channel, operator and pad
-  - At the bottom of the section, below a separator, there are "PATTERNS" (how many, 1 to 32, default 1), "PATTERN" (which one to use, 1 to PATTERNS) and "RESET TO CHANGE" (default off)
-  - One pattern holds all of the section's settings (the controls, plus the step values, SKIPs and loop entries). The section's switch (Enable / Bypass) and TAP SEQUENCER's INCREMENT / DECREMENT / CLEAR STEP are not part of a pattern
-  - Changing PATTERN switches at once, even while a note is sounding. PATTERN can be automated and switches reliably when rendering too. The section's controls show the selected pattern
-  - With "RESET TO CHANGE" on, switching restarts the sounding notes' envelope from the top, TAP SEQUENCER from before the first step, and UNISON's ARP from the first voice. With it off, playback keeps its position and carries on with the new pattern's values (TAP SEQUENCER keeps its step position)
-  - Section import / export (right-click) and copy & paste work on the selected pattern
-  - While the section is off (Enable off or Bypass on), PATTERNS, PATTERN and RESET TO CHANGE can't be used, like the section's other controls
-  - Each pattern's values are saved in presets and the DAW state. With PATTERNS at 1, the sound and what is saved are the same as before
-  - Every plugin except 2686VFX
-- **Groups of controls inside a section can be shown and hidden with "SHOW xxx" / "HIDE xxx" buttons**
-  - The button sits above its group (below the separator). While the group is hidden it reads "SHOW xxx" (bold off-black on a light, whitish light blue); while it is shown it reads "HIDE xxx" (bold off-white on a deep, dark blue). Pressing it opens the group below the button. The separator above the group stays while it is hidden, so the button does not move when pressed
-  - While the section is switched off (Enable off / Bypass on), the button cannot be pressed either and is drawn faded like the controls inside. For LFO (OPZX7) PM / AM, whose Enable sits inside the group, the button is only stopped when the outer section is off
-  - The buttons are 3px lower than a row (12px), with text made smaller to match, and 2px of space above them
-  - SSG HW AMP ENV and SSG HW PITCH ENV: HOLD (HOLD, COUNT, TARGET, HOLD MIN, HOLD MAX), KEEP (KEEP, START, KEEP START, END, KEEP END) and PATTERNS
-  - SSG SW AMP ENV[256], SSG SW PITCH ENV[256] and PARAM ENV[256]: SWITCHES (KEEP, STRICT R, START NOW, T SYNC), LOOP (from LOOP to the loop list), RATE (from R.TARGET to the rate list), LEVEL (from L.TARGET to the level list), RR (from RR to RR NOTE), ENDL (Use Endl, ENDL) and PATTERNS (PARAM ENV[256] has no patterns, so no PATTERNS either)
-  - WT AMP MOD and WT PITCH MOD: SLOT (SLOT, TARGET, the .wt / .wt2 load row and the wave list, with a new separator above it), HOLD and KEEP
-  - TAP AMP SEQUENCER, TAP PITCH SEQUENCER and TAP PARAM SEQUENCER: LOOP and PATTERNS (TAP PARAM SEQUENCER has no patterns, so only LOOP)
-  - LFO (OPZX7S style): PM and AM, each holding PM HOLD / PM KEEP and AM HOLD / AM KEEP inside
-  - UNISON / HARMONY: ARPEGGIO (Arpeggio, AR.FREQ, Arp Smooth), PARA-PARAM (VOICES, P-SPREAD, P-DETUNE) and PATTERNS
-  - UTILITY: per-operator / per-pad import and export (OP IM/EX, PAD IM/EX) and per-channel import and export (CH IM/EX). The per-channel side also includes [EX]OPZX7S Params and [IM]FM Params
-  - Whether a group is shown is not saved (like opening and closing sections). Everything starts hidden
-  - The colours can be changed in COLORS as `ShowHide.ShowBg`, `ShowHide.ShowText`, `ShowHide.HideBg` and `ShowHide.HideText`
-  - Every plugin except 2686VFX
-- **Fixed: with several sections open, the rest could not be reached even with the scroll bar at the bottom**
-  - For example with SSG SW PITCH ENV[256] and PARAM ENV open together. Layout stopped at a provisional height (2000px and so on), so anything below it was outside the scroll range
-  - Every plugin
-- **(For developers) Added `SynthBench_OPZX7S`, which measures how heavy sound generation is**
-  - It runs the shipped OPZX7S processBlock as is and prints, per scenario, the time one block takes and what percentage of the block's length that is. Over 100% means one core cannot keep up
-  - Scenarios cover the number of notes and unison voices, the internal rate, each feature turned on by itself, a matrix with OPs that do not reach the output, and the heaviest combination. Add more in `tests/bench/BenchScenarios.h`
-  - It is not a test, so it is not part of AllTests. Build it only when measuring with `cmake --build out/b --config Release --target SynthBench_OPZX7S`; `--only <word>` narrows the scenarios and `--list <word>` lists parameter IDs
-  - `--save <dir>` writes each scenario's output and `--compare <dir>` compares against it, sample by sample, to check that an optimisation left the sound unchanged
-  - `--profile` lists the heaviest functions and lines while measuring. It needs symbols, so use a build made in a separate folder with `/Zi` and `/DEBUG`
-- **(For developers) Added a tool that takes the screenshots for the manual automatically (`tools/screenshots.py` / `Screenshots_<plugin>`), and the Claude Code skills `/screenshots` and `/screenshots-to-manual`**
-  - It starts the real processor and editor, walks the component tree and writes PNGs: the whole plugin, the main pane of each tab, the FX pane (shared by all but 2686VFX, so taken once), groups, major categories, categories (open / closed x enabled / disabled), parameter groups, parameters (enabled / disabled), ABOUT, the waveform preview (silent / sounding), the 3D waveform and generation-process windows, and the algorithm matrix "Edit" dialog
-  - File names follow `[plugin](_[pane])(_[group])(_[major category])(_[category])(_[parameter group])(_[parameter])(_[conditions])`. Each image goes into nested folders made from the name parts (plugin through parameter). Images with identical content are kept once; the skipped ones are listed in `duplicates.tsv`
-  - `/screenshots-to-manual` copies the images into `docs/public/ui/shots/` of the manual repository (files with the same name are replaced), and also replaces the images listed in `tools/screenshots_manual_map.tsv` (for now, the whole-plugin pictures)
-  - It is not shipped and is not part of the normal build. The images are not committed to the repository
-- **(For developers) `tools/run_tests.py` no longer waits forever when a chunk does not finish**
-  - Each chunk has a 15-minute time limit. Past it, the chunk is stopped and run once more. A chunk that passes on the second try is named at the end as "chunks retried after a timeout"; one that still does not finish counts as a failure
-  - Very rarely a test executable did not exit and the whole run kept waiting (which chunk it happens to is not fixed)
-- **Clicking a slot in a wave list now makes it the TARGET**
-  - Applies to the WT+ WAVE MEMORY, the ADPCM+ slots, and the WT AMP MOD / WT PITCH MOD wave lists. The slot to load into or clear (the framed one) becomes the one you clicked. The slot that plays (SLOT) does not change
-  - The cursor becomes a pointing hand over the list. Nothing changes while TARGET cannot be used (for example WT AMP MOD / WT PITCH MOD when the wave is not in use)
-  - 2686V, 2686VLight and WTV for WT+; 2686V, 2686VLight and PCMV for ADPCM+; every plugin with WT AMP MOD / WT PITCH MOD
-- **Clicking a step in a step envelope's rate or level list now makes it the R.TARGET or L.TARGET**
-  - SSG SW AMP ENV[256] and SSG SW PITCH ENV[256], and also PARAM ENV[256], DUTY RATIO ENVELOPE, PEAK RATIO ENVELOPE and ALG ENV, which are built the same way. The rate list sets R.TARGET and the level list sets L.TARGET (the start value is step 0)
-  - The cursor becomes a pointing hand over the list
-  - Every plugin except 2686VFX
-- **Clicking a row in the TAP PARAM SEQUENCER pair list now makes that step the S.TARGET**
-  - Works the same for the channel one and the per-operator / per-pad ones. The cursor becomes a pointing hand over the list. Nothing changes while S.TARGET cannot be moved (STEPS is 1)
-  - Every plugin except 2686VFX
-- **SETTINGS now has "Use hardware values for FM rates (RR 0/1, fastest rates) and DT"**
-  - Off by default; while off, everything sounds the same as up to 4.4.1. Turning it on changes the three things below, from the next key press
-  - RR 0 and 1: instead of a fixed 5 seconds, their length follows the same formula as other values (for a 0-15 RR, 0 is 14.75 s and 1 is 7.373 s; for a 0-31 RR, 0 is 14.75 s and 1 is 10.43 s). While off, 1 was shorter than 2
-  - Effective rates of 60 and above: instead of stopping at 0.001 s, they keep getting shorter by the same formula (0.00045 s at 60, 0.00027 s at 63). While off, they were slower than 56-59. The AR floor of 0.001 s and the RR floor of 0.005 s stay
-  - OPNA / OPN DT and OPM DT1: 1-3 detune up and 5-7 detune down as on the hardware (reversed while off). The amount is no longer proportional to the frequency but a key-code-dependent amount in Hz (the YM2608 / YM2203 / YM2151 table; 1 is about 0.053 Hz)
-  - OPL, OPL3 and OPZX7 only change their rates. OPZX7 DT1 is its own 16-step design and stays as it is
-  - Saved in the settings file (`fmHwValues`). Not stored in presets or the DAW state
-  - Every plugin except 2686VFX
-- **AMP ENV now has "AL", the level the attack climbs to**
-  - On the channel-wide AMP ENV (per pad for RHYTHM) and on the OPZX7 operator AMP ENV (below KOR). A separator line sits below KOR, and "SHOW AL" / "HIDE AL" shows or hides the group (hidden at first)
-  - With "USE AL" on, the attack ends at AL (0.0-1.0) instead of 1.0 and then heads for SL (D1L on OPZX7). If AL is below SL, the decay rises to SL. TL is not changed
-  - The channel-wide AMP ENV keeps the AR / DR times and moves to and from AL within them. The OPZX7 operator keeps its rate speeds, so a lower AL finishes the attack sooner
-  - "USE AL" is off by default; while off, patches sound as before whatever the AL value. It is included in the graph, copy / paste, and category import / export
-  - While "USE AL" is on, the graph gives the attack and decay a small width. With AR / DR at their fastest the width was zero, so the AL corner was buried in the vertical line
-  - Every plugin with a sound source (the OPZX7 operator one in 2686V, 2686VLight and OPZX7S). Not added to the MOD AMP ENV in 2686VFX
-- **The build process preview no longer builds OPZX7 operators that the algorithm never routes to the output**
-  - An operator that is not a carrier and does not modulate (feedback included) anything that reaches a carrier gets no row 1 / row 2 wave; its frame reads "Not used by the algorithm"
-  - A fixed algorithm decides it by its own routing (most use only OP1-4, so OP5-8 are not built); with the algorithm matrix, the matrix routing decides it. When ALG ENV switches algorithms along the way without the matrix, everything is built
-  - The sound itself is untouched (this is only inside the window)
-- **OPZX7 sound generation is lighter (the sound is unchanged)**
-  - Operators that the algorithm never routes to the output are no longer computed. No operator that reaches the output reads them, so the sound does not change. Most fixed algorithms use only OP1-4, so even the default patch takes about half the time. When ALG ENV switches algorithms along the way without the matrix, everything is computed
-  - A voice now ends even while an operator that never reaches the output is still in its release. Before, an inaudible operator kept the voice busy and still being computed
-  - The global LFO AM / PM factors were solved 8 times, once per operator; they are now solved once per sample (an operator whose own LFO PM is on still solves its own, as before)
-  - Measured (48kHz, 512 samples, 10 notes on one core, as processing time against the block length): default patch 33.6% -> 17.9%, matrix with all 8 as carriers 33.5% -> 31.1%, matrix with one carrier 33.5% -> 8.4%, global LFO on 50.2% -> 22.0%, 10 notes x unison 8 266% -> 143%
-  - The output of all 30 measured scenarios was checked to be identical, sample for sample, before and after
-  - 2686V, 2686VLight and OPZX7S
-  - Masked operators are still computed (so unmasking them carries on where they are)
-- **SSG HW ENV / SSG HW PITCH ENV cost less while switched off (the sound is unchanged)**
-  - While off, the phase still advances, so switching on mid-note carries on from there, but the shape is not drawn. The division for the cycle speed is solved only when its values change
-  - Every plugin with SSG HW ENV / SSG HW PITCH ENV
-- **SETTINGS has a light mode that keeps OPZX7's processing load down, and per-feature on/off switches**
-  - These are plugin settings, not part of the patch. The same patch opened on another PC plays with that PC's settings
-  - Feature switches: "Envelopes other than AMP ENV", "Sequencers", "Modulators", "LFO" and "Unison". A feature switched off is not played on channels or operators, whatever the patch says
-    - Envelopes: PITCH ENV, SSG SW ENV, SSG SW PITCH ENV, SSG HW ENV, SSG HW PITCH ENV, PARAM ENV[256], ALG ENV and TL ENV
-    - Sequencers: TAP AMP / PITCH / PARAM SEQUENCER
-    - Modulators: WT MOD and WT AMP MOD
-    - LFO: PM and AM of the global LFO and the operator LFOs
-    - Unison: when off, every note plays with one voice
-  - Light mode: switches off the four features other than unison, and holds the unison count (1, 2, 4, 8; default 2), polyphony (2, 4, 6, 8, 10; default 6) and internal rate (55.5k, 48k, 44.1k, 32k, 22.05kHz; default 44.1k) to the chosen limits. While it is on, the limits can be chosen and the feature toggles other than unison cannot
-  - The defaults are "every feature on, light mode off", so everything sounds as before (the output of all 30 measured scenarios was checked to be identical, sample for sample)
-  - Measured (48kHz, 512 samples, 10 notes on one core): a patch with every feature on 68.2% -> 17.8% with the features off, 9.3% in light mode. The heaviest case, unison 8 at 96kHz with every feature, 919% -> 246% with the features off, 17.5% in light mode
-  - 2686V, 2686VLight and OPZX7S (in 2686V and 2686VLight it applies only while OPZX7 is playing)
-- **Voices can be rendered on several CPU threads**
-  - The playing voices (unison voices included) are split between the audio thread and a few more CPU threads. This spreads loads one CPU cannot keep up with, such as FM with UNISON 8 (in 2686V, 8 FM notes with UNISON 8 took 11–13 ms per 512-sample block at 48 kHz, which is too slow)
-  - SETTINGS has a "Render voices on several CPU threads" toggle and a "Threads" selector (2 up to this PC's logical processor count, at most 32; 4 by default) to the right of "Apply MUL/DET and FIX while notes play". Off by default: everything is rendered on the audio thread as before, so existing patches sound the same. The thread count cannot be chosen while it is off
-  - The sound does not change, apart from floating-point rounding from the different summing order (less than 0.0001 from the single-thread output)
-  - It also works in MONO (a MONO note still has several unison voices, so MONO with UNISON 8 is split too)
-  - It is not stored in the patch but in the settings file (`voiceThreadsUse` / `voiceThreadsCount`). It suits the machine, so the same patch on another PC plays with that PC's setting
-  - Every plugin with a sound source (2686V, 2686VLight, 26V, 86V, OPZX7S, OPNV, OPLV, OPMV, WTV, PCMV, PULSEV; not 2686VFX)
-  - The splitting part lives in Shared (`Shared/Processor/Threads/VoiceThreads.h`) and every plugin uses the same one
-  - Voices that "Use GPU" in SETTINGS renders for OPZX7 are not split; they stay on the audio thread (the hand-off to the GPU runs on one thread). OP24V's CPU thread count uses the same part
-- **The dither noise of RHYTHM, ADPCM and ADPCM+ quantization is now kept per thread**
-  - All voices used to share one random generator, which would break across threads once voices are split. Each thread now has its own. Dither was random to begin with, so the sound does not change (2686VFX BIT CRUSH uses the same generator)
-- **SETTINGS has "Use GPU", which plays OPZX7 voices on an NVIDIA RTX GPU to lower the CPU load**
-  - Available only on Windows and Linux machines with an NVIDIA RTX GPU (compute capability 7.5 or later, from the RTX 20 series). The OpenCL that comes with the driver is loaded at run time, so no development kit (such as the CUDA Toolkit) is needed
-  - Without an NVIDIA GPU, with an old driver, or on macOS, the toggle is disabled automatically and the reason is shown next to it. When available, the GPU's name is shown
-  - Off by default. While off, the GPU is not used at all (no GPU memory is taken) and everything sounds as before
-  - When on, the output is delayed by one block (256 samples when blocks are shorter). The delay is reported to the host, so the DAW compensates on playback. Turning it on or off stops the notes that are sounding
-  - The GPU plays voices that use only AMP ENV, PITCH ENV, waveforms (except PCM, WT and WT2), algorithms / the matrix, feedback, unison and pitch bend. The default patch is one of these. Voices using LFOs, envelopes other than AMP ENV and PITCH ENV, sequencers, modulators, PARAM ENV, ALG ENV, ARP, mono, play delay, PCM, WT or a non-linear curve play on the CPU as before. This is decided per voice at each key press
-  - GPU maths (sin and so on) rounds differently from the CPU, so the output does not match the CPU sample for sample (compared through the key release, the largest measured difference was 0.000015, SNR above 100dB)
-  - Voices on the GPU take mod wheel and parameter changes only at the start of each block, and the envelope graph's live position does not move for them
-  - Measured (48kHz, 512 samples, CPU time on one core, RTX 3070 Ti): 10 notes of the default patch 18.1% -> 2.4%, 10 notes with PITCH ENV moving the pitch 22.9% -> 2.0%, the same with unison 8 178.0% -> 6.5%, and with PITCH ENV off, unison 8 at 96kHz 224.9% -> 6.0%
-  - 2686V, 2686VLight and OPZX7S (in 2686V and 2686VLight it applies only while OPZX7 is playing)
-- **(For developers) `SynthBench_OPZX7S` has `--paced`, `--gpu` and `--gpu-check`, and seven scenarios the GPU can play (some with PITCH ENV moving the pitch)**
-  - `--paced`: runs one block at a time at real-time pace and reports the CPU time the thread used
-  - `--gpu`: measures with the GPU setting on (implies `--paced`)
-  - `--gpu-check`: compares the CPU and GPU output, shifted by the GPU's delay, and reports the largest difference and the SNR. Keys are released halfway so the release is compared too
-- **(For developers) `tools/gen_plugin.py` removes the GPU playback code from plugins without OPZX7**
+- **The build process preview does more**
+  - It shows the value of the line under the cursor and can be operated with the space bar, arrow keys and so on. SETTINGS chooses its wallpaper and whether it plays as soon as it is built
+  - It can be built without HEADROOM. On OPZX7, operators that never reach the output are not built
+- **Added "3DV" and "Stages" buttons to the right of the MIDI lamp**, which open the 3D waveform view and the build process preview
+- **The file browser's row height can be chosen** (five sizes, or a number from 49 to 400px). File and folder names are also larger
+- **Added "73 ★★ PSG/SSG" to the operator waveform (WAVE SHAPE)**
+  - FM operators can use the same waveforms as the SSG channel (pulse / triangle-saw plus noise)
+  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24V
+- **PCM: added "Fixed speed", "Tone mode" and "1 sec mode"**
+  - Fixed speed: the sample plays at its own speed whichever key is pressed (OPZX7 and OP24 operators only)
+  - Tone mode: the sample is treated as one cycle and repeated at the pitch of the key. "Fit" offers seven ways to fit a long sample into one cycle
+  - 1 sec mode: the chosen range is fitted into a one-second sample before it is played
+  - OPZX7 and OP24 operators, ADPCM (PCM in 86V) and ADPCM+
+- **Envelopes and sequencers now have "patterns"**
+  - Up to 32 sets of settings, switched with PATTERN while playing (automation included). "RESET TO CHANGE" chooses whether a switch starts again from the top
+  - SSG HW AMP / PITCH ENV, SSG SW AMP / PITCH ENV[256], TAP AMP / PITCH SEQUENCER and UNISON/HARMONY. Every plugin except 2686VFX
+- **AMP ENV now has "AL", the level the attack climbs to** (only while "USE AL" is on)
+  - The AMP ENV of channels and RHYTHM pads, and of OPZX7 and OP24 operators
 - **The algorithm matrix is edited in a dialog**
-  - In matrix mode the main group shows only the OP graph, with an "Edit" button below it
-  - The "Edit" button has off-black text on a whitish red, in bold 2 points larger than the other buttons, and is taller to match
-  - "Edit" opens a dialog with the matrix on the left and the OP graph on the right. Switching between modulation and feedback works as before
-  - Changes to the matrix take effect on the sound immediately
-  - The dialog closes with ESC or a click outside its frame (like the file browser), and on closing, the OP graph in the main group is updated too
-  - The fixed-algorithm mode is unchanged
-  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24 (OP24V)
-- **The OP graph in the main group now sizes itself to the routing**
-  - It used to always take the height of a fully serial chain (24 levels on OP24). It now takes only as many levels as are connected
-  - Drag the handle at the bottom of the graph up or down to set the height. Double-click it to go back to the routing-based height. The height is remembered when the window is closed
-  - If the height is too small for the graph, a vertical scroll bar appears
-  - An "Auto Height" button sits above the "Edit" button. It clears the height you set and goes back to the height for the number of connected levels (same as double-clicking the handle). It is the same width and height as "Edit", in bold off-white text on dark blue
-  - The OP graph in the edit dialog keeps its height
-  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24 (OP24V), in matrix mode
-- **The algorithm matrix dialog has buttons that set or clear checks in bulk**
-  - They sit below the matrix with a 6 px gap, stacked top to bottom, as wide as the matrix, in bold off-black text on off-white. The matrix and the buttons are centred vertically as one block
-  - "Clear All": clears every check in ROUTING (including OUT) and FEEDBACK
-  - "Clear ROUTING": clears every check in ROUTING (including OUT)
-  - "Clear FEEDBACK": clears every check in FEEDBACK
-  - "Clear Carriers": clears every OUT check
-  - "Clear Modulators": clears every ROUTING check other than OUT
-  - "FB to Self": clears FEEDBACK, then feeds every OP back to itself
-  - "FB on MOD Heads Only": clears FEEDBACK, then feeds back to itself only each OP at the head of a modulation chain (one that modulates another OP and is not modulated by any)
-  - Connections that no longer reach the output are dropped, just as when clicking a cell. For example, clearing every OUT also clears modulation and feedback
-  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24 (OP24V)
-- **A "copy dialog" copies operator parameters along the pairs you choose**
-  - It shows one row of source and destination combo boxes per operator, minus one. Choosing the same source on several rows copies one operator to several
-  - "Run" copies every chosen pair and shows "Copy completed". The dialog stays open; "Close", a click outside the dialog, or ESC closes it
-  - Even when one pair's destination is another pair's source, the value from before the copy is used (all sources are captured before pasting)
-  - The "Show Copy Dialog" button in EDIT copies every per-operator parameter
-  - "Show Copy Dialog" in the right-click menu of an operator section's heading copies only that section's parameters. The first row's source starts on that section's operator
-  - OPNA, OPN, OPL, OPL3, OPM, OPZX7 and OP24 (every plugin with an FM chip)
-- **The channel IM/EX group in UTILITY can import and export ALG/FB (matrix) parameter files**
-  - The [IM]ALG/FB and [EX]ALG/FB buttons sit above the Amp Env buttons. IMPORT / EXPORT in the right-click menu of the ALG/FB section heading do the same
-  - The file holds the algorithm matrix connections (OUT, ROUTING, FEEDBACK) and each OP's FB amount. The extension is .algmatrix (.json / .yaml)
-  - OPZX7 and OP24 share the format. Reading an OP24 file on OPZX7 skips OP9 and later. Reading an OPZX7 file on OP24 removes the connections of OP9 and later and resets their FB amounts to the initial value
-  - Importing replaces the connections rather than adding to them: connections not in the file are removed. On OPZX7, importing also switches the mode to the algorithm matrix
-  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24 (OP24V)
-  - SETTINGS > Folders gains an "ALG MATRIX folder" row. The import / export browser opens there and remembers the last place used. It starts as the "AlgMatrixParams" folder
+  - It has buttons that set or clear checks in bulk. The OP graph in the main group sizes itself to the routing (or drag it)
+  - The routing and FB amounts can be saved to and loaded from parameter files (`.algmatrix`)
+  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24V
+- **Added a "copy dialog" for operator parameters**
+  - Choose several source and destination pairs, and copy whole operators or just one section. Every plugin with an FM chip
+- **MIDI settings can be saved to and loaded from files**
+  - The MIDI section has "Import", "Export", "Save as Default" and "Load Default" buttons. The default is used from the next start
+  - Every plugin except 2686VFX
+- **Added settings that lower the CPU load to SETTINGS** (all off by default, so everything sounds as before)
+  - Render voices on several CPU threads: splits the playing voices between CPU threads. Every plugin except 2686VFX ("CPU threads" on OP24V)
+  - Load reduction mode, and features on/off: plugins with OPZX7 or OP24
+  - Use GPU: plays OPZX7 and OP24 voices on an NVIDIA RTX GPU (Windows and Linux)
+- **OPZX7 is lighter** (the sound is unchanged). Operators that never reach the output are not computed; the default patch takes about half the time
+- **SETTINGS has "Match FM rates and DT to the hardware"** (off by default)
+  - The length of RR 0 and 1 and of the fastest rates, and the direction and amount of OPNA / OPN DT and OPM DT1, follow the hardware
 - **The SETTINGS tab is split into major categories and scrolls vertically**
-  - The tab had grown too long and its bottom was cut off, so it now has a vertical scroll bar
-  - The items are grouped into major categories. All start closed; click a heading to open it. From the top:
-    - Wallpaper (main): wallpaper file and fit
-    - Folders: the heading now has the same width and height as the other major categories
-    - Display: simple view mode, bypass hidden sections, tooltips, virtual MIDI keyboard, level meters, toggle button alignment
-    - Headroom: the toggle and the gain on one row
-    - FM parameters: real-time MUL/DET and FIX, N88-BASIC(86) display, hardware rates and DT
-    - Load reduction: the load reduction mode and its limits, features on/off, GPU (only in plugins with OPZX7 or OP24)
-    - Frame rates: the playing position shown on TAP SEQUENCER, PARAM ENV[256] and AMP/PITCH ENV, SSG SW ENV and EG
-    - File browser: auto-generate all previews (moved above the build process preview settings)
-    - Build process preview: from auto-generate to fit
-    - 3D waveform preview: wallpaper file and fit
-  - The category boundaries now separate the items, so the separator lines between items inside a category were removed
-  - To the right of "Output file format" on the first row, "<>" opens all major categories and "><" closes them all. They look like the buttons that open and close all groups (dark green and dark blue)
-  - Which major categories are open is kept when you switch the language (which rebuilds SETTINGS). It is not written to the settings file
-  - The first item of a row (the toggle button alignment label, Show level meters, Auto-generate, Load reduction mode, Features on/off, Use GPU) now has the same width as "Wallpaper file:"
-  - The second item of a row (Bypass hidden sections, the toggle alignment box, the level meter speed, Headroom gain, Wait, and under Load reduction the unison limit, Envelopes other than AMP ENV and the detected GPU) now starts at the left edge of the "Wallpaper file:" field
-  - Toggle button alignment now defaults to Left (it was Centred). A value chosen in a settings file still wins
-  - Under Load reduction, "Use GPU" and the detected GPU have their own row below the "Envelopes other than AMP ENV" row, and the features row has a "Features on/off" heading on its left
-  - Shorter labels: "File format" → "Output file format"; the wallpaper rows (main, build process preview, 3D view) → "Wallpaper file:", "Choose a file", "Fit:"; "Folders (open/close)" → "Folders"; level meters → "Show level meters"; build process preview auto-generation → "Auto-generate"; always on top → "Keep the build process preview on top"; play when built → "Play as soon as it is built"; hardware rates and DT → "Match FM rates and DT to the hardware"; N88-BASIC(86) → "Show some FM parameters as in N88-BASIC(86)"; MUL/DET and FIX → "Apply MUL/DET and FIX in real time"; file browser auto-generation → "Auto-generate all previews"; "Run OPZX7 (OP24) in light mode" → "Load reduction mode"; "GPU:" → "Detected GPU:"
-  - 2686VFX has three: Wallpaper (main), Display and Frame rates (TAP SEQUENCER only)
-  - All plugins
-- **OP24V: SETTINGS has "CPU threads" under Load reduction**
-  - Chooses how many CPU threads, the audio thread included, share the work of playing voices. You can choose from 1 up to the number of logical processors on this PC (at most 32)
-  - The default is 1. While it is 1, no other thread is created and everything sounds as before
-  - This is a setting of the plugin, not part of the patch (the same patch opened on another PC plays with that PC's settings)
-  - The more voices sound at once, the more it helps. Voices played on the GPU are not shared out; the audio thread plays them
-  - Voices are summed in a different order, so the output does not match 1 thread sample for sample (comparing a chord, the difference stays below 0.0001)
-  - Threads are created and stopped when you choose a value, when settings are loaded and when playback is prepared, never while sound is being made
-- **OP24V: OP24 has 24 operators, and its algorithm is built with the matrix only**
-  - The operator count went from 8 to 24. The operator sections are laid out 8 across and 3 down
-  - The fixed algorithms (130 of them) and the switch between them and the matrix are gone. The algorithm matrix is always used. "Edit" next to the diagram opens the 24 × 24 matrix
-  - ALG ENV is gone (it switched between fixed algorithms)
-  - There are 24 feedbacks as well
-  - OP copy FROM and TO can be any of OP1–24 (until now only OP1–6 could be chosen)
-  - A new patch starts with OP1–4 as carriers (the same as the old default algorithm 15)
-  - FM TO fills the operators the source chip does not have (OP5–24 for a 4-operator chip) so that they stay silent
-  - CURVE still holds operator curves for OP1–8 only. OP9–24 use the curve of the OP in the same column of the 8 × 3 layout (OP9 and OP17 use OP1's, OP16 and OP24 use OP8's)
-  - Number keys still select OP1–8 only
-  - The build process preview window shows operators up to OP8
-- **OPZX7: OP copy FROM and TO could only be OP1–6; they can now be any of OP1–8**
-  - 2686V, 2686VLight and OPZX7S
-- **OP24V: MONO is now OFF (poly) by default**
-  - Mono plays a single voice, so neither more CPU threads nor the GPU can share it out, and with many operators it caused CPU spikes
-  - Only new patches change. Saved patches keep the MONO setting they were saved with
-  - Other plugins still default to MONO ON
-- **OP24V: fixed CPU spikes when the GPU was on**
-  - Since the move to 24 operators, the GPU could not finish a block in time and the audio thread waited for it (about 20 ms per block with 24 OPs and 8 notes, against a 10.7 ms block)
-  - The GPU now renders each voice with 32 threads. Operators that do not use each other's output run at the same time, and only dependent ones run in order. The same case now takes about 0.4 ms
-  - Only the connected parts of the modulation table are sent to the GPU
-  - The sound is unchanged (the difference from CPU rendering is within rounding)
-- **OP24V: the process preview now shows all 24 operators**
-  - Until now, rows 1 (before modulation) and 2 (after modulation) were only built and shown for OP1-OP8
-  - The frames still take the width of 8, and OP9-OP24 are reached by scrolling sideways. The scroll bar sits to the right of the row 1 heading and moves rows 1 and 2 together, so the OPs stay lined up
-  - A horizontal wheel (or Shift + wheel) over rows 1 and 2 scrolls them too
-  - Plugins whose frames fit in 8 show no scroll bar and are unchanged
-  - The limit for picking up intermediate signals (`StageProbe::maxOps`) went from 8 to 24. Only as many operators or pads as the chip has are picked up
-  - The test (`StageWaveTest`) now checks that all 24 are picked up and that the rows scroll sideways
-- **(For developers) Shared limits raised for the 24-operator OP24**
-  - The per-operator set limit used by PARAM ENV and others (`ParamMod::maxOps`) went from 8 to 24
-  - The algorithm matrix state (`FmAlgState`) and its diagram hold up to 24 operators. Only `numOps` entries are used, so the saved form for chips with 8 operators or fewer is unchanged
-  - All plugins
-- **(For developers) OP24V is now part of the build**
-  - `OP24V` is registered in the top-level `CMakeLists.txt`, so its VST3 and Standalone build
-  - So that OP24 can grow into a chip of its own, apart from OPZX7, the OPZX7 code in Shared (the synth core, GPU playback, processor, DETUNE, LFO, AMP ENV, and the LFO and FM TO components) was copied wholesale under Op24 names. For now it sounds the same as OPZX7
-  - The shared parameter definitions, saving code and copy structures also have Op24 copies of their OPZX7 entries, and the parameters passed to the synth gained `op24`
-  - Exported LFO files use the `.lfoOp24` extension
-  - OP24V is part of the GUI tests too (`GuiTests_OP24V`). Tests that go through the FM chips, and the test that finds unused OPs in the matrix, check OP24 as well
-- **OPZX7 / OP24: added "73 ★★ PSG/SSG" to the operator waveform (WAVE SHAPE)**
-  - When chosen, the operator plays the same waveform as the SSG channel (pulse / triangle-saw plus noise). FM modulation is applied to its phase
-  - Only while it is chosen, SSG sections appear inside the WAVE SHAPE group, below the WAVE SHAPE section, just like the PCM and WT settings. Each operator (TARGET) has its own settings. When you switch to PSG/SSG (including moving TARGET from an operator that is not on PSG/SSG), all the SSG sections start closed
-    - FORM: the same as the SSG channel's FORM (FORM, T.LEVEL, N.LEVEL, N.FREQ, the TONE / NOISE VALUE, Noise On Note, MIX)
-    - OPTIONAL: SPEED and hold. SPEED is the operator's SPEED (the same one WT / PCM use)
-    - DUTY: the same as the SSG channel's "Pulse wave (duty)" settings. Shown only when FORM is 0: Pulse
-    - DUTY RATIO ENVELOPE: shown only when FORM is 0: Pulse
-    - TRIANGLE / SAW: the same as the SSG channel's "Triangle wave" settings. Shown only when FORM is 1: Triangle / Saw
-    - PEAK RATIO ENVELOPE: shown only when FORM is 1: Triangle / Saw
-    - NOISE: the same as the SSG channel's NOISE
-  - Right-clicking a section copies / pastes it via the clipboard and exports / imports it as a file (there are no buttons in UTILITY). FORM uses `.toneNoise`, the same as the SSG channel's TONE/NOISE, so either can read the other (only the operator side reads and writes FORM and Noise On Note). OPTIONAL uses `.ssgOptional`, DUTY `.ssgDuty`, TRIANGLE / SAW `.ssgTri`, NOISE `.ssgNoise`, and the envelopes use `.dutyEnv` / `.peakEnv` as on the SSG channel. They are kept in the same folder as TONE/NOISE
-  - Operator parameter files save these under an `ssg` group. Older files leave the current values as they are
-  - The WAVE SHAPE preview (including the cells in the TARGET strip) follows FORM, the duty, PEAK and so on
-  - Even with the GPU on, voices with an operator set to PSG/SSG play on the CPU
-  - These are new values, so existing patches sound the same
-  - 2686V, 2686VLight, OPZX7S, OP24V
-- **(For developers) Shared code for the PSG/SSG waveform**
-  - The sound comes from `FmSsgWave` (`Shared/Core/Fm`), which carries the SSG channel's (`SsgCore`) waveform generation over to a single operator. OPZX7 and OP24 operators each hold one
-  - The sections' UI is `GuiComponentOpSsgWave` (`Shared/Gui/Components/OpSsgWave`); the four tabs just place it in the WAVE SHAPE group and lay it out with `layoutComponent`
-  - The SSG duty table (`SsgCore::dutyPresets`) is now a `constexpr` in the header, since `FmSsgWave` uses it too
-  - `CommonParams.h` now includes `<array>`, which it was missing
-  - The waveform preview (`WavePreviewSource::opzx7Ws`) can take PSG/SSG settings, and a test now checks the PSG/SSG shapes
-  - The STEPS test (`StepSnapTest`) now picks the slider from the box's own section even when the DUTY and PEAK sections share one panel
-- **The version is now 4.5.0**
+  - Labels are shorter too. Toggle alignment now defaults to Left
+- **The screen is easier to tidy up**
+  - Groups can be hidden by right-clicking their title, and sections can be opened and closed together from a checklist
+  - Groups of controls inside a section are shown and hidden with "SHOW xxx" / "HIDE xxx" buttons (hidden at first)
+  - Clicking a waveform, rate, level or pair list makes that slot or step the TARGET (R.TARGET, L.TARGET, S.TARGET)
+- **The FX are now one "Effects" group**
+  - Each effect is a section, in the order the effects are applied. The old "Effects" frame is now "Main". 2686VFX is the same
+- **Fixes**
+  - SSG DUTY PRESET played a different duty from the one shown. "1: 7:9 (43.75%)" was added, making nine (saved patches sound the same)
+  - Waveforms in the build process preview and the file browser looked flattened at ±1
+  - The build process preview could be made from a different sound while the file browser was making previews
+  - The file browser's stored previews kept growing
+  - Saving parameters could add the extension twice and make the file name long
+  - With several sections open, the bottom could not always be scrolled to
+  - OPZX7 OP copy could not choose OP7 or OP8
 
 ## v4.4.1
 
