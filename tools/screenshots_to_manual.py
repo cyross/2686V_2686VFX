@@ -14,6 +14,8 @@
      名前が同じファイルがあれば差し替える。こちらから消すことはしない。
   2. マニュアルがすでに使っている画像のうち、対応が決まっているものを差し替える。
      対応は tools/screenshots_manual_map.tsv に「マニュアル側のパス → 撮った画像」で書く。
+     画像の一部だけを使うときは、3 列目に切り取る範囲「x,y,幅,高さ」を書く。
+     撮った画像を「 + 」でつなぐと、縦に並べて 1 枚にする。
      撮った側が重複で省かれていれば、duplicates.tsv をたどって残した画像を使う。
 
 中身が同じものは書き直さない (日付だけ変わって差分に出ないように)。
@@ -24,6 +26,7 @@ import hashlib
 import os
 import shutil
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -82,6 +85,34 @@ def copy_one(src_file, dst_file, dry, stats, key):
         shutil.copyfile(src_file, dst_file)
 
 
+def compose(files, crop, cache_dir, dst_rel):
+    """切り取り・つなぎ合わせをした画像を作って、その場所を返す。そのままでよければ元の画像"""
+    if len(files) == 1 and not crop:
+        return files[0]
+
+    from PIL import Image
+
+    images = [Image.open(f).convert("RGB") for f in files]
+    if crop:
+        x, y, w, h = [int(v) for v in crop.split(",")]
+        for im, f in zip(images, files):
+            if x < 0 or y < 0 or x + w > im.width or y + h > im.height:
+                sys.exit(f"切り取る範囲が画像からはみ出しています: {dst_rel} ({crop}) / {f} {im.size}")
+        images = [im.crop((x, y, x + w, y + h)) for im in images]
+    if len(images) > 1:
+        out = Image.new("RGB", (max(im.width for im in images), sum(im.height for im in images)))
+        y = 0
+        for im in images:
+            out.paste(im, (0, y))
+            y += im.height
+    else:
+        out = images[0]
+
+    path = os.path.join(cache_dir, dst_rel.replace("/", "_"))
+    out.save(path, optimize=True)
+    return path
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -120,6 +151,8 @@ def main():
     # ---- 2. 対応表のぶん ----
     mapped = {"added": 0, "replaced": 0, "same": 0, "replaced_list": []}
     missing = []
+    cache = tempfile.TemporaryDirectory()
+    cache_dir = cache.name
 
     if os.path.exists(args.map):
         with open(args.map, encoding="utf-8-sig") as f:
@@ -127,12 +160,12 @@ def main():
                 line = line.strip()
                 if not line or line.startswith("#") or "\t" not in line:
                     continue
-                dst_rel, shot_rel = [x.strip() for x in line.split("\t", 1)]
-                shot = resolve(src, shot_rel, dup)
-                if shot is None:
+                dst_rel, shot_rel, crop = ([x.strip() for x in line.split("\t")] + [""])[:3]
+                files = [resolve(src, r.strip(), dup) for r in shot_rel.split(" + ")]
+                if None in files:
                     missing.append(f"{dst_rel} ← {shot_rel}")
                     continue
-                copy_one(shot, os.path.join(manual, dst_rel), args.dry_run, mapped, dst_rel)
+                copy_one(compose(files, crop, cache_dir, dst_rel), os.path.join(manual, dst_rel), args.dry_run, mapped, dst_rel)
 
     head = "(試しに数えただけで、写していません) " if args.dry_run else ""
     print(f"{head}ui/shots: 追加 {shots['added']} / 差し替え {shots['replaced']} / 同じ中身 {shots['same']}")

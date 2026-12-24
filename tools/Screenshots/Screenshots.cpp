@@ -1608,6 +1608,57 @@ namespace
             relayout();
         }
 
+        // ---- 小さい表示 (ミニプレイヤー・ミニマム) ----
+        // 右上のボタンを押すたびに、通常 → ミニプレイヤー → ミニマム → 通常と回る
+        void shootSmallViews()
+        {
+            if (!opt.preview) return;
+
+            juce::TextButton* toggle = nullptr;
+
+            for (auto* c : ed().getChildren())
+            {
+                if (auto* b = dynamic_cast<juce::TextButton*>(c); b != nullptr && b->getButtonText() == "M" && b->isVisible()) toggle = b;
+            }
+
+            if (toggle == nullptr || !toggle->onClick)
+            {
+                std::printf("小さい表示へ切り替えるボタンが見つかりません。撮りません\n");
+                return;
+            }
+
+            for (const auto* name : { "MiniPlayer", "Minimum" })
+            {
+                toggle->onClick();
+                ed().resized();
+                save(shootEditorArea(ed().getLocalBounds()), { opt.pluginName, name }, "whole");
+            }
+
+            toggle->onClick();
+            relayout();
+        }
+
+        // 2686VFX のキーアサインを「カスタマイズ」にすると出る、対象ごとの鍵盤の一覧
+        void shootKeyAssign(juce::Component& paneRoot, juce::Rectangle<int> paneArea, const Path& base)
+        {
+            std::vector<juce::ComboBox*> combos;
+            collectAll<juce::ComboBox>(paneRoot, combos);
+
+            for (auto* c : combos)
+            {
+                if (c->getComponentID() != "MOD_KEYASSIGN_MODE") continue;
+
+                const int before = c->getSelectedItemIndex();
+
+                c->setSelectedItemIndex(1, juce::sendNotificationSync);
+                relayout();
+                save(shootEditorArea(paneArea), base.parts(), "pane", { "key-assign-custom" });
+
+                c->setSelectedItemIndex(before, juce::sendNotificationSync);
+                relayout();
+            }
+        }
+
         // ---- 窓 ----
         void shootWindows()
         {
@@ -1944,6 +1995,7 @@ namespace
 
                 reportMissing(*content, tabName);
                 shootRevealedDialogs(*content, paneArea, tabName);
+                shootKeyAssign(*content, paneArea, base);
             }
         }
 
@@ -1970,6 +2022,7 @@ namespace
         {
             std::printf("%s: 波形プレビュー\n", opt.pluginName.toRawUTF8());
             shootPreview();
+            shootSmallViews();
 
             std::printf("%s: 窓\n", opt.pluginName.toRawUTF8());
             shootWindows();
