@@ -1039,7 +1039,8 @@ void GuiOpzx7::setup()
 
     for (int i = 0; i < Opzx7PrValue::ops; ++i)
     {
-        cells[(size_t)i].setup(*this, i, Opzx7GuiText::Group::opPrefix + juce::String(i + 1), true);
+        cells[(size_t)i].setup(*this, i, "", true);
+        cells[(size_t)i].useNameLabels(opLabels());
         cells[(size_t)i].onSelect = [this](int index) {
             targerOpSlider.setValue(index + 1, juce::sendNotification);
             };
@@ -1071,8 +1072,7 @@ void GuiOpzx7::setup()
     colMask.setup(stripCanvas, juce::String("") + "MASK / MML");
 
     // 今どのオペレータを触っているか。名前は rebind で入れ替える。
-    opNameLabel.setup({ .parent = *this, .title = Io::empty,
-        .justification = juce::Justification::centredLeft });
+    opNameLabel.setup(*this, opLabels(), true, tabOrder);
 
     opTargetSeparator.setupComponent(*this);
     opTargetBoard.setupComponent(*this);
@@ -2304,7 +2304,7 @@ void GuiOpzx7::rebind(int opIndex)
 {
     const juce::String code = Opzx7PrKey::prefix + CPK::op + juce::String(opIndex);
 
-    opNameLabel.setText(Opzx7GuiText::Group::opPrefix + juce::String(opIndex + 1), juce::dontSendNotification);
+    opNameLabel.setIndex(opIndex);
 
     mulDetune.rebind(code);
 
@@ -4133,7 +4133,11 @@ void GuiOpzx7::applyOpChParamFile(int opIndex, const juce::File& file)
     // 読み終えてからまとめて描き直す
     GuiRefresh::Batch batch;
 
+    const auto oldLabel = NameLabel::get(ctx, opLabels(), opIndex);
+
     readOpParams(opIndex, *reader);
+
+    NameLabel::afterLoad(ctx, *this, opLabels(), opIndex, oldLabel);
 
     updateOpGraph(opIndex);
 }
@@ -4223,7 +4227,15 @@ void GuiOpzx7::readChParams(const Io::ParamReader& reader) {
 //
 // 名前で引くので、他の音源のファイルを読ませても、こちらに無い
 // 項目は勝手に読み飛ばされる。行数を数えて飛ばす細工が要らない。
+// オペレーターに付ける名前のまとまり (4.5.0)
+NameLabel::Group GuiOpzx7::opLabels()
+{
+    return NameLabel::ops(Opzx7PrKey::prefix, Opzx7PrValue::ops);
+}
+
 void GuiOpzx7::readOpParams(int opIndex, const Io::ParamReader& r) {
+    NameLabel::read(ctx, r, opLabels(), opIndex);
+
     // Detune / Multiplier
     mulDetune.readParams(r, "mulDetune");
 
@@ -4343,6 +4355,8 @@ void GuiOpzx7::readOpParams(int opIndex, const Io::ParamReader& r) {
 }
 
 void GuiOpzx7::writeOpParams(int opIndex, Io::ParamWriter& w) {
+    NameLabel::write(ctx, w, opLabels(), opIndex);
+
     // Detune / Multiplier
     mulDetune.writeParams(w, "mulDetune");
 

@@ -36,7 +36,6 @@ namespace Op24GuiText
 	namespace Group
 	{
 		static inline const I18n::Text mainGroup{ u8"OP24チャンネル設定", u8"OP24 channel" };
-		static inline const I18n::Text opPrefix{ u8"オペレーター", u8"Operator" };
 	}
 
 	namespace PitchAdsr

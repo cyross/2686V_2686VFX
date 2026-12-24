@@ -1637,8 +1637,7 @@ void AudioPlugin2686VEditor::buttonClicked(juce::Button* button)
                     {
                         if (safe == nullptr) return;
 
-                        audioProcessor.loadAdpcmPlusFile(slot, file);
-                        adpcmPlusGui->updateSlotFileName(slot);
+                        adpcmPlusGui->loadSlotFile(slot, file);
                         audioProcessor.lastSampleDirectory = file.getParentDirectory();
                     });
             }

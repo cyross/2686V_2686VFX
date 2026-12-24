@@ -55,6 +55,10 @@ namespace ParamEdit
 		std::map<juce::String, float> values;         // キー → 値 (実際の値)
 		std::map<juce::String, juce::String> assets;  // 素材のキー → ファイルの場所
 
+		// 素材のキー → 付いていた識別用ラベル (4.5.0)。付いていなければ空の optional。
+		// 素材と一緒に写す。オペレーターのラベルは場所の名前なので写さない
+		std::map<juce::String, std::optional<juce::String>> labels;
+
 		bool isEmpty() const { return values.empty() && assets.empty(); }
 
 		// 一覧に出す「何を写したか」

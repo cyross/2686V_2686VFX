@@ -504,7 +504,8 @@ void GuiOpm::setup()
 
     for (int i = 0; i < OpmPrValue::ops; ++i)
     {
-        cells[(size_t)i].setup(*this, i, OpmGuiText::Group::opPrefix + juce::String(i + 1), false);
+        cells[(size_t)i].setup(*this, i, "", false);
+        cells[(size_t)i].useNameLabels(opLabels());
         cells[(size_t)i].onSelect = [this](int index) {
             targerOpSlider.setValue(index + 1, juce::sendNotification);
             };
@@ -534,8 +535,7 @@ void GuiOpm::setup()
     colMask.setup(stripCanvas, juce::String("") + "MASK / MML");
 
     // 今どのオペレータを触っているか。名前は rebind で入れ替える。
-    opNameLabel.setup({ .parent = *this, .title = Io::empty,
-        .justification = juce::Justification::centredLeft });
+    opNameLabel.setup(*this, opLabels(), true, tabOrder);
 
     opTargetSeparator.setupComponent(*this);
     opTargetBoard.setupComponent(*this);
@@ -1164,7 +1164,7 @@ void GuiOpm::rebind(int opIndex)
 {
     const juce::String code = OpmPrKey::prefix + CPK::op + juce::String(opIndex);
 
-    opNameLabel.setText(OpmGuiText::Group::opPrefix + juce::String(opIndex + 1), juce::dontSendNotification);
+    opNameLabel.setIndex(opIndex);
 
     mul.rebind(code + CPK::mul);
     mulRatio.getSlider().rebind(code + CPK::mulRatio);
@@ -2917,7 +2917,11 @@ void GuiOpm::applyOpChParamFile(int opIndex, const juce::File& file)
     // 読み終えてからまとめて描き直す
     GuiRefresh::Batch batch;
 
+    const auto oldLabel = NameLabel::get(ctx, opLabels(), opIndex);
+
     readOpParams(opIndex, *reader);
+
+    NameLabel::afterLoad(ctx, *this, opLabels(), opIndex, oldLabel);
 
     updateOpGraph(opIndex);
 }
@@ -3000,7 +3004,15 @@ void GuiOpm::readChParams(const Io::ParamReader& reader) {
 //
 // 名前で引くので、他の音源のファイルを読ませても、こちらに無い
 // 項目は勝手に読み飛ばされる。行数を数えて飛ばす細工が要らない。
+// オペレーターに付ける名前のまとまり (4.5.0)
+NameLabel::Group GuiOpm::opLabels()
+{
+    return NameLabel::ops(OpmPrKey::prefix, OpmPrValue::ops);
+}
+
 void GuiOpm::readOpParams(int opIndex, const Io::ParamReader& r) {
+    NameLabel::read(ctx, r, opLabels(), opIndex);
+
     // Mul / Dt
     mul.setSelectedId(r.getInt("mul", mul.getSelectedId()), juce::sendNotification);
     mulRatio.setValue(r.getFloat("mulRatio", (float)mulRatio.getValue()), juce::sendNotification);
@@ -3042,6 +3054,8 @@ void GuiOpm::readOpParams(int opIndex, const Io::ParamReader& r) {
 }
 
 void GuiOpm::writeOpParams(int opIndex, Io::ParamWriter& w) {
+    NameLabel::write(ctx, w, opLabels(), opIndex);
+
     // Mul / Dt
     w.set("mul", mul.getSelectedId());
     w.set("mulRatio", (float)mulRatio.getValue());

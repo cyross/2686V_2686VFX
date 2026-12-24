@@ -35,6 +35,7 @@
 #include "Shared/Gui/Components/Separator/ShortSeparator.h"
 #include "Shared/Gui/Components/WavePreview/WavePreview.h"
 #include "Shared/Gui/Components/TargetCell/TargetCell.h"
+#include "Shared/Gui/Components/NameLabel/NameLabel.h"
 #include "Shared/Gui/Components/Quality/Quality.h"
 #include "Shared/Gui/Components/SsgSwEnv256/SsgSwEnv256.h"
 #include "Shared/Gui/Components/SsgSwPEnv256/SsgSwPEnv256.h"
@@ -164,7 +165,9 @@ class GuiOpn : public GuiBase
     GuiComboBox ks; // Key Scale (0-3)
 
     // 今指しているオペレータの名前。TARGET の隣に出す。
-    GuiLabel opNameLabel;
+    // ラベル (4.5.0) はここで付ける。枠の見出しにも同じものが出る
+    GuiNameLabelEdit opNameLabel;
+    static NameLabel::Group opLabels();
     NormalSeparator opTargetSeparator;
 
     // 一番上の帯の背後へ敷く板。壁紙の上でも読めるようにする

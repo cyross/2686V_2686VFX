@@ -9,6 +9,7 @@
 #include "Shared/Core/Gui/GuiContext.h"
 #include "Shared/Core/Gui/GuiEnvelopeGraph.h"
 #include "../WavePreview/WavePreview.h"
+#include "Shared/Core/Processor/NameLabelStore.h"
 
 // 枠に映すエンベロープの種類。
 //
@@ -30,7 +31,7 @@ enum class GuiEnvGraphMode { Amp, Pitch, SsgSw256, SsgSwP256, ParamEnv256 };
 // 枝が生える。
 //
 // 枠を押すと TARGET がそこへ移る。下の設定はまとめて切り替わる。
-class GuiTargetCell : public GuiBase, private juce::Timer
+class GuiTargetCell : public GuiBase, public juce::SettableTooltipClient, private juce::Timer, private juce::ChangeListener
 {
     int m_index = 0;
 
@@ -56,6 +57,13 @@ class GuiTargetCell : public GuiBase, private juce::Timer
     bool copied = false;
 
     void timerCallback() override;
+
+    // 見出しに出すラベル (4.5.0)。入れてあれば、見出しは「N: ラベル」になる
+    NameLabel::Group m_labels;
+
+    void changeListenerCallback(juce::ChangeBroadcaster*) override { updateTitle(); }
+    void updateTitle();
+    void showTitle(const juce::String& title);
 public:
     GuiTargetCell(const GuiContext& context) :
         GuiBase(context),
@@ -70,6 +78,12 @@ public:
     void setup(juce::Component& parent, int index, const juce::String& title, bool withPreview);
     void layout(juce::Rectangle<int> rect);
 
+    // 見出しを識別用ラベル (4.5.0) にする。変わればその場で追う。
+    // 収まらないぶんは省き、枠に乗せると全部を吹き出しで出す
+    void useNameLabels(const NameLabel::Group& group);
+
+    const juce::Label& title() const { return titleLabel; }
+
     // TARGET が指しているかを伝える。枠線の濃さが変わる。
     void setActive(bool active);
 
@@ -82,7 +96,11 @@ public:
     // 見出し・波形・グラフを積んだときの丈。枠を並べる側が区画を取るのに使う。
     static int naturalHeight(bool withPreview);
 
-    ~GuiTargetCell() override { stopTimer(); }
+    ~GuiTargetCell() override
+    {
+        stopTimer();
+        ctx.audioProcessor.nameLabels.removeChangeListener(this);
+    }
 
     // TARGET の大きな枠にする。source の見出し・波形・絵を写し続ける
     // (小さな枠は値が変わるたびに描き直されるので、それを追う)。

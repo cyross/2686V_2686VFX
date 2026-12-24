@@ -26,6 +26,11 @@
 - **Envelopes and sequencers now have "patterns"**
   - Up to 32 sets of settings, switched with PATTERN while playing (automation included). "RESET TO CHANGE" chooses whether a switch starts again from the top
   - SSG HW AMP / PITCH ENV, SSG SW AMP / PITCH ENV[256], TAP AMP / PITCH SEQUENCER and UNISON/HARMONY. Every plugin except 2686VFX
+- **Added "labels" to tell things apart**
+  - Operators, RHYTHM pads, WT+ / ADPCM+ slots and WT AMP / PITCH MOD waves can each be given a name. Type it to the right of TARGET (operators and pads) or below SLOT and TARGET (waves) and press Enter
+  - Frames and waveforms show "number: label". A label that does not fit is shortened, and hovering shows all of it
+  - Loading a file into a pad or a wave slot names it after the file. If another one already has the same label, you are asked before it changes
+  - Saved in presets and parameter files (`NAME_LABEL`). Every plugin except 2686VFX
 - **AMP ENV now has "AL", the level the attack climbs to** (only while "USE AL" is on)
   - The AMP ENV of channels and RHYTHM pads, and of OPZX7 and OP24 operators
 - **The algorithm matrix is edited in a dialog**

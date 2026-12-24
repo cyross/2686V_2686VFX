@@ -67,6 +67,38 @@ void GuiWavePreviewGrid::setOnSlotClicked(std::function<void(int)> callback)
     setMouseCursor(clickable ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
 }
 
+GuiWavePreviewGrid::~GuiWavePreviewGrid()
+{
+    ctx.audioProcessor.nameLabels.removeChangeListener(this);
+}
+
+void GuiWavePreviewGrid::useNameLabels(const NameLabel::Group& group)
+{
+    m_labels = group;
+
+    // 同じ相手を 2 度足しても 1 つのまま
+    ctx.audioProcessor.nameLabels.addChangeListener(this);
+
+    repaint();
+}
+
+juce::String GuiWavePreviewGrid::slotText(int slot) const
+{
+    if (slot < 0 || slot >= m_labels.count) return juce::String(slot);
+
+    return ctx.audioProcessor.nameLabels.text(m_labels, slot);
+}
+
+juce::String GuiWavePreviewGrid::getTooltip()
+{
+    const int slot = slotAt(getMouseXYRelative());
+
+    if (slot < 0 || slot >= m_labels.count) return {};
+    if (ctx.audioProcessor.nameLabels.get(m_labels, slot).isEmpty()) return {};
+
+    return slotText(slot);
+}
+
 int GuiWavePreviewGrid::slotAt(juce::Point<int> pos) const
 {
     const int count = (int)m_slots.size();
@@ -213,7 +245,6 @@ void GuiWavePreviewGrid::paint(juce::Graphics& g)
         g.setColour(i == m_active ? GuiColor::WavePreview::ActiveSlot.get()
                                   : GuiColor::StepValues::Text.get());
         g.setFont(juce::Font(juce::FontOptions(9.0f)));
-        g.drawText(juce::String(i), area.removeFromTop(10.0f).removeFromLeft(14.0f),
-                   juce::Justification::centredLeft);
+        g.drawText(slotText(i), area.removeFromTop(10.0f), juce::Justification::centredLeft, true);
     }
 }

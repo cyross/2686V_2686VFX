@@ -859,7 +859,8 @@ void GuiOp24::setup()
 
     for (int i = 0; i < Op24PrValue::ops; ++i)
     {
-        cells[(size_t)i].setup(*this, i, Op24GuiText::Group::opPrefix + juce::String(i + 1), true);
+        cells[(size_t)i].setup(*this, i, "", true);
+        cells[(size_t)i].useNameLabels(opLabels());
         cells[(size_t)i].onSelect = [this](int index) {
             targerOpSlider.setValue(index + 1, juce::sendNotification);
             };
@@ -891,8 +892,7 @@ void GuiOp24::setup()
     colMask.setup(stripCanvas, juce::String("") + "MASK / MML");
 
     // 今どのオペレータを触っているか。名前は rebind で入れ替える。
-    opNameLabel.setup({ .parent = *this, .title = Io::empty,
-        .justification = juce::Justification::centredLeft });
+    opNameLabel.setup(*this, opLabels(), true, tabOrder);
 
     opTargetSeparator.setupComponent(*this);
     opTargetBoard.setupComponent(*this);
@@ -2046,7 +2046,7 @@ void GuiOp24::rebind(int opIndex)
 {
     const juce::String code = Op24PrKey::prefix + CPK::op + juce::String(opIndex);
 
-    opNameLabel.setText(Op24GuiText::Group::opPrefix + juce::String(opIndex + 1), juce::dontSendNotification);
+    opNameLabel.setIndex(opIndex);
 
     mulDetune.rebind(code);
 
@@ -3859,7 +3859,11 @@ void GuiOp24::applyOpChParamFile(int opIndex, const juce::File& file)
     // 読み終えてからまとめて描き直す
     GuiRefresh::Batch batch;
 
+    const auto oldLabel = NameLabel::get(ctx, opLabels(), opIndex);
+
     readOpParams(opIndex, *reader);
+
+    NameLabel::afterLoad(ctx, *this, opLabels(), opIndex, oldLabel);
 
     updateOpGraph(opIndex);
 }
@@ -3938,7 +3942,15 @@ void GuiOp24::readChParams(const Io::ParamReader& reader) {
 //
 // 名前で引くので、他の音源のファイルを読ませても、こちらに無い
 // 項目は勝手に読み飛ばされる。行数を数えて飛ばす細工が要らない。
+// オペレーターに付ける名前のまとまり (4.5.0)
+NameLabel::Group GuiOp24::opLabels()
+{
+    return NameLabel::ops(Op24PrKey::prefix, Op24PrValue::ops);
+}
+
 void GuiOp24::readOpParams(int opIndex, const Io::ParamReader& r) {
+    NameLabel::read(ctx, r, opLabels(), opIndex);
+
     // Detune / Multiplier
     mulDetune.readParams(r, "mulDetune");
 
@@ -4058,6 +4070,8 @@ void GuiOp24::readOpParams(int opIndex, const Io::ParamReader& r) {
 }
 
 void GuiOp24::writeOpParams(int opIndex, Io::ParamWriter& w) {
+    NameLabel::write(ctx, w, opLabels(), opIndex);
+
     // Detune / Multiplier
     mulDetune.writeParams(w, "mulDetune");
 
