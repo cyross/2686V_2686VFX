@@ -1,6 +1,8 @@
 ﻿#include "Shared/Core/Gui/GuiI18n.h"
 #include "./FmToOpzx7.h"
 
+#include "../NameLabel/NameLabel.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -1042,6 +1044,10 @@ namespace FmToOpzx7
                 Notes notes;
 
                 convert(found->source, *reader, converted, notes);
+
+                // チャンネルラベルの無いファイルは、ファイル名をラベルにする
+                if (!converted.reader().keys().contains(NameLabel::channelFileKey))
+                    converted.set(NameLabel::channelFileKey, ChannelLabel::baseNameOf(file));
 
                 apply(converted.reader());
 

@@ -490,7 +490,7 @@ void GuiWt::setup()
 
     mainGroup.setup(*this, WtGuiText::Group::mainGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     optionalCat.setupHwCategory({ .parent = mainGroup.contentCanvas, .title = WtGuiText::Category::optional, .enableChangeDetailVisible = true });
 
@@ -1461,7 +1461,12 @@ void GuiWt::applyChParamFile(const juce::File& file) {
 
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -1519,6 +1524,8 @@ void GuiWt::applyChParamFile(const juce::File& file) {
     case 256: customSliders256.setValues(customValues); break;
     default: break;
     }
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiWt::exportChParam()
@@ -1608,6 +1615,8 @@ void GuiWt::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiWt::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");

@@ -41,17 +41,69 @@ namespace NameLabel
 	// 波形スロットのように、まとまりを 1 つの並びで持つもの
 	void readAll(const GuiContext& ctx, const Io::ParamReader& reader, const Group& group);
 	void writeAll(const GuiContext& ctx, Io::ParamWriter& writer, const Group& group);
+
+	// アルゴリズムの図とマトリックスの吹き出しに出す、オペレーターの「N: ラベル」
+	std::function<juce::String(int)> opTips(const GuiContext& ctx, const Group& ops);
+
+	// 欄の外でマウスのボタンが押されているか。テストが差し替えられるようにしてある
+	// (空なら本物のマウスを見る)
+	std::function<bool()>& clickedOutsideOverride();
+}
+
+// ============================================================================
+// チャンネル自体のラベル (4.5.0)
+// ============================================================================
+// code は "OPNA" のようなパラメータの頭。
+namespace ChannelLabel
+{
+	// 種類と拡張子を落とした名前 ("Lead.param.opna.json" → "Lead")
+	juce::String baseNameOf(const juce::File& file);
+
+	// ファイルに書かれているラベル。無ければ空 (ファイルブラウザーの列)
+	juce::String readFrom(const juce::File& file);
+
+	// チャンネルのファイルを読んだあとに呼ぶ。書かれているラベル (無ければファイル名) へ
+	// 切り替えるかを尋ねる。reader が nullptr なら、ラベルの無い古い形式
+	void afterLoad(const GuiContext& ctx, juce::Component& owner, const juce::String& code,
+		const juce::File& file, const Io::ParamReader* reader);
+
+	void write(const GuiContext& ctx, Io::ParamWriter& writer, const juce::String& code);
 }
 
 // ============================================================================
 // ラベルの編集欄
 // ============================================================================
-// Enter で確定。ESC かフォーカスを外すと元のラベルへ戻る。
+// Enter か、欄の外のクリックで確定。ESC か、クリックのほかでフォーカスが外れると
+// 元のラベルへ戻る。
 //
 // showNumber なら左に「N:」を置く (TARGET の右)。置かなければ欄だけになる
 // (SLOT・TARGET の下の行)。
 class GuiNameLabelEdit : public juce::Component, private juce::ChangeListener
 {
+	// 打っているあいだの出入りをその場で知らせる (TextEditor::onFocusLost は後回しで届き、
+	// クリックでほかの番号へ移ったあとになる)
+	class Editor : public GuiTextEditor
+	{
+	public:
+		using GuiTextEditor::GuiTextEditor;
+
+		std::function<void(bool)> onFocusChange;
+
+		void focusGained(FocusChangeType cause) override
+		{
+			GuiTextEditor::focusGained(cause);
+
+			if (onFocusChange) onFocusChange(true);
+		}
+
+		void focusLost(FocusChangeType cause) override
+		{
+			if (onFocusChange) onFocusChange(false);
+
+			GuiTextEditor::focusLost(cause);
+		}
+	};
+
 	GuiContext ctx;
 
 	NameLabel::Group m_group;
@@ -59,7 +111,13 @@ class GuiNameLabelEdit : public juce::Component, private juce::ChangeListener
 	bool m_showNumber = false;
 
 	GuiLabel m_number;
-	GuiTextEditor m_editor;
+	Editor m_editor;
+
+	// 欄に焦点があるか。あるあいだだけ、画面のどこかが押されるのを見張る
+	bool m_editing = false;
+
+	void focusChanged(bool gained);
+	bool clickedOutside() const;
 
 	void changeListenerCallback(juce::ChangeBroadcaster*) override { refresh(); }
 public:
@@ -81,4 +139,7 @@ public:
 	juce::TextEditor& editor() { return m_editor; }
 
 	void resized() override;
+
+	// 欄の外が押された (焦点を取らない部品のとき)
+	void mouseDown(const juce::MouseEvent& event) override;
 };

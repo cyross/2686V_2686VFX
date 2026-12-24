@@ -655,7 +655,7 @@ void GuiOpzx7::setup()
 
     mainGroup.setup(*this, Opzx7GuiText::Group::mainGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     levelComponent.setupComponent(mainGroup.contentCanvas, tabOrder, code);
 
@@ -679,6 +679,9 @@ void GuiOpzx7::setup()
 
     mainGroup.contentCanvas.addAndMakeVisible(&algGraphComp);
     mainGroup.contentCanvas.addAndMakeVisible(&algStaticGraphComp);
+    algStaticGraphComp.opTip = NameLabel::opTips(ctx, opLabels());
+    algGraphComp.setOpTip(NameLabel::opTips(ctx, opLabels()));
+    algMatrixComp.opTip = NameLabel::opTips(ctx, opLabels());
 
     AlgMatrixState initialState = pluginOf(ctx).getOpzx7AlgMatrix();
     algMatrixComp.setState(initialState);
@@ -4039,7 +4042,12 @@ void GuiOpzx7::applyChParamFile(const juce::File& file) {
 
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -4055,6 +4063,8 @@ void GuiOpzx7::applyChParamFile(const juce::File& file) {
     readChParams(*reader);
 
     updateOpGraphs();
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiOpzx7::exportChParam()
@@ -4508,6 +4518,8 @@ void GuiOpzx7::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiOpzx7::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");
@@ -4816,6 +4828,8 @@ void GuiOpzx7::importFmParams()
             GuiRefresh::Batch batch;
 
             readChParams(reader);
+
+            presetName.loadChannelLabel({}, &reader);
         },
         [this](Io::ParamWriter& writer) { writeChParams(writer); });
 }

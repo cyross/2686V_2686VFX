@@ -71,7 +71,7 @@ void GuiWtPlus::setup() {
     mainGroup.setup(*this, WtPlusGuiText::Group::mainGroup);
     waveGroup.setup(*this, WtPlusGuiText::Group::waveGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     levelComponent.setupComponent(mainGroup.contentCanvas, tabOrder, code);
 
@@ -920,7 +920,12 @@ void GuiWtPlus::applyChParamFile(const juce::File& file) {
 
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -993,6 +998,8 @@ void GuiWtPlus::applyChParamFile(const juce::File& file) {
     lfoComponent.readParams(*reader, "lfo");
     qualityComponent.readParams(*reader, "quality");
     unisonComponent.readParams(*reader, "unison");
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiWtPlus::exportChParam()
@@ -1055,6 +1062,8 @@ void GuiWtPlus::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiWtPlus::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");

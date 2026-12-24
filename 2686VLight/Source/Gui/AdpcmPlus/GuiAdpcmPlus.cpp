@@ -58,7 +58,7 @@ void GuiAdpcmPlus::setup()
     mainGroup.setup(*this, AdpcmPlusGuiText::Group::mainGroup);
     pcmGroup.setup(*this, AdpcmPlusGuiText::Group::pcmGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     formCat.setupHwCategory({ .parent = pcmGroup.contentCanvas, .title = AdpcmPlusGuiText::Category::form, .detailVisible = true, .enableChangeDetailVisible = true });
 
@@ -1474,6 +1474,8 @@ void GuiAdpcmPlus::applyChParamFile(const juce::File& file) {
 
     modComponent.readParams(*reader, "wtMod");
     ampModComponent.readParams(*reader, "wtAmpMod");
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiAdpcmPlus::exportChParam()
@@ -1502,6 +1504,8 @@ void GuiAdpcmPlus::writeChParamFile(const juce::File& file)
 }
 
 void GuiAdpcmPlus::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");

@@ -47,7 +47,7 @@ void GuiAdpcm::setup()
 
     mainGroup.setup(*this, AdpcmGuiText::Group::mainGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     formCat.setupHwCategory({ .parent = mainGroup.contentCanvas, .title = AdpcmGuiText::Category::form, .detailVisible = true, .enableChangeDetailVisible = true });
 
@@ -1183,7 +1183,12 @@ void GuiAdpcm::applyChParamFile(const juce::File& file) {
 
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -1266,6 +1271,8 @@ void GuiAdpcm::applyChParamFile(const juce::File& file) {
 
     modComponent.readParams(*reader, "wtMod");
     ampModComponent.readParams(*reader, "wtAmpMod");
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiAdpcm::exportChParam()
@@ -1353,6 +1360,8 @@ void GuiAdpcm::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiAdpcm::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");

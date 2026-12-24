@@ -8,6 +8,7 @@
 
 #include "../Processor/PluginProcessor.h"
 #include "Shared/Core/Gui/GuiLF.h"
+#include "Shared/Core/Gui/GuiTooltipWindow.h"
 #include "Shared/Core/Gui/GuiStepTableUndo.h"
 #include "./EditorGuiText.h"
 #include "./EditorGuiValues.h"
@@ -227,7 +228,7 @@ private:
     juce::TextButton initParamsButton;
 
     std::unique_ptr<juce::FileChooser> fileChooser;
-    std::unique_ptr<juce::TooltipWindow> tooltipWindow;
+    std::unique_ptr<GuiTooltipWindow> tooltipWindow;
 
     // 変調波形を最後に選んだフォルダ。次に開くときはここから始める。
     // 設定の置き場 (defaultWavetableDir) は、保存した波形の相対パスの

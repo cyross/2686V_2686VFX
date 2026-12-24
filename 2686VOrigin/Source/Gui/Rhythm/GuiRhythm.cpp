@@ -1378,7 +1378,7 @@ void GuiRhythm::setup()
 
     mainGroup.setup(*this, RhythmGuiText::Group::mainGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     levelComponent.setupComponent(mainGroup.contentCanvas, tabOrder, code);
 
@@ -1948,7 +1948,12 @@ void GuiRhythm::applyChParamFile(const juce::File& file) {
 
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -1978,6 +1983,8 @@ void GuiRhythm::applyChParamFile(const juce::File& file) {
     for (int i = 0; i < RhythmPrValue::pads && i < stored; i++) {
         withPad(i, [&reader, i](RhythmPadGui& pad) { pad.readParams(i, reader->arrayItem(Io::ParamKey::pads, i)); });
     }
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiRhythm::exportChParam()
@@ -2111,6 +2118,8 @@ void GuiRhythm::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiRhythm::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");

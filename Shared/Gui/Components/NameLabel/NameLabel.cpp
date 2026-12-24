@@ -1,5 +1,7 @@
 ﻿#include "./NameLabel.h"
 
+#include <utility>
+
 #include "Shared/Core/Gui/GuiI18n.h"
 
 namespace NameLabel
@@ -11,14 +13,53 @@ namespace NameLabel
 		return instance;
 	}
 
+	std::function<bool()>& clickedOutsideOverride()
+	{
+		static std::function<bool()> instance;
+
+		return instance;
+	}
+
+	std::function<juce::String(int)> opTips(const GuiContext& ctx, const Group& ops)
+	{
+		return [ctx, ops](int op) { return ctx.audioProcessor.nameLabels.tipText(ops, op); };
+	}
+
 	juce::String confirmMessage(const juce::String& oldLabel, const juce::String& newLabel)
 	{
-		const auto from = oldLabel.isEmpty() ? I18n::pick(u8"(なし)", u8"(none)") : oldLabel;
+		const auto none = I18n::pick(u8"(なし)", u8"(none)");
+		const auto from = oldLabel.isEmpty() ? none : oldLabel;
+		const auto to = newLabel.isEmpty() ? none : newLabel;
 
 		// 差し込む名前の中に印の字があっても崩れないよう、つなげて作る
 		return I18n::pick(u8"", u8"Change ") + from
-			+ I18n::pick(u8"を", u8" to ") + newLabel
+			+ I18n::pick(u8"を", u8" to ") + to
 			+ I18n::pick(u8"に切り替えますか?", u8"?");
+	}
+
+	// onYes は、答えたときに owner が残っていれば呼ぶ
+	static void ask(juce::Component& owner, const juce::String& title, const juce::String& message, std::function<void()> onYes)
+	{
+		// 答えるころには画面が閉じられているかもしれない
+		auto guarded = [safe = juce::Component::SafePointer<juce::Component>(&owner), onYes = std::move(onYes)] {
+			if (safe != nullptr) onYes();
+		};
+
+		if (confirmOverride())
+		{
+			confirmOverride()(message, guarded);
+
+			return;
+		}
+
+		juce::AlertWindow::showAsync(juce::MessageBoxOptions()
+			.withIconType(juce::MessageBoxIconType::QuestionIcon)
+			.withTitle(title)
+			.withMessage(message)
+			.withButton(I18n::pick(u8"はい", u8"Yes"), 1)
+			.withButton(I18n::pick(u8"いいえ", u8"No"), 0)
+			.withAssociatedComponent(&owner),
+			[guarded](int result) { if (result == 1) guarded(); });
 	}
 
 	juce::String get(const GuiContext& ctx, const Group& group, int index)
@@ -54,30 +95,8 @@ namespace NameLabel
 			return;
 		}
 
-		// 答えるころには画面が閉じられているかもしれない
-		juce::Component::SafePointer<juce::Component> safe(&owner);
-
-		auto onYes = [ctx, safe, group, index, next] {
-			if (safe != nullptr) set(ctx, group, index, next);
-		};
-
-		const auto message = confirmMessage(old, next);
-
-		if (confirmOverride())
-		{
-			confirmOverride()(message, onYes);
-
-			return;
-		}
-
-		juce::AlertWindow::showAsync(juce::MessageBoxOptions()
-			.withIconType(juce::MessageBoxIconType::QuestionIcon)
-			.withTitle(I18n::pick(u8"同じラベルがあります", u8"Label already in use"))
-			.withMessage(message)
-			.withButton(I18n::pick(u8"はい", u8"Yes"), 1)
-			.withButton(I18n::pick(u8"いいえ", u8"No"), 0)
-			.withAssociatedComponent(&owner),
-			[onYes](int result) { if (result == 1) onYes(); });
+		ask(owner, I18n::pick(u8"同じラベルがあります", u8"Label already in use"), confirmMessage(old, next),
+			[ctx, group, index, next] { set(ctx, group, index, next); });
 	}
 
 	void afterLoad(const GuiContext& ctx, juce::Component& owner, const Group& group, int index, const juce::String& oldLabel)
@@ -129,6 +148,50 @@ namespace NameLabel
 	}
 }
 
+namespace ChannelLabel
+{
+	juce::String baseNameOf(const juce::File& file)
+	{
+		const auto name = file.getFileName();
+		const int at = name.toLowerCase().lastIndexOf(".param.");
+
+		return at > 0 ? name.substring(0, at) : file.getFileNameWithoutExtension();
+	}
+
+	juce::String readFrom(const juce::File& file)
+	{
+		// ラベルの無いファイルは、組み立てずに済ませる
+		if (!file.loadFileAsString().contains(NameLabel::channelFileKey)) return {};
+
+		const auto root = Io::readValueFrom(file);
+
+		return NameLabel::clean(root[juce::Identifier(Io::ParamKey::values)][juce::Identifier(NameLabel::channelFileKey)].toString());
+	}
+
+	void afterLoad(const GuiContext& ctx, juce::Component& owner, const juce::String& code,
+		const juce::File& file, const Io::ParamReader* reader)
+	{
+		// ファイルブラウザーがプレビューを作るために当てているあいだは尋ねない
+		if (ctx.audioProcessor.stagePreviewHold > 0) return;
+
+		const bool written = reader != nullptr && reader->keys().contains(NameLabel::channelFileKey);
+
+		const auto group = NameLabel::channel(code);
+		const auto old = NameLabel::get(ctx, group, 0);
+		const auto next = NameLabel::clean(written ? reader->getString(NameLabel::channelFileKey) : baseNameOf(file));
+
+		if (next == old) return;
+
+		NameLabel::ask(owner, I18n::pick(u8"チャンネルラベルの切り替え", u8"Change the channel label"),
+			NameLabel::confirmMessage(old, next), [ctx, group, next] { NameLabel::set(ctx, group, 0, next); });
+	}
+
+	void write(const GuiContext& ctx, Io::ParamWriter& writer, const juce::String& code)
+	{
+		writer.set(NameLabel::channelFileKey, NameLabel::get(ctx, NameLabel::channel(code), 0));
+	}
+}
+
 GuiNameLabelEdit::GuiNameLabelEdit(const GuiContext& context) :
 	ctx(context),
 	m_number(context),
@@ -139,6 +202,9 @@ GuiNameLabelEdit::GuiNameLabelEdit(const GuiContext& context) :
 
 GuiNameLabelEdit::~GuiNameLabelEdit()
 {
+	m_editor.onFocusChange = nullptr;
+
+	juce::Desktop::getInstance().removeGlobalMouseListener(this);
 	ctx.audioProcessor.nameLabels.removeChangeListener(this);
 }
 
@@ -175,23 +241,66 @@ void GuiNameLabelEdit::setup(juce::Component& parent, const NameLabel::Group& gr
 		juce::Component::unfocusAllComponents();
 	};
 
+	m_editor.onFocusChange = [this](bool gained) { focusChanged(gained); };
 	m_editor.onFocusLost = [this] { refresh(); };
 
 	refresh();
 }
 
+bool GuiNameLabelEdit::clickedOutside() const
+{
+	if (NameLabel::clickedOutsideOverride()) return NameLabel::clickedOutsideOverride()();
+	if (!juce::ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown()) return false;
+
+	// 右クリックのメニューなど、ほかの窓の中のクリックは数えない
+	const auto* at = juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse();
+
+	return at != nullptr && at != &m_editor && !m_editor.isParentOf(at)
+		&& at->getTopLevelComponent() == getTopLevelComponent();
+}
+
+void GuiNameLabelEdit::focusChanged(bool gained)
+{
+	auto& desktop = juce::Desktop::getInstance();
+
+	// 二重に登録しない
+	desktop.removeGlobalMouseListener(this);
+
+	if (gained)
+	{
+		m_editing = true;
+		desktop.addGlobalMouseListener(this);
+
+		return;
+	}
+
+	if (std::exchange(m_editing, false) && clickedOutside()) commit();
+}
+
+void GuiNameLabelEdit::mouseDown(const juce::MouseEvent&)
+{
+	if (!m_editing || !clickedOutside()) return;
+
+	commit();
+
+	// 確定したことが分かるよう、入力を終える
+	juce::Component::unfocusAllComponents();
+}
+
 void GuiNameLabelEdit::setIndex(int index)
 {
-	m_index = index;
-
-	refresh();
+	setTarget(m_group, index);
 }
 
 void GuiNameLabelEdit::setTarget(const NameLabel::Group& group, int index)
 {
-	m_group = group;
+	// 打っている途中に、番号を選ぶ部品が押された。移る前の番号へ付ける
+	if (m_editing && clickedOutside()) commit();
 
-	setIndex(index);
+	m_group = group;
+	m_index = index;
+
+	refresh();
 }
 
 void GuiNameLabelEdit::commit()
