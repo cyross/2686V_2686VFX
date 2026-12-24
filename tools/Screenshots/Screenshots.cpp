@@ -1919,6 +1919,9 @@ namespace
 
             save(shootEditorArea(paneArea), base.parts(), "pane");
 
+            // タブを開いた画面全体 (マニュアルの各チャンネルの頁の絵)
+            save(shootEditorArea(ed().getLocalBounds()), base.parts(), "whole", { "whole" });
+
             if (auto* content = tabs.getTabContentComponent(i))
             {
                 shootPane(*content, base);

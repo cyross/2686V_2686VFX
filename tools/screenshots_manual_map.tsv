@@ -9,6 +9,7 @@ docs/public/ui/plugin/2686VFX.png	2686VFX/2686VFX.png
 docs/public/ui/plugin/2686VLight.png	2686VLight/2686VLight.png
 docs/public/ui/plugin/86V.png	86V/86V.png
 docs/public/ui/plugin/26V.png	26V/26V.png
+docs/public/ui/plugin/OP24V.png	OP24V/OP24V.png
 docs/public/ui/plugin/OPLV.png	OPLV/OPLV.png
 docs/public/ui/plugin/OPMV.png	OPMV/OPMV.png
 docs/public/ui/plugin/OPNV.png	OPNV/OPNV.png
@@ -16,3 +17,25 @@ docs/public/ui/plugin/OPZX7S.png	OPZX7S/OPZX7S.png
 docs/public/ui/plugin/PCMV.png	PCMV/PCMV.png
 docs/public/ui/plugin/PULSEV.png	PULSEV/PULSEV.png
 docs/public/ui/plugin/WTV.png	WTV/WTV.png
+
+# チャンネルのタブと、ほかのタブを開いた画面全体
+docs/public/ui/channel/ch_adpcm.png	2686V/ADPCM/2686V_ADPCM_whole.png
+docs/public/ui/channel/ch_adpcm_86.png	86V/PCM/86V_PCM_whole.png
+docs/public/ui/channel/ch_adpcmp.png	2686V/ADPCM+/2686V_ADPCM+_whole.png
+docs/public/ui/channel/ch_beep.png	2686V/BEEP/2686V_BEEP_whole.png
+docs/public/ui/channel/ch_op24.png	OP24V/OP24/OP24V_OP24_whole.png
+docs/public/ui/channel/ch_opl.png	2686V/OPL/2686V_OPL_whole.png
+docs/public/ui/channel/ch_opl3.png	2686V/OPL3/2686V_OPL3_whole.png
+docs/public/ui/channel/ch_opm.png	2686V/OPM/2686V_OPM_whole.png
+docs/public/ui/channel/ch_opn.png	2686V/OPN/2686V_OPN_whole.png
+docs/public/ui/channel/ch_opna.png	2686V/OPNA/2686V_OPNA_whole.png
+docs/public/ui/channel/ch_opzx7s.png	2686V/OPZX7S/2686V_OPZX7S_whole.png
+docs/public/ui/channel/ch_rhythm.png	2686V/RHYTHM/2686V_RHYTHM_whole.png
+docs/public/ui/channel/ch_rhythm_86.png	86V/RHYTHM/86V_RHYTHM_whole.png
+docs/public/ui/channel/ch_ssg.png	2686V/SSG/2686V_SSG_whole.png
+docs/public/ui/channel/ch_wt.png	2686V/WT/2686V_WT_whole.png
+docs/public/ui/channel/ch_wt2.png	2686V/WT2/2686V_WT2_whole.png
+docs/public/ui/channel/ch_wtp.png	2686V/WT+/2686V_WT+_whole.png
+docs/public/ui/channel/tab_curve.png	2686V/ADV/2686V_ADV_whole.png
+docs/public/ui/channel/tab_preset.png	2686V/PRESET/2686V_PRESET_whole.png
+docs/public/ui/channel/tab_settings.png	2686V/SETTINGS/2686V_SETTINGS_whole.png
