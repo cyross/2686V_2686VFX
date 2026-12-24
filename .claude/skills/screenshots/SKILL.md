@@ -54,6 +54,7 @@ out/screenshots/Common/FX/Common_FX.png
 | --- | --- | --- |
 | 全体像 (立ち上げたまま) | `2686V.png` | |
 | メインペイン (タブごと。ペイン名 = タブ名) | `2686V_OPNA.png` `2686V_ABOUT.png` | |
+| タブを開いた画面全体 (タブごと) | `2686V_OPNA_whole.png` | |
 | FX ペイン (2686VFX 以外で共通なので 2686V で 1 回) | `Common_FX.png` | |
 | グループ (枠を 1 つずつ開く。中の区分は初期状態) | `2686V_OPNA_PITCH-ENV.png` | 隠れるぶんを丸ごと描いたもの `_all` |
 | 大区分 (中の区分は初期状態) | `..._[[AMP-ENV]]_open.png` | `open` / `closed` |
