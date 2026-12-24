@@ -33,7 +33,7 @@
   - Hovering an operator in an algorithm graph shows "number: label", and hovering a cell of the algorithm matrix shows "number: label -> number: label"
   - Saved in presets and parameter files (`NAME_LABEL`). Every plugin except 2686VFX
 - **Channels can be labelled too**
-  - The box is right below the preset name. Loading a channel parameter file asks whether to switch to the file's label (or its file name if it has none)
+  - The box is right below the preset name. Loading a channel parameter file asks whether to switch to the file's label (or its file name if it has none). An empty label is filled in without asking
   - Saved in presets and channel parameter files (`CHANNEL_LABEL`). The file browser has a new "Channel label" column
   - The background colour is `ChannelLabel.Bg` in COLORS. Every plugin except 2686VFX
 - **AMP ENV now has "AL", the level the attack climbs to** (only while "USE AL" is on)

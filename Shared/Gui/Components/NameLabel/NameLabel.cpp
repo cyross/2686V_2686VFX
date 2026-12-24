@@ -182,6 +182,14 @@ namespace ChannelLabel
 
 		if (next == old) return;
 
+		// 消えて困るラベルが無いので、尋ねずに入れる
+		if (old.isEmpty())
+		{
+			NameLabel::set(ctx, group, 0, next);
+
+			return;
+		}
+
 		NameLabel::ask(owner, I18n::pick(u8"チャンネルラベルの切り替え", u8"Change the channel label"),
 			NameLabel::confirmMessage(old, next), [ctx, group, next] { NameLabel::set(ctx, group, 0, next); });
 	}
