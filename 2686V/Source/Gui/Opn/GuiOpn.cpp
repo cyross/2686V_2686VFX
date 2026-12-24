@@ -106,7 +106,7 @@ void GuiOpn::setup()
 
     mainGroup.setup(*this, OpnGuiText::Group::mainGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     levelComponent.setupComponent(mainGroup.contentCanvas, tabOrder, code);
 
@@ -123,6 +123,7 @@ void GuiOpn::setup()
         };
 
     mainGroup.contentCanvas.addAndMakeVisible(&algStaticGraphComp);
+    algStaticGraphComp.opTip = NameLabel::opTips(ctx, opLabels());
 
     algFbSep.setupComponent(mainGroup.contentCanvas);
 
@@ -2269,7 +2270,12 @@ void GuiOpn::applyChParamFile(const juce::File& file) {
 
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -2285,6 +2291,8 @@ void GuiOpn::applyChParamFile(const juce::File& file) {
     readChParams(*reader);
 
     updateOpGraphs();
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiOpn::exportChParam()
@@ -2631,6 +2639,8 @@ void GuiOpn::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiOpn::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");

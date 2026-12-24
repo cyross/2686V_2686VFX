@@ -504,7 +504,7 @@ void GuiOp24::setup()
 
     mainGroup.setup(*this, Op24GuiText::Group::mainGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     levelComponent.setupComponent(mainGroup.contentCanvas, tabOrder, code);
 
@@ -514,6 +514,8 @@ void GuiOp24::setup()
 
     // OP24 は決まったアルゴリズムを持たず、いつもマトリックスで組む (4.5.0)
     mainGroup.contentCanvas.addAndMakeVisible(&algGraphComp);
+    algGraphComp.setOpTip(NameLabel::opTips(ctx, opLabels()));
+    algMatrixComp.opTip = NameLabel::opTips(ctx, opLabels());
 
     AlgMatrixState initialState = pluginOf(ctx).getOp24AlgMatrix();
     algMatrixComp.setState(initialState);
@@ -3759,7 +3761,12 @@ void GuiOp24::applyChParamFile(const juce::File& file) {
 
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -3775,6 +3782,8 @@ void GuiOp24::applyChParamFile(const juce::File& file) {
     readChParams(*reader);
 
     updateOpGraphs();
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiOp24::exportChParam()
@@ -4209,6 +4218,8 @@ void GuiOp24::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiOp24::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");
@@ -4514,6 +4525,8 @@ void GuiOp24::importFmParams()
             GuiRefresh::Batch batch;
 
             readChParams(reader);
+
+            presetName.loadChannelLabel({}, &reader);
         },
         [this](Io::ParamWriter& writer) { writeChParams(writer); });
 }

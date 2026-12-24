@@ -1444,8 +1444,8 @@ void AudioPlugin2686V::initParams(const juce::String& code)
     // パターン (4.5.0) の組も、このチャンネルのぶんを初期値へ
     patterns.reset(code);
 
-    // オペレーターの識別用ラベル (4.5.0) も外す。波形・音声のものは、読み込んだままなら残す
-    nameLabels.resetOps(code);
+    // チャンネルとオペレーターの識別用ラベル (4.5.0) も外す。波形・音声のものは、読み込んだままなら残す
+    nameLabels.resetChannel(code);
 
     if (code == "OP24_") {
         for (int i = 0; i < Op24PrValue::ops; i++) {

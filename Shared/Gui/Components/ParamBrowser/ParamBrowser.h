@@ -80,6 +80,7 @@ public:
     void setRowHeight(int height);
     static constexpr int scrollBarWidth = 18;
 
+    static constexpr int labelWidth = 160; // チャンネルラベル (4.5.0)
     static constexpr int categoryWidth = 110;
     static constexpr int formatWidth = 80;
     static constexpr int previewWidth = 220;
@@ -133,7 +134,7 @@ public:
     enum class Sort { none = 0, ascending = 1, descending = 2 };
 
     // 並べ替えできる列
-    enum class Column { name = 0, category = 1, format = 2 };
+    enum class Column { name = 0, category = 1, format = 2, label = 3 };
 
     // 読むために開くのか、書き出す先を決めるために開くのか
     enum class Mode { open = 0, save = 1 };
@@ -151,6 +152,10 @@ public:
         juce::String name;      // 拡張子を落とした表示名
         juce::String category;  // 区分 (OPNA / OPM / 波形(WT) …)
         juce::String format;    // JSON / YAML / (無印)
+
+        // チャンネルラベル (4.5.0)。ファイルを開いて読むので、出す行のぶんだけ用意する
+        juce::String label;
+        bool labelLoaded = false;
 
         // フォルダの行。isParent は一番上の「上へ」。
         bool isFolder = false;
@@ -407,6 +412,7 @@ private:
     void rebuildView();
     void refillCategoryFilter();
     void loadPreview(int itemIndex);
+    void loadLabel(Item& item);
     void dropOldPreviews();
     void loadWavePoints(Item& item);
     void loadAudioShape(Item& item);

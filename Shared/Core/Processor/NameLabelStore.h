@@ -24,6 +24,10 @@ namespace NameLabel
 	// パラメータファイルとプリセットで使う名前
 	inline const juce::String fileKey = "NAME_LABEL";
 
+	// チャンネル自体のラベルの名前。ほかのラベルとは分けて書く
+	inline const juce::String channelFileKey = "CHANNEL_LABEL";
+	inline const juce::String channelTail = "_CHANNEL_LABEL";
+
 	// 長すぎる名前は、書き出しと画面のために切る
 	inline constexpr int maxLength = 64;
 
@@ -60,6 +64,11 @@ namespace NameLabel
 	inline Group wtPlusSlots() { return { "WTPLUS_SLOT", Global::WtPlus::slots, 0, {}, false }; }
 	inline Group adpcmPlusSlots() { return { "ADPCMP_SLOT", Global::AdpcmPlus::slots, 0, {}, false }; }
 	inline Group modWaves(const juce::String& waveKey) { return { modWaveHead(waveKey), Global::WtMod::slots, 0, {}, false }; }
+
+	// チャンネル自体のラベル。チャンネルに 1 つだけ (code は "OPNA" のようなパラメータの頭)
+	inline Group channel(const juce::String& code) { return { code + channelTail, 1, 0, {}, false }; }
+
+	inline bool isChannelKey(const juce::String& key) { return key.endsWith(channelTail + "0"); }
 
 	// オペレーターのラベルの鍵か (OPNA_OP2 など。その下の波形 OPNA_OP2_WAVE1 は違う)
 	inline bool isOpKey(const juce::String& key)
@@ -114,6 +123,15 @@ public:
 		return number + ": " + label;
 	}
 
+	// アルゴリズムの図とマトリックスの吹き出しに出す形。「N: ラベル」。名前が空なら番号だけ
+	juce::String tipText(const NameLabel::Group& group, int index) const
+	{
+		const auto number = juce::String(index + group.firstNumber);
+		const auto label = get(group, index);
+
+		return label.isEmpty() ? number : number + ": " + label;
+	}
+
 	// 同じまとまりの、ほかの番号に同じ名前があるか。空どうしは重なりとみなさない
 	bool isUsedByOther(const NameLabel::Group& group, int index, const juce::String& label) const
 	{
@@ -156,15 +174,16 @@ public:
 		notify();
 	}
 
-	// オペレーターのラベルだけを消す。波形のラベルは波形と一緒に消えるので触らない。
+	// チャンネルとオペレーターのラベルだけを消す。波形のラベルは波形と一緒に消えるので触らない。
 	// code は "OPNA_" のようなチャンネルの頭。空なら全部
-	void resetOps(const juce::String& code = {})
+	void resetChannel(const juce::String& code = {})
 	{
 		{
 			const juce::ScopedLock sl(m_lock);
 
 			std::erase_if(m_labels, [&code](const auto& item) {
-				return item.first.startsWith(code) && NameLabel::isOpKey(item.first);
+				return item.first.startsWith(code)
+					&& (NameLabel::isOpKey(item.first) || NameLabel::isChannelKey(item.first));
 			});
 		}
 
@@ -184,24 +203,41 @@ public:
 
 	// ---- state とプリセット
 	// <NAME_LABEL OPNA_OP0="..." RHYTHM_PAD2="..."/> の形で書く。1 つも付けていなくても
-	// 要素は書く (要素が無いのは、ラベルが無かったころのもの)
+	// 要素は書く (要素が無いのは、ラベルが無かったころのもの)。
+	// チャンネルのラベルは <CHANNEL_LABEL OPNA="..." SSG="..."/> に分ける
 	void write(juce::XmlElement& xml) const
 	{
 		const juce::ScopedLock sl(m_lock);
 
 		auto* element = xml.createNewChildElement(NameLabel::fileKey);
 
-		for (const auto& [key, label] : m_labels) element->setAttribute(key, label);
+		auto* channels = xml.createNewChildElement(NameLabel::channelFileKey);
+
+		for (const auto& [key, label] : m_labels)
+		{
+			if (NameLabel::isChannelKey(key)) channels->setAttribute(key.upToLastOccurrenceOf(NameLabel::channelTail, false, false), label);
+			else element->setAttribute(key, label);
+		}
 	}
 
 	// 取り出して xml からは外す (APVTS へ渡さないため)。書かれていなければ空の optional
 	static std::optional<Map> take(juce::XmlElement& xml)
 	{
+		Map labels;
+
+		if (auto* channels = xml.getChildByName(NameLabel::channelFileKey))
+		{
+			for (int i = 0; i < channels->getNumAttributes(); ++i)
+			{
+				labels[NameLabel::channel(channels->getAttributeName(i)).key(0)] = NameLabel::clean(channels->getAttributeValue(i));
+			}
+
+			xml.removeChildElement(channels, true);
+		}
+
 		auto* element = xml.getChildByName(NameLabel::fileKey);
 
 		if (element == nullptr) return std::nullopt;
-
-		Map labels;
 
 		for (int i = 0; i < element->getNumAttributes(); ++i)
 		{
