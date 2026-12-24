@@ -63,7 +63,7 @@ namespace ChannelLabel
 	juce::String readFrom(const juce::File& file);
 
 	// チャンネルのファイルを読んだあとに呼ぶ。書かれているラベル (無ければファイル名) へ
-	// 切り替えるかを尋ねる。reader が nullptr なら、ラベルの無い古い形式
+	// 切り替えるかを尋ねる。今のラベルが空なら、尋ねずに入れる。reader が nullptr なら、ラベルの無い古い形式
 	void afterLoad(const GuiContext& ctx, juce::Component& owner, const juce::String& code,
 		const juce::File& file, const Io::ParamReader* reader);
 

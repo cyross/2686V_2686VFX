@@ -736,6 +736,12 @@ namespace
 			CHECK(env.labels().get(g, 0) == "12");
 			env.asked.clear();
 
+			// 今のラベルが空なら、尋ねずに入れる
+			env.labels().set(g.key(0), {});
+			tab->applyChParamFile(file);
+			CHECK(env.asked.isEmpty());
+			CHECK(env.labels().get(g, 0) == "12");
+
 			// ファイルブラウザーのプレビューのために当てたときは尋ねない
 			env.labels().set(g.key(0), "Old");
 			++env.processor->stagePreviewHold;
@@ -758,6 +764,11 @@ namespace
 		env.yes();
 		CHECK(env.labels().get(g, 0) == "Soft.Lead");
 		env.asked.clear();
+
+		env.labels().set(g.key(0), {});
+		tab->applyChParamFile(file);
+		CHECK(env.asked.isEmpty());
+		CHECK(env.labels().get(g, 0) == "Soft.Lead");
 	}
 }
 
