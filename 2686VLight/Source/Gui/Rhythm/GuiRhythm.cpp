@@ -127,8 +127,7 @@ void RhythmPadGui::setup(juce::Component &parent, int& tabOrder)
     colEdit.setup(stripCanvas, juce::String("") + "EDIT");
 
     // 今どのパッドを触っているか。名前は rebind で入れ替える。
-    padNameLabel.setup({ .parent = *this, .title = Io::empty,
-        .justification = juce::Justification::centredLeft });
+    padNameLabel.setup(*this, NameLabel::rhythmPads(RhythmPrValue::pads), true, tabOrder);
 
     // TARGET。値が動いたら、入れ物の側が束縛と枠線を付け替える。
     padTarget.setup({ .parent = *this, .title = "TARGET", .isReset = false });
@@ -844,8 +843,7 @@ void RhythmPadGui::rebind(int index)
 
     const juce::String padPrefix = RhythmPrKey::prefix + RhythmPrKey::pad + juce::String(index);
 
-    padNameLabel.setText(RhythmGuiText::Group::padPrefix + " " + juce::String(index + 1)
-        + " (" + RhythmGuiText::padNames[(size_t)index] + ")", juce::dontSendNotification);
+    padNameLabel.setIndex(index);
 
     qualityPcmComponent.rebind(padPrefix);
 
@@ -1244,6 +1242,9 @@ void RhythmPadGui::readParams(int p, const Io::ParamReader& r) {
         updatePadFileName(Io::empty);
     }
 
+    // 名前 (4.5.0)。無いファイルでは、読み込んだ音声のファイル名のまま
+    NameLabel::read(ctx, r, NameLabel::rhythmPads(RhythmPrValue::pads), p);
+
     volSlider.setValue(r.getFloat("vol", (float)volSlider.getValue()), juce::sendNotification);
     panSlider.setValue(r.getFloat("pan", (float)panSlider.getValue()), juce::sendNotification);
     oneShotButton.setToggleState(r.getBool("oneShot", oneShotButton.getToggleState()), juce::sendNotification);
@@ -1280,6 +1281,8 @@ void RhythmPadGui::readParams(int p, const Io::ParamReader& r) {
 }
 
 void RhythmPadGui::writeParams(int p, Io::ParamWriter& w) {
+    NameLabel::write(ctx, w, NameLabel::rhythmPads(RhythmPrValue::pads), p);
+
     // 名前ではなく場所を残す。読み戻すときに File を作れるようにするため。
     w.set("filePath", pluginOf(ctx).toStoredPath(pluginOf(ctx).rhythmFilePaths[p], pluginOf(ctx).defaultSampleDir, false));
 
@@ -1503,9 +1506,8 @@ void GuiRhythm::setup()
 
     for (int i = 0; i < RhythmPrValue::pads; ++i)
     {
-        cells[(size_t)i].setup(*this, i,
-            RhythmGuiText::Group::padPrefix + " " + juce::String(i + 1)
-            + " (" + RhythmGuiText::padNames[(size_t)i] + ")", true);
+        cells[(size_t)i].setup(*this, i, "", true);
+        cells[(size_t)i].useNameLabels(NameLabel::rhythmPads(RhythmPrValue::pads));
 
         updatePadPreview(i);
         updatePadGraph(i);
@@ -1745,12 +1747,17 @@ void GuiRhythm::buttonClicked(juce::Button* button)
                     if (safe == nullptr) return;
 
                     // Load to specific pad index
+                    const auto labels = NameLabel::rhythmPads(RhythmPrValue::pads);
+                    const auto oldLabel = NameLabel::get(ctx, labels, i);
+
                     pluginOf(ctx).loadRhythmFile(file, i);
 
                     // Update label
                     updatePadFileName(i, file.getFileName());
 
                     pluginOf(ctx).lastSampleDirectory = file.getParentDirectory();
+
+                    NameLabel::afterLoad(ctx, *this, labels, i, oldLabel);
                 });
         });
 }
@@ -2053,7 +2060,12 @@ void GuiRhythm::applyPadChParamFile(int p, const juce::File& file)
     // 読み終えてからまとめて描き直す
     GuiRefresh::Batch batch;
 
+    const auto labels = NameLabel::rhythmPads(RhythmPrValue::pads);
+    const auto oldLabel = NameLabel::get(ctx, labels, p);
+
     withPad(p, [&reader, p](RhythmPadGui& pad) { pad.readParams(p, *reader); });
+
+    NameLabel::afterLoad(ctx, *this, labels, p, oldLabel);
 }
 
 void GuiRhythm::exportPadChParam(int p)

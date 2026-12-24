@@ -913,6 +913,9 @@ public:
     void loadWtPlusWaveFile(int slot, const juce::File& file);
     void publishWtPlusWaveSlots();
     void unloadWtPlusWaveFile(int slot);
+
+    // 読み込んである波形に、ファイル名のラベル (4.5.0) を付け直す
+    void resetWtPlusLabels();
     bool isWtPlusWaveLoaded(int slot) const;
 
     // --- Preview(Static) ---

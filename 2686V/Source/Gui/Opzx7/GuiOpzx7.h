@@ -52,6 +52,7 @@
 #include "Shared/Gui/Components/RatioEnv/RatioEnv.h"
 #include "Shared/Gui/Components/WavePreview/WavePreview.h"
 #include "Shared/Gui/Components/TargetCell/TargetCell.h"
+#include "Shared/Gui/Components/NameLabel/NameLabel.h"
 #include "Shared/Gui/Components/SsgHwEnv/SsgHwEnv.h"
 #include "Shared/Gui/Components/SsgHwPEnv/SsgHwPEnv.h"
 #include "Shared/Gui/Components/NudgeButtons/NudgeButtons.h"
@@ -193,7 +194,9 @@ class GuiOpzx7 : public GuiBase
     std::unique_ptr<juce::FileChooser> fileChooser;
 
     // 今指しているオペレータの名前。TARGET の隣に出す。
-    GuiLabel opNameLabel;
+    // ラベル (4.5.0) はここで付ける。枠の見出しにも同じものが出る
+    GuiNameLabelEdit opNameLabel;
+    static NameLabel::Group opLabels();
     NormalSeparator opTargetSeparator;
 
     // 一番上の帯の背後へ敷く板。壁紙の上でも読めるようにする

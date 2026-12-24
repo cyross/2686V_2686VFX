@@ -296,6 +296,16 @@ namespace ParamEdit
 		m_editor.hideLoading();
 	}
 
+	// 素材 (collectClipAssets のキー) に付くラベルの鍵。スロットは "SLOT3:wave" の形で来る。
+	// オペレーターの素材 (OPZX7 の PCM など) はラベルを持たないので空を返す
+	static juce::String labelKeyOf(const juce::String& owner, const juce::String& assetKey)
+	{
+		const auto slot = assetKey.contains(":") ? "_" + assetKey.upToFirstOccurrenceOf(":", false, false) : juce::String();
+		const auto key = owner + slot;
+
+		return NameLabel::isOpKey(key) ? juce::String() : key;
+	}
+
 	// ------------------------------------------------------------------ 写す・貼る・消す
 	Snapshot capture(const GuiContext& ctx, const Target& target)
 	{
@@ -329,8 +339,12 @@ namespace ParamEdit
 
 			for (int i = 0; i < (int)it->second.size(); ++i)
 			{
-				if (it->second[(size_t)i].isNotEmpty())
-					s.assets[wavePrefix + rel + ":" + juce::String(i)] = it->second[(size_t)i];
+				if (it->second[(size_t)i].isEmpty()) continue;
+
+				const auto name = wavePrefix + rel + ":" + juce::String(i);
+
+				s.assets[name] = it->second[(size_t)i];
+				s.labels[name] = ctx.audioProcessor.nameLabels.find(NameLabel::modWaveKey(key, i));
 			}
 		}
 
@@ -354,7 +368,14 @@ namespace ParamEdit
 
 			ctx.editor.collectClipAssets(owner, whole, found);
 
-			for (const auto& [k, v] : found) s.assets[assetPrefix + relOwner + ":" + k] = v;
+			for (const auto& [k, v] : found)
+			{
+				const auto name = assetPrefix + relOwner + ":" + k;
+
+				s.assets[name] = v;
+
+				if (const auto label = labelKeyOf(owner, k); label.isNotEmpty()) s.labels[name] = ctx.audioProcessor.nameLabels.find(label);
+			}
 		};
 
 		if (target.scope == Scope::Category)
@@ -447,7 +468,12 @@ namespace ParamEdit
 				if (it == snapshot.assets.end())
 					ctx.audioProcessor.unloadWtModWaveFile(key, i);
 				else if (juce::File(it->second).existsAsFile())
+				{
 					ctx.audioProcessor.loadWtModWaveFile(key, i, juce::File(it->second));
+
+					if (auto label = snapshot.labels.find(it->first); label != snapshot.labels.end())
+						ctx.audioProcessor.nameLabels.assign(NameLabel::modWaveKey(key, i), label->second);
+				}
 			}
 		}
 
@@ -484,6 +510,22 @@ namespace ParamEdit
 			if (found.empty() && !clearOthers) return;
 
 			ctx.editor.applyClipAssets(owner, whole, found, clearOthers);
+
+			// 本当に入った素材にだけ、付いていたラベルを付ける
+			std::map<juce::String, juce::String> now;
+
+			ctx.editor.collectClipAssets(owner, whole, now);
+
+			for (const auto& [k, v] : found)
+			{
+				const auto key = labelKeyOf(owner, k);
+				const auto label = snapshot.labels.find(head + k);
+				const auto loaded = now.find(k);
+
+				if (key.isEmpty() || label == snapshot.labels.end() || loaded == now.end() || loaded->second != v) continue;
+
+				ctx.audioProcessor.nameLabels.assign(key, label->second);
+			}
 		};
 
 		if (target.scope == Scope::Category)

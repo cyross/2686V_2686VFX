@@ -501,7 +501,8 @@ void GuiOpna::setup()
 
     for (int i = 0; i < OpnaPrValue::ops; ++i)
     {
-        cells[(size_t)i].setup(*this, i, OpnaGuiText::Group::opPrefix + juce::String(i + 1), false);
+        cells[(size_t)i].setup(*this, i, "", false);
+        cells[(size_t)i].useNameLabels(opLabels());
         cells[(size_t)i].onSelect = [this](int index) {
             targerOpSlider.setValue(index + 1, juce::sendNotification);
             };
@@ -532,8 +533,7 @@ void GuiOpna::setup()
     colMask.setup(stripCanvas, juce::String("") + "MASK / MML");
 
     // 今どのオペレータを触っているか。名前は rebind で入れ替える。
-    opNameLabel.setup({ .parent = *this, .title = Io::empty,
-        .justification = juce::Justification::centredLeft });
+    opNameLabel.setup(*this, opLabels(), true, tabOrder);
 
     opTargetSeparator.setupComponent(*this);
     opTargetBoard.setupComponent(*this);
@@ -1011,7 +1011,7 @@ void GuiOpna::rebind(int opIndex)
 {
     const juce::String code = OpnaPrKey::prefix + CPK::op + juce::String(opIndex);
 
-    opNameLabel.setText(OpnaGuiText::Group::opPrefix + juce::String(opIndex + 1), juce::dontSendNotification);
+    opNameLabel.setIndex(opIndex);
 
     mul.rebind(code + CPK::mul);
     dt.rebind(code + CPK::dt);
@@ -2648,7 +2648,11 @@ void GuiOpna::applyOpChParamFile(int opIndex, const juce::File& file)
 
     updateAlgorithmDisplay();
 
+    const auto oldLabel = NameLabel::get(ctx, opLabels(), opIndex);
+
     readOpParams(opIndex, *reader);
+
+    NameLabel::afterLoad(ctx, *this, opLabels(), opIndex, oldLabel);
 
     updateOpGraph(opIndex);
 }
@@ -2715,7 +2719,15 @@ void GuiOpna::readChParams(const Io::ParamReader& reader) {
 }
 
 // オペレータ 1 つぶん。並びの中のひとつを渡してもらう。
+// オペレーターに付ける名前のまとまり (4.5.0)
+NameLabel::Group GuiOpna::opLabels()
+{
+    return NameLabel::ops(OpnaPrKey::prefix, OpnaPrValue::ops);
+}
+
 void GuiOpna::readOpParams(int opIndex, const Io::ParamReader& r) {
+    NameLabel::read(ctx, r, opLabels(), opIndex);
+
     // Mul / Dt
     mul.setSelectedId(r.getInt("mul", mul.getSelectedId()), juce::sendNotification);
     dt.setSelectedId(r.getInt("dt", dt.getSelectedId()), juce::sendNotification);
@@ -2766,6 +2778,8 @@ void GuiOpna::readOpParams(int opIndex, const Io::ParamReader& r) {
 }
 
 void GuiOpna::writeOpParams(int opIndex, Io::ParamWriter& w) {
+    NameLabel::write(ctx, w, opLabels(), opIndex);
+
     // Mul / Dt
     w.set("mul", mul.getSelectedId());
     w.set("dt", dt.getSelectedId());
@@ -2872,7 +2886,11 @@ void GuiOpna::applyOpnOpChParamFile(int opIndex, const juce::File& file)
 
     updateAlgorithmDisplay();
 
+    const auto oldLabel = NameLabel::get(ctx, opLabels(), opIndex);
+
     readOpParams(opIndex, *reader);
+
+    NameLabel::afterLoad(ctx, *this, opLabels(), opIndex, oldLabel);
 }
 
 // 3.0.0 より前の形式を読む。移行のときに当時の読み手ごと書き換えて

@@ -31,7 +31,6 @@ namespace OplGuiText
 	namespace Group
 	{
 		static inline const I18n::Text mainGroup{ u8"OPLチャンネル設定", u8"OPL channel" };
-		static inline const I18n::Text opPrefix{ u8"オペレーター", u8"Operator" };
 	}
 
 	namespace PitchAdsr

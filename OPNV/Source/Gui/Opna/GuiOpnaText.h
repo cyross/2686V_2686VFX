@@ -30,7 +30,6 @@ namespace OpnaGuiText
 	namespace Group
 	{
 		static inline const I18n::Text mainGroup{ u8"OPNAチャンネル設定", u8"OPNA channel" };
-		static inline const I18n::Text opPrefix{ u8"オペレーター", u8"Operator" };
 	}
 
 	namespace PitchAdsr

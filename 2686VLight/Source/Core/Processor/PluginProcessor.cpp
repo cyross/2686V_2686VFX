@@ -677,6 +677,8 @@ void AudioPlugin2686V::loadAdpcmPlusFile(int slot, const juce::File& file)
     // 画面表示用の控え
     adpcmPlusPreviewBuffers[(size_t)slot] = std::move(sourceData);
     adpcmPlusPreviewRates[(size_t)slot] = audioReader->sampleRate;
+
+    nameLabels.set(NameLabel::adpcmPlusSlotKey(slot), file.getFileNameWithoutExtension());
 }
 // Function to load Rhythm file
 void AudioPlugin2686V::loadRhythmFile(const juce::File& file, int padIndex)
@@ -720,6 +722,8 @@ void AudioPlugin2686V::loadRhythmFile(const juce::File& file, int padIndex)
         if (padIndex >= 0 && padIndex < RhythmPrValue::pads) {
             rhythmPreviewBuffers[padIndex] = std::move(sourceData);
             rhythmPreviewRates[padIndex] = audioReader->sampleRate;
+
+            nameLabels.set(NameLabel::rhythmPadKey(padIndex), file.getFileNameWithoutExtension());
         }
     }
 }
@@ -812,6 +816,9 @@ void AudioPlugin2686V::setPresetToXml(std::unique_ptr<juce::XmlElement>& xml)
 
     // パターン (4.5.0)。組ごとの値
     patterns.write(*xml);
+
+    // 識別用ラベル (4.5.0)
+    nameLabels.write(*xml);
 };
 
 void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlState)
@@ -833,6 +840,12 @@ void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlSt
 
         while (auto* tables = xmlState->getChildByName(StepTableIo::xmlTag)) xmlState->removeChildElement(tables, true);
         while (auto* pats = xmlState->getChildByName(PatternStore::xmlTag)) xmlState->removeChildElement(pats, true);
+
+        // 識別用ラベル (4.5.0)。波形・音声を読み込むと、そのファイル名が付く。
+        // 書かれていたものは、全部読み終えてから入れる (下の FXルーティング の手前)
+        auto storedLabels = NameLabelStore::take(*xmlState);
+
+        nameLabels.replaceAll({});
 
         // MIDI の設定が書かれていなければ、標準設定ファイルの値を使う (4.5.0)
         MidiParamFile::fillMissing(getPluginDirectory(), *xmlState, apvts);
@@ -979,6 +992,9 @@ void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlSt
                 loadOpzx7Wt2File(i, wt2File);
             }
         }
+
+        // 識別用ラベル (4.5.0)
+        if (storedLabels.has_value()) nameLabels.replaceAll(std::move(*storedLabels));
 
         // FXルーティング
         //
@@ -1528,6 +1544,7 @@ void AudioPlugin2686V::unloadAdpcmPlusFile(int slot)
     if (slot < 0 || slot >= Global::AdpcmPlus::slots) return;
 
     adpcmPlusFilePaths[(size_t)slot].clear();
+    nameLabels.reset(NameLabel::adpcmPlusSlotKey(slot));
     adpcmPlusPreviewBuffers[(size_t)slot].clear();
 
     m_adpcmPlusPcm[(size_t)slot].clear();
@@ -1546,6 +1563,7 @@ void AudioPlugin2686V::unloadRhythmFile(int padIndex)
 
     // パス情報を削除
     rhythmFilePaths[padIndex].clear();
+    nameLabels.reset(NameLabel::rhythmPadKey(padIndex));
 
     // 画面表示用の控えも捨てる
     if (padIndex < RhythmPrValue::pads) rhythmPreviewBuffers[padIndex].clear();
@@ -1708,6 +1726,11 @@ void AudioPlugin2686V::initPreset()
         unloadOpzx7PcmFile(i);
         unloadOpzx7WtFile(i);
     }
+
+    // 識別用ラベル (4.5.0)。まだ読み込んである波形には、そのファイル名を付け直す
+    resetNameLabels();
+
+    resetWtPlusLabels();
 }
 
 void AudioPlugin2686V::initParams(const juce::String& code)
@@ -1731,6 +1754,9 @@ void AudioPlugin2686V::initParams(const juce::String& code)
 
     // パターン (4.5.0) の組も、このチャンネルのぶんを初期値へ
     patterns.reset(code);
+
+    // オペレーターの識別用ラベル (4.5.0) も外す。波形・音声のものは、読み込んだままなら残す
+    nameLabels.resetOps(code);
 
 
     if (code == "ADPCM_") {
@@ -1985,6 +2011,7 @@ void AudioPlugin2686V::loadWtPlusWaveFile(int slot, const juce::File& file)
     suspendProcessing(false);
 
     wtPlusWavePaths[slot] = file.getFullPathName();
+    nameLabels.set(NameLabel::wtPlusSlotKey(slot), file.getFileNameWithoutExtension());
 }
 
 // WT PITCH MOD (PCE モード) の変調波形を読み込む。
@@ -2087,6 +2114,7 @@ void AudioPlugin2686V::loadWtModWaveFile(const juce::String& code, int slot, con
     suspendProcessing(false);
 
     modWavePaths[code][(size_t)slot] = file.getFullPathName();
+    nameLabels.set(NameLabel::modWaveKey(code, slot), file.getFileNameWithoutExtension());
 }
 
 void AudioPlugin2686V::unloadWtModWaveFile(const juce::String& code, int slot)
@@ -2103,6 +2131,16 @@ void AudioPlugin2686V::unloadWtModWaveFile(const juce::String& code, int slot)
     suspendProcessing(false);
 
     modWavePaths[code][(size_t)slot].clear();
+    nameLabels.reset(NameLabel::modWaveKey(code, slot));
+}
+
+void AudioPlugin2686V::resetWtPlusLabels()
+{
+    for (int i = 0; i < Global::WtPlus::slots; ++i) {
+        const auto& path = wtPlusWavePaths[i];
+
+        if (path.isNotEmpty()) nameLabels.set(NameLabel::wtPlusSlotKey(i), juce::File(path).getFileNameWithoutExtension());
+    }
 }
 
 void AudioPlugin2686V::unloadWtPlusWaveFile(int slot)
@@ -2117,6 +2155,7 @@ void AudioPlugin2686V::unloadWtPlusWaveFile(int slot)
     suspendProcessing(false);
 
     wtPlusWavePaths[slot] = juce::String();
+    nameLabels.reset(NameLabel::wtPlusSlotKey(slot));
 }
 
 // 全ボイスへ波形メモリ配列の参照を渡す。

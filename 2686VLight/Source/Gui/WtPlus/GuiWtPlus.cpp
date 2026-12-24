@@ -85,7 +85,13 @@ void GuiWtPlus::setup() {
     slotSlider.setExplicitFocusOrder(++tabOrder);
 
     // どのスロットが鳴っているのかは、並べた波形のほうにも印を付ける。
-    slotSlider.onValueChange = [this] { this->slotPreviews.setActive((int)this->slotSlider.getValue()); };
+    slotSlider.onValueChange = [this] {
+        this->slotPreviews.setActive((int)this->slotSlider.getValue());
+        this->slotName.setIndex((int)this->slotSlider.getValue());
+    };
+
+    slotName.setup(waveGroup.contentCanvas, NameLabel::wtPlusSlots(), false, tabOrder);
+    slotName.setIndex((int)slotSlider.getValue());
 
     interpolateButton.setup({ .parent = waveGroup.contentCanvas, .id = code + CPK::Wt::interpolate, .title = WtPlusGuiText::Wt::interpolate, .isReset = true, .isResized = true });
     interpolateButton.setWantsKeyboardFocus(true);
@@ -119,6 +125,8 @@ void GuiWtPlus::setup() {
     slotTarget.setExplicitFocusOrder(++tabOrder);
     slotTarget.onValueChange = [this] { applySlotTarget(); };
 
+    slotTargetName.setup(waveGroup.contentCanvas, NameLabel::wtPlusSlots(), false, tabOrder);
+
     slotWtBtn.setup({ .parent = waveGroup.contentCanvas, .title = WtPlusGuiText::Wt::Slots::wt, .bgColor = GuiColor::WaveFile::LoadWtBg, .isReset = false, .isResized = true});
     slotWtBtn.setWantsKeyboardFocus(true);
     slotWtBtn.setExplicitFocusOrder(++tabOrder);
@@ -141,6 +149,7 @@ void GuiWtPlus::setup() {
 
     // 32 個あるので 1 行 3 個では縦に伸びすぎる。8 個ずつ 4 行に収める。
     slotPreviews.setup(waveGroup.contentCanvas, GuiColor::WavePreview::WaveMemory, Global::WtPlus::slots, 8);
+    slotPreviews.useNameLabels(NameLabel::wtPlusSlots());
 
     // プレビューのスロットを押すと、そのスロットを TARGET にする (4.5.0)
     slotPreviews.setOnSlotClicked([this](int slot) {
@@ -415,12 +424,14 @@ void GuiWtPlus::layoutWaveCat(juce::Rectangle<int>& rect)
     bool visible = waveCat.isDetailVisible();
 
     slotSlider.setVisibleWithLabel(visible);
+    slotName.setVisible(visible);
     interpolateButton.setVisible(visible);
     stepsSelector.setVisibleWithLabel(visible);
 
     if (visible)
     {
         layoutMain({ .mainRect = rect, .label = &slotSlider.label, .component = &slotSlider });
+        layoutMain({ .mainRect = rect, .component = &slotName });
         layoutMain({ .mainRect = rect, .component = &interpolateButton });
         layoutMain({ .mainRect = rect, .label = &stepsSelector.label, .component = &stepsSelector, });
 
@@ -461,6 +472,7 @@ void GuiWtPlus::layoutSlotsCat(juce::Rectangle<int>& rect)
     bool visible = slotsCat.isDetailVisible();
 
     slotTarget.setVisibleWithLabel(visible);
+    slotTargetName.setVisible(visible);
     slotWtBtn.setVisible(visible);
     slotWt2Btn.setVisible(visible);
     slotClearBtn.setVisible(visible);
@@ -471,6 +483,7 @@ void GuiWtPlus::layoutSlotsCat(juce::Rectangle<int>& rect)
     {
         // 対象を選ぶつまみ、1 組のボタン、そして波形をまとめた区画の順に置く。
         layoutMain({ .mainRect = rect, .label = &slotTarget.label, .component = &slotTarget });
+        layoutMain({ .mainRect = rect, .component = &slotTargetName });
 
         auto rowArea = rect.removeFromTop(CoreGuiValue::MainGroup::Row::height);
 
@@ -696,9 +709,14 @@ void GuiWtPlus::importSlotWave(int slot, bool isWt2)
                     // メッセージが詰まっていれば 50ms よりずっと遅れて発火する。
                     if (safe == nullptr) return;
 
+                    const auto labels = NameLabel::wtPlusSlots();
+                    const auto oldLabel = NameLabel::get(ctx, labels, slot);
+
                     pluginOf(ctx).loadWtPlusWaveFile(slot, file);
 
                     updateSlotFileName(slot);
+
+                    NameLabel::afterLoad(ctx, *this, labels, slot, oldLabel);
                 });
         }
     );
@@ -743,6 +761,7 @@ void GuiWtPlus::applySlotTarget()
     const int slot = targetSlot();
 
     slotPreviews.setSelected(slot);
+    slotTargetName.setIndex(slot);
 
     updateSlotFileName(slot);
 
@@ -942,6 +961,9 @@ void GuiWtPlus::applyChParamFile(const juce::File& file) {
 
             updateSlotFileName(i);
         }
+
+        // 名前 (4.5.0)。無いファイルでは、読み込んだ波形のファイル名のまま
+        NameLabel::read(ctx, r, NameLabel::wtPlusSlots(), i);
     }
 
     // Wave
@@ -1046,6 +1068,8 @@ void GuiWtPlus::writeChParams(Io::ParamWriter& writer) {
 		// 読み込んだ波形の場所。基準は Io::PathRoot で選ぶ。
 		w.set("waveFile", pluginOf(ctx).toStoredPath(pluginOf(ctx).wtPlusWavePaths[i],
 			pluginOf(ctx).defaultWavetableDir, false));
+
+		NameLabel::write(ctx, w, NameLabel::wtPlusSlots(), i);
 	}
 
 	// Wave

@@ -31,7 +31,7 @@ public:
     static double align(double value, double step, double lo, double hi);
 };
 
-class GuiEnvelopeGraph : public juce::Component, private juce::ScrollBar::Listener, private juce::Timer
+class GuiEnvelopeGraph : public juce::Component, public juce::SettableTooltipClient, private juce::ScrollBar::Listener, private juce::Timer
 {
 public:
     GuiEnvelopeGraph();

@@ -11,11 +11,6 @@ namespace RhythmGuiText
 	static inline const juce::String bit = u8"BIT";
 	static inline const juce::String rate = u8"RATE";
 
-	// パッドの名前。番号の並びと一致していること。
-	//
-	// 設定は 1 組しか置かないので、見出しへ出す名前はここから引く。
-	static inline const juce::String padNames[] = { "BD", "SD", "RIM", "TOM", "CYMBAL", "HI-HAT" };
-
 	namespace Category
 	{
 		static inline const juce::String form = u8"FORM";
@@ -35,7 +30,6 @@ namespace RhythmGuiText
 	namespace Group
 	{
 		static inline const I18n::Text mainGroup{ u8"リズム音源チャンネル設定", u8"RHYTHM channel" };
-		static inline const juce::String padPrefix = u8"Pad";
 	}
 
 	namespace Rhythm
