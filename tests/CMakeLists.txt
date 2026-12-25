@@ -293,6 +293,11 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/Op24MainGroupTest.cpp")
     endif()
 
+    # GPU で鳴らしている途中で失敗したとき。エンジンは OPZX7 と OP24 に 1 つずつある
+    if(CY_PLUGIN STREQUAL "OP24V" OR CY_PLUGIN STREQUAL "OPZX7S")
+        target_sources(${CY_GUI_TEST} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/gui/GpuFailureTest.cpp")
+    endif()
+
     # 2686VFX にしかない機能 (変調を動かす鍵盤の割り当て、出力の LEVEL と全体のバイパス)
     if(CY_PLUGIN STREQUAL "2686VFX")
         target_sources(${CY_GUI_TEST} PRIVATE

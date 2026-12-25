@@ -162,26 +162,15 @@ void Op24Operator::updateFrequency()
     m_phaseDelta = finalFreq / m_sampleRate;
 }
 
-// 音色モードで表へ作り直す端折り方の表を受け取る (4.5.0)。区間は calcWaveform と同じく切り出す
+// 音色モードで表へ作り直す端折り方の表を受け取る (4.5.0)。区間は calcWaveform と同じく切り出す (PcmToneSource)
 void Op24Operator::acquireToneTable()
 {
     if (!m_params.pcm.tone || !PcmToneTable::usesTable(m_params.pcm.toneFit)) return;
 
-    const std::vector<float>* buffer = m_pcmBuffer;
-    const size_t totalSize = buffer != nullptr ? buffer->size() : 0;
+    const int fit = m_params.pcm.toneFit;
 
-    if (totalSize == 0) {
-        m_toneTable = PcmToneTable::acquire(m_params.pcm.toneFit, (const float*)nullptr, 0, 0, 0, [](float v) { return v; });
-        return;
-    }
-
-    size_t offsetSamples = (size_t)((m_params.pcm.offset / 1000.0f) * m_hostSampleRate);
-
-    if (offsetSamples >= totalSize) offsetSamples = totalSize - 1;
-
-    const size_t playSize = std::max<size_t>(1, (size_t)((totalSize - offsetSamples) * m_params.pcm.ratio));
-
-    m_toneTable = PcmToneTable::acquire(m_params.pcm.toneFit, buffer->data(), totalSize, offsetSamples, playSize, [](float v) { return v; });
+    m_toneTable = PcmToneSource::withOperator(m_pcmBuffer, m_params.pcm.offset, m_params.pcm.ratio, m_hostSampleRate,
+        [fit](const auto& region) { return PcmToneTable::acquire(fit, region); });
 }
 
 void Op24Operator::noteOn(float frequency, float velocity, int noteNumber, bool isLegato)

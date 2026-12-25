@@ -9,5 +9,5 @@
 class FmCore : public SynthCore
 {
 public:
-    FmCore() : SynthCore() {}
+    explicit FmCore(int ops) : SynthCore(ops) {}
 };

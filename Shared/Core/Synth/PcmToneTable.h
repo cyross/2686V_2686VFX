@@ -1,11 +1,13 @@
 ﻿#pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <complex>
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <thread>
 #include <vector>
 
 #include "Shared/Core/Processor/ProcessorValues.h"
@@ -33,9 +35,12 @@
 // 段差が残るとそれがそのまま雑音になる。
 //
 // 表は押したときに受け取る (acquire)。同じ区間・素材・端折り方の表はスレッドごとに
-// 取っておき、ボイスどうしで使い回す。長い素材では作るのに数ミリ秒かかるので、
-// ボイスごとに作り直すと和音の頭で音が途切れる。スレッドごとに分けてあるので、
-// 鳴らしている音と生成波形のプレビューが同じ表に触ることはない。
+// 取っておき、ボイスどうしで使い回す。
+//
+// 作る手間は 1 枚で数ミリ秒から数十ミリ秒かかり、オペレーターの数だけ重なるので、音の
+// スレッドで作ると音が途切れる。素材を読んだとき・設定を変えたときに、メッセージスレッドが
+// 先に作って置いておき (PcmTonePrebuild → Store)、音のスレッドは受け取るだけにする。
+// まだ置いていないとき (変えた直後や書き出しなど) は、その場で作る。
 // 鳴らしている最中に P.OFFSET などを動かしても、その音の表は変わらない (次に押したときから)。
 namespace PcmToneTable
 {
@@ -485,7 +490,8 @@ namespace PcmToneTable
     {
         struct Key
         {
-            const void* data = nullptr;
+            // 素材の見分け。標本の置き場所か、素材に付けた番号 (PcmSharedData::id)
+            uint64_t source = 0;
             size_t total = 0;
             size_t start = 0;
             size_t length = 0;
@@ -494,7 +500,7 @@ namespace PcmToneTable
 
             bool operator==(const Key& o) const noexcept
             {
-                return data == o.data && total == o.total && start == o.start && length == o.length
+                return source == o.source && total == o.total && start == o.start && length == o.length
                     && fit == o.fit && print == o.print;
             }
         };
@@ -518,8 +524,12 @@ namespace PcmToneTable
             return h;
         }
 
-        // スレッドごとに取っておく表。いっぱいになったら、いちばん長く使っていないものと入れ替える
-        inline constexpr size_t cacheEntries = 8;
+        // スレッドごとに取っておく表の数。いっぱいになったら、いちばん長く使っていないものと入れ替える。
+        // 1 音で使う数 (OP24 の 24) より少ないと、押すたびに全部を作り直すことになる
+        inline constexpr size_t cacheEntries = 64;
+
+        // メッセージスレッドが作って置いておく表の数。プラグインをいくつ立てても分け合う (1 枚 8KB)
+        inline constexpr size_t storeEntries = 512;
 
         struct Entry
         {
@@ -527,6 +537,86 @@ namespace PcmToneTable
             TablePtr table;
             uint64_t used = 0;
         };
+
+        // 空きがあれば足し、無ければいちばん長く使っていないものと入れ替える。追い出した表を返す
+        inline TablePtr insert(std::vector<Entry>& entries, size_t limit, Entry entry)
+        {
+            if (entries.size() < limit) {
+                if (entries.capacity() < limit) entries.reserve(limit);
+
+                entries.push_back(std::move(entry));
+
+                return nullptr;
+            }
+
+            auto oldest = std::min_element(entries.begin(), entries.end(),
+                [](const Entry& a, const Entry& b) { return a.used < b.used; });
+
+            std::swap(*oldest, entry);
+
+            return entry.table;
+        }
+
+        // メッセージスレッドが作り、音のスレッドが受け取る表の置き場。
+        // 鍵を持つのは探すあいだだけで、表を作るのも、追い出した表を捨てるのも鍵の外で行う
+        class Store
+        {
+        public:
+            TablePtr find(const Key& key)
+            {
+                const Guard guard(m_lock);
+
+                ++m_clock;
+
+                for (auto& e : m_entries) {
+                    if (e.key == key) {
+                        e.used = m_clock;
+                        return e.table;
+                    }
+                }
+
+                return nullptr;
+            }
+
+            void put(const Key& key, TablePtr table)
+            {
+                // 番人より先に宣言しておく (鍵を放してから捨てられる)
+                TablePtr dropped;
+
+                const Guard guard(m_lock);
+
+                for (const auto& e : m_entries) if (e.key == key) return;
+
+                dropped = insert(m_entries, storeEntries, { key, std::move(table), ++m_clock });
+            }
+
+        private:
+            struct Guard
+            {
+                explicit Guard(std::atomic_flag& f) : flag(f)
+                {
+                    while (flag.test_and_set(std::memory_order_acquire)) std::this_thread::yield();
+                }
+
+                ~Guard() { flag.clear(std::memory_order_release); }
+
+                Guard(const Guard&) = delete;
+                Guard& operator=(const Guard&) = delete;
+
+                std::atomic_flag& flag;
+            };
+
+            std::atomic_flag m_lock;
+            std::vector<Entry> m_entries;
+            uint64_t m_clock = 0;
+        };
+
+        inline Store& store()
+        {
+            static Store shared;
+
+            return shared;
+        }
 
         struct ThreadCache
         {
@@ -542,21 +632,59 @@ namespace PcmToneTable
         }
     }
 
-    // data[start, start + length) の区間から作った表を返す。toFloat は標本を -1〜1 へ直す。
-    // 素材が無ければ無音の表
+    // 素材の区間。[start, start + length) を 1 周期の表へ縮める。
+    // source は素材の見分け。0 なら標本の置き場所で見分ける
     template <typename Sample, typename ToFloat>
-    TablePtr acquire(int fit, const Sample* data, size_t total, size_t start, size_t length, ToFloat toFloat)
+    struct Region
     {
-        if (data == nullptr || total == 0) {
+        const Sample* data = nullptr;
+        size_t total = 0;
+        size_t start = 0;
+        size_t length = 0;
+        ToFloat toFloat;
+        uint64_t source = 0;
+
+        bool empty() const noexcept { return data == nullptr || total == 0; }
+
+        void clamp()
+        {
+            start = std::min(start, total - 1);
+            length = std::clamp<size_t>(length, 1, total - start);
+        }
+
+        Detail::Key key(int fit) const
+        {
+            return { source != 0 ? source : (uint64_t)(uintptr_t)data, total, start, length, fit,
+                Detail::fingerprint(data, start, length, toFloat) };
+        }
+
+        TablePtr build(int fit) const
+        {
+            std::vector<float> region(length);
+
+            for (size_t i = 0; i < length; ++i) region[i] = toFloat(data[start + i]);
+
+            auto table = std::make_shared<std::vector<float>>();
+
+            PcmToneTable::build(fit, region, *table);
+
+            return table;
+        }
+    };
+
+    // 区間から作った表を返す。素材が無ければ無音の表
+    template <typename Sample, typename ToFloat>
+    TablePtr acquire(int fit, Region<Sample, ToFloat> region)
+    {
+        if (region.empty()) {
             static const TablePtr silent = std::make_shared<const std::vector<float>>((size_t)size, 0.0f);
 
             return silent;
         }
 
-        start = std::min(start, total - 1);
-        length = std::clamp<size_t>(length, 1, total - start);
+        region.clamp();
 
-        const Detail::Key key{ (const void*)data, total, start, length, fit, Detail::fingerprint(data, start, length, toFloat) };
+        const auto key = region.key(fit);
 
         auto& cache = Detail::threadCache();
 
@@ -569,26 +697,19 @@ namespace PcmToneTable
             }
         }
 
-        std::vector<float> region(length);
+        auto table = Detail::store().find(key);
 
-        for (size_t i = 0; i < length; ++i) region[i] = toFloat(data[start + i]);
+        if (table == nullptr) table = region.build(fit);
 
-        auto table = std::make_shared<std::vector<float>>();
-
-        build(fit, region, *table);
-
-        Detail::Entry entry{ key, table, cache.clock };
-
-        if (cache.entries.size() < Detail::cacheEntries) {
-            cache.entries.push_back(std::move(entry));
-        }
-        else {
-            auto oldest = std::min_element(cache.entries.begin(), cache.entries.end(),
-                [](const Detail::Entry& a, const Detail::Entry& b) { return a.used < b.used; });
-
-            *oldest = std::move(entry);
-        }
+        Detail::insert(cache.entries, Detail::cacheEntries, { key, table, cache.clock });
 
         return table;
+    }
+
+    // data[start, start + length) の区間から作った表を返す。toFloat は標本を -1〜1 へ直す
+    template <typename Sample, typename ToFloat>
+    TablePtr acquire(int fit, const Sample* data, size_t total, size_t start, size_t length, ToFloat toFloat)
+    {
+        return acquire(fit, Region<Sample, ToFloat>{ data, total, start, length, toFloat });
     }
 }

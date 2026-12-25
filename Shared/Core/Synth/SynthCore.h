@@ -13,6 +13,9 @@
 class SynthCore
 {
 public:
+    // ops は音源のオペレーター (パッド) の数。持たない音源は 0 (PARAM ENV はチャンネルの 1 本だけ)
+    explicit SynthCore(int ops) : m_paramMod(ops) {}
+
     bool m_pitchResetOnLegato = false;
     UnisonState m_unison;
 

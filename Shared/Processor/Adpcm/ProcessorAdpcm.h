@@ -4,6 +4,7 @@
 
 #include "Shared/Core/Synth/SynthCoreParams.h"
 #include "../../Core/Processor/ProcessorBase.h"
+#include "../../Core/Processor/PcmTonePrebuild.h"
 #include "../../Core/Processor/ProcessorStructs.h"
 #include "../../Core/Processor/ProcessorTapSeq.h"
 #include "../../Core/Processor/ProcessorParamMod.h"
@@ -54,6 +55,14 @@ public:
     void apply(void* chip, const ParamMod::Override* list, int count) override;
 
     const ParamModResolver& paramMod() const { return modResolver; }
+
+    // PCM の音色モードの表を先に作っておく。メッセージスレッドから呼ぶ (PcmTonePrebuild, 4.5.0)
+    void prebuildTone(PcmTonePrebuild& tone, PcmSharedStore& store)
+    {
+        const bool encoded = GenPcmHelper::isEncodedMode(PrHelper::getInt(pQuality.mode));
+
+        tone.addShared(pPcm, encoded, store);
+    }
 private:
     void applyChannel(AdpcmParams& p);
 };

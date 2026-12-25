@@ -14,6 +14,7 @@
 #include <cmath>
 
 #include "Core/Processor/PluginProcessor.h"
+#include "Shared/Core/Processor/PcmTonePrebuild.h"
 #include "Shared/Core/Const/ConstGlobal.h"
 #include "Shared/Core/Processor/ProcessorKeys.h"
 #include "Shared/Core/Processor/ProcessorValues.h"
@@ -190,4 +191,69 @@ TEST_CASE("PCM 音色モード: 表へ作り直す端折り方で鳴り、周期
 
     // PCM を持たない本 (OPNV など) では、見るものが無いまま終わる
     MESSAGE("checked " << checked);
+}
+
+TEST_CASE("PCM 音色モード: 素材や設定が変わると、押す前に表を作っておく (4.5.0)")
+{
+    std::vector<float> source(20000);
+
+    for (size_t i = 0; i < source.size(); ++i) source[i] = (float)std::sin((double)i * 0.05);
+
+    constexpr double rate = 48000.0;
+
+    std::atomic<float> offset{ 0.0f };
+    std::atomic<float> ratio{ 1.0f };
+    std::atomic<float> speed{ 1.0f };
+    std::atomic<float> tone{ 1.0f };
+    std::atomic<float> fit{ (float)CPV::Pcm::ToneFit::median };
+
+    PrPtrsPcm ptrs;
+    ptrs.offset = &offset;
+    ptrs.ratio = &ratio;
+    ptrs.speed = &speed;
+    ptrs.tone = &tone;
+    ptrs.toneFit = &fit;
+
+    // 鳴らす側と同じ区間の表が、置き場にあるか
+    auto stored = [&] {
+        return PcmToneSource::withOperator(&source, offset.load(), ratio.load(), rate, [&](auto region) {
+            region.clamp();
+            return PcmToneTable::Detail::store().find(region.key((int)fit.load())) != nullptr;
+        });
+    };
+
+    PcmTonePrebuild prebuild;
+    prebuild.add([&](PcmTonePrebuild& t) { t.addOperator(ptrs, source, rate); });
+
+    CHECK_FALSE(stored());
+    prebuild.run(15.0);
+    CHECK(stored());
+
+    offset = 50.0f;
+    CHECK_FALSE(stored());
+    prebuild.run(15.0);
+    CHECK(stored());
+
+    // 切っていれば作らない
+    tone = 0.0f;
+    offset = 80.0f;
+    prebuild.run(15.0);
+    CHECK_FALSE(stored());
+
+    // ADPCM の素材は枠を回すので、写しどうしを番号で見分ける
+    PcmSharedStore shared;
+    shared.setSource(source, rate);
+
+    tone = 1.0f;
+
+    PcmTonePrebuild sharedPrebuild;
+    sharedPrebuild.add([&](PcmTonePrebuild& t) { t.addShared(ptrs, false, shared); });
+    sharedPrebuild.run(15.0);
+
+    shared.acquireForAudio();
+
+    CHECK(PcmToneSource::withShared(shared.forAudio(), false, offset.load(), ratio.load(), [&](auto region) {
+        region.clamp();
+        return PcmToneTable::Detail::store().find(region.key((int)fit.load())) != nullptr;
+    }));
 }

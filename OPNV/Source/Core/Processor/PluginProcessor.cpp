@@ -146,6 +146,7 @@ AudioPlugin2686V::AudioPlugin2686V()
 
     loadStartupSettings();
 
+
     // MIDI の標準設定 (4.5.0)。DAW の状態やプリセットを読めば、そちらの MIDI の設定に替わる
     MidiParamFile::applyAtStartup(getPluginDirectory(), apvts);
 }

@@ -33,7 +33,7 @@ namespace Opzx7Gpu { class Engine; }
 class Opzx7Core : public FmCore
 {
 public:
-    Opzx7Core() : FmCore() {}
+    Opzx7Core() : FmCore(Opzx7PrValue::ops) {}
 
     using Opzx7LfoCalculator = float(*)(double phase, float noise);
 

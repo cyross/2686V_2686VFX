@@ -23,7 +23,7 @@
 class Opl3Core : public FmCore
 {
 public:
-    Opl3Core() : FmCore() {}
+    Opl3Core() : FmCore(Opl3PrValue::ops) {}
 
     struct AlgRouting {
         std::array<float, Opl3PrValue::ops> out;                // 最終出力へのミックス割合
