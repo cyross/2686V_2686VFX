@@ -2,7 +2,7 @@
 // MIDI 区分のファイル (4.5.0)
 // ============================================================================
 // インポート・エクスポートと、起動時に読む標準設定ファイル (midi_std.params.json)。
-// 標準設定ファイルの置き場は GuiTestMain がテスト用のフォルダへ差し替えている。
+// プラグインのフォルダーは GuiTestMain がテスト用のフォルダへ差し替えている。
 #include "doctest/doctest.h"
 
 #include <JuceHeader.h>
@@ -70,7 +70,7 @@ namespace
 	// 標準設定ファイルを残さない (ほかのテストの初期値が変わってしまう)
 	struct NoStandardFile
 	{
-		juce::File file = MidiParamFile::standardFile({});
+		juce::File file = MidiParamFile::standardFile(Io::pluginDirectory());
 
 		NoStandardFile() { file.deleteFile(); }
 		~NoStandardFile() { file.deleteFile(); }
@@ -213,7 +213,7 @@ TEST_CASE("MIDI の標準設定: スタンドアロンの起動時は、読み�
 		checkValues(*next, other);
 
 		setValues(*p, custom);
-		REQUIRE(MidiParamFile::saveStandard({}, p->apvts));
+		REQUIRE(MidiParamFile::saveStandard(p->getPluginDirectory(), p->apvts));
 	}
 
 	// 起動時の読み戻しは標準設定、そのあとに読む状態は書かれている値

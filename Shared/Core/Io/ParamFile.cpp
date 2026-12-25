@@ -1,5 +1,6 @@
 ﻿#include "Shared/Core/Gui/GuiI18n.h"
 #include "./ParamFile.h"
+#include "../Const/ConstFileValues.h"
 
 #include <yaml-cpp/yaml.h>
 
@@ -349,6 +350,24 @@ namespace Io
 		if (!file.existsAsFile()) return {};
 
 		return parseAny(file.loadFileAsString());
+	}
+
+	juce::File& pluginDirectoryForTests()
+	{
+		static juce::File directory;
+
+		return directory;
+	}
+
+	juce::File pluginDirectory()
+	{
+		const auto& forTests = pluginDirectoryForTests();
+		const auto dir = forTests != juce::File() ? forTests
+			: juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile(Folder::asset);
+
+		if (!dir.exists()) dir.createDirectory();
+
+		return dir;
 	}
 
 	juce::File resolveFile(const juce::File& directory, const juce::String& baseName)

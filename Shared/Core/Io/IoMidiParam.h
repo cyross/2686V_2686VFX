@@ -94,20 +94,9 @@ namespace MidiParamFile
 	// ------------------------------------------------------------------------
 	// 標準設定ファイル
 	// ------------------------------------------------------------------------
-	// テストが、使っている人の標準設定を読んだり上書きしたりしないように差し替える置き場。
-	// 空なら pluginDir を使う
-	inline juce::File& standardDirectoryForTests()
-	{
-		static juce::File directory;
-
-		return directory;
-	}
-
 	inline juce::File standardFile(const juce::File& pluginDir)
 	{
-		const auto& forTests = standardDirectoryForTests();
-
-		return (forTests == juce::File() ? pluginDir : forTests).getChildFile("midi_std.params.json");
+		return pluginDir.getChildFile("midi_std.params.json");
 	}
 
 	// 名前が .json と決まっているので、設定ファイルの形式の選択によらず JSON で書く
