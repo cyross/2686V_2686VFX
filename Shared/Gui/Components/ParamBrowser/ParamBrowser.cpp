@@ -1,4 +1,5 @@
 ﻿#include "./ParamBrowser.h"
+#include "../NameLabel/NameLabel.h"
 
 #include <algorithm>
 #include <array>
@@ -938,6 +939,12 @@ void GuiParamBrowser::rebuildView()
 
     if (m_sort != Sort::none)
     {
+        // ラベルで並べるときは、出す前に全部を読む
+        if (m_sortColumn == Column::label)
+        {
+            for (int i : files) loadLabel(m_items[(size_t)i]);
+        }
+
         const bool up = (m_sort == Sort::ascending);
         const Column column = m_sortColumn;
         const auto* items = &m_items;
@@ -951,6 +958,7 @@ void GuiParamBrowser::rebuildView()
                 {
                 case Column::category: return item.category;
                 case Column::format: return item.format;
+                case Column::label: return item.label;
                 default: return item.name;
                 }
             };
@@ -982,6 +990,15 @@ void GuiParamBrowser::rebuildView()
     const int maxScroll = juce::jmax(0, (int)m_view.size() - visibleRows());
 
     m_scroll = juce::jlimit(0, maxScroll, m_scroll);
+}
+
+void GuiParamBrowser::loadLabel(Item& item)
+{
+    if (item.labelLoaded) return;
+
+    item.labelLoaded = true;
+
+    if (!item.isFolder && item.kind == Kind::param) item.label = ChannelLabel::readFrom(item.file);
 }
 
 // プレビューは行を出すときに用意する。作り方は種類ごとに違う。
@@ -1792,12 +1809,13 @@ juce::Rectangle<int> GuiParamBrowser::rowArea(int viewIndex) const
 juce::Rectangle<int> GuiParamBrowser::columnArea(juce::Rectangle<int> row, Column column) const
 {
     const int nameWidth = juce::jmax(80,
-        row.getWidth() - categoryWidth - formatWidth - previewWidth - actionWidth);
+        row.getWidth() - labelWidth - categoryWidth - formatWidth - previewWidth - actionWidth);
 
     switch (column)
     {
-    case Column::category: return { row.getX() + nameWidth, row.getY(), categoryWidth, row.getHeight() };
-    case Column::format: return { row.getX() + nameWidth + categoryWidth, row.getY(), formatWidth, row.getHeight() };
+    case Column::label: return { row.getX() + nameWidth, row.getY(), labelWidth, row.getHeight() };
+    case Column::category: return { row.getX() + nameWidth + labelWidth, row.getY(), categoryWidth, row.getHeight() };
+    case Column::format: return { row.getX() + nameWidth + labelWidth + categoryWidth, row.getY(), formatWidth, row.getHeight() };
     default: return { row.getX(), row.getY(), nameWidth, row.getHeight() };
     }
 }
@@ -1959,7 +1977,7 @@ void GuiParamBrowser::mouseDown(const juce::MouseEvent& event)
 
     if (header.contains(at))
     {
-        for (Column column : { Column::name, Column::category, Column::format })
+        for (Column column : { Column::name, Column::label, Column::category, Column::format })
         {
             if (columnArea(header.withTrimmedRight(scrollBarWidth), column).contains(at))
             {
@@ -2325,6 +2343,7 @@ void GuiParamBrowser::drawHeader(juce::Graphics& g)
 
     const HeadRow heads[] = {
         { Column::name, EditorGuiText::ParamBrowser::columnName },
+        { Column::label, EditorGuiText::ParamBrowser::columnLabel },
         { Column::category, EditorGuiText::ParamBrowser::columnCategory },
         { Column::format, EditorGuiText::ParamBrowser::columnFormat },
     };
@@ -2377,7 +2396,11 @@ void GuiParamBrowser::drawRows(juce::Graphics& g)
 
     // 貯めてあるものは、出す行のぶんだけ見に行く。開いた時点で全部を
     // 見に行くと、件数の多いフォルダで待たされる。
-    for (int i = m_scroll; i < last; ++i) loadPreview(m_view[(size_t)i]);
+    for (int i = m_scroll; i < last; ++i)
+    {
+        loadPreview(m_view[(size_t)i]);
+        loadLabel(m_items[(size_t)m_view[(size_t)i]]);
+    }
 
     for (int i = m_scroll; i < last; ++i) drawRow(g, i);
 }
@@ -2425,6 +2448,8 @@ void GuiParamBrowser::drawRow(juce::Graphics& g, int viewIndex)
     g.drawText(item.name, nameCell, juce::Justification::centredLeft, true);
 
     g.setFont(juce::FontOptions(13.0f));
+    g.drawText(item.label, columnArea(row, Column::label).reduced(6, 0),
+        juce::Justification::centredLeft, true);
     g.drawText(item.category, columnArea(row, Column::category).reduced(6, 0),
         juce::Justification::centredLeft, false);
     g.drawText(item.format, columnArea(row, Column::format).reduced(6, 0),

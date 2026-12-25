@@ -7,6 +7,7 @@
 
 #include "../Processor/PluginProcessor.h"
 #include "Shared/Core/Gui/GuiLF.h"
+#include "Shared/Core/Gui/GuiTooltipWindow.h"
 #include "Shared/Core/Gui/GuiLazy.h"
 #include "Shared/Core/Gui/GuiContext.h"
 #include "Shared/Core/Gui/GuiStepTableUndo.h"
@@ -340,7 +341,7 @@ private:
     juce::TextButton initParamsButton;
 
     std::unique_ptr<juce::FileChooser> fileChooser;
-    std::unique_ptr<juce::TooltipWindow> tooltipWindow;
+    std::unique_ptr<GuiTooltipWindow> tooltipWindow;
 
 
     GuiLazy<GuiOpna> opnaGui;  // OPNA

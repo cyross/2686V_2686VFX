@@ -25,6 +25,7 @@ namespace EditorGuiText
 		static inline const I18n::Text formatPlain{ u8"無印", u8"Plain" };
 
 		static inline const I18n::Text columnName{ u8"ファイル名", u8"File name" };
+		static inline const I18n::Text columnLabel{ u8"チャンネルラベル", u8"Channel label" };
 		static inline const I18n::Text columnCategory{ u8"区分", u8"Kind" };
 		static inline const I18n::Text columnFormat{ u8"形式", u8"Format" };
 		static inline const I18n::Text columnPreview{ u8"波形", u8"Waveform" };

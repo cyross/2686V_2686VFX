@@ -51,6 +51,15 @@ namespace CoreGuiValue
 		static inline constexpr int paddingBottom = 8;
 	}
 
+	// チャンネルラベルの欄。プリセット名の欄の 3/4 の高さで、上下を gap ずつ空ける
+	namespace ChannelLabelRow
+	{
+		static inline constexpr int height = 18;
+		static inline constexpr int gap = 2;
+		static inline constexpr int margin = 3;
+		static inline constexpr float fontSize = 10.0f;
+	}
+
 	namespace Category
 	{
 		static inline constexpr int paddingTop = 4;

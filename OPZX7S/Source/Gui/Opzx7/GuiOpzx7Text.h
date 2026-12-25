@@ -36,7 +36,6 @@ namespace Opzx7GuiText
 	namespace Group
 	{
 		static inline const I18n::Text mainGroup{ u8"OPZX7チャンネル設定", u8"OPZX7 channel" };
-		static inline const I18n::Text opPrefix{ u8"オペレーター", u8"Operator" };
 	}
 
 	namespace PitchAdsr

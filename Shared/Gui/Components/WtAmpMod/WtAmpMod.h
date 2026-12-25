@@ -20,6 +20,7 @@
 #include "../WtMod/WtMod.h"
 #include "../NudgeSlider/NudgeSliderFloat.h"
 #include "../NudgeButtons/NudgeButtons.h"
+#include "../NameLabel/NameLabel.h"
 
 // ==========================================================
 // WT AMP MOD
@@ -63,6 +64,10 @@ class GuiComponentWtAmpMod : public GuiBase {
     GuiTextButton slotWt2Btn;
     GuiTextButton slotClearBtn;
     GuiLabel slotFileNameLabel;
+
+    // 波形に付ける名前 (4.5.0)。SLOT と TARGET のそれぞれの下に置く
+    GuiNameLabelEdit waveSlotName;
+    GuiNameLabelEdit slotTargetName;
     GuiWavePreviewGrid slotPreviews;
 
     // 選んでいる Shape の変調のかかり方を見せるプレビュー
@@ -156,6 +161,8 @@ public:
         slotWt2Btn(context),
         slotClearBtn(context),
         slotFileNameLabel(context),
+        waveSlotName(context),
+        slotTargetName(context),
         slotPreviews(context),
         modPreview(context),
         waveHold(context),

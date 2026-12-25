@@ -1054,6 +1054,10 @@ namespace GuiColor {
 	namespace PresetName {
 		inline Entry Bg{ "PresetName.Bg", []() -> juce::Colour { return juce::Colours::darkblue.withAlpha(0.4f); } };
 	};
+	// チャンネルラベルの欄 (プリセット名の下)。地は暗い黄色 (#808000)
+	namespace ChannelLabel {
+		inline Entry Bg{ "ChannelLabel.Bg", []() -> juce::Colour { return juce::Colour(0xff808000).darker(0.2f); } };
+	};
 	// WT MOD / WT AMP MOD の FDS のプリセットのボタン
 	namespace WtModButtons {
 		inline Entry FdsPresetBg{ "WtModButtons.FdsPresetBg", []() -> juce::Colour { return juce::Colours::darkgrey.brighter(0.2f); } };

@@ -13,6 +13,9 @@ GuiFmAlgMatrixDialog::GuiFmAlgMatrixDialog(GuiFmAlgMatrix& m, int ops)
     addAndMakeVisible(matrix);
     addAndMakeVisible(graph);
 
+    // 吹き出しの名前はマトリックスと同じもの
+    graph.opTip = [this](int op) { return matrix.opTip ? matrix.opTip(op) : juce::String(op + 1); };
+
     using Bulk = GuiFmAlgMatrix::Bulk;
 
     const std::array<std::pair<const I18n::Text*, Bulk>, bulkButtonCount> items{ {

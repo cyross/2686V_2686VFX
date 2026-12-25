@@ -143,7 +143,7 @@ void GuiOpm::setup()
 
     mainGroup.setup(*this, OpmGuiText::Group::mainGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     levelComponent.setupComponent(mainGroup.contentCanvas, tabOrder, code);
 
@@ -160,6 +160,7 @@ void GuiOpm::setup()
         };
 
     mainGroup.contentCanvas.addAndMakeVisible(&algStaticGraphComp);
+    algStaticGraphComp.opTip = NameLabel::opTips(ctx, opLabels());
 
     algFbSep.setupComponent(mainGroup.contentCanvas);
 
@@ -504,7 +505,8 @@ void GuiOpm::setup()
 
     for (int i = 0; i < OpmPrValue::ops; ++i)
     {
-        cells[(size_t)i].setup(*this, i, OpmGuiText::Group::opPrefix + juce::String(i + 1), false);
+        cells[(size_t)i].setup(*this, i, "", false);
+        cells[(size_t)i].useNameLabels(opLabels());
         cells[(size_t)i].onSelect = [this](int index) {
             targerOpSlider.setValue(index + 1, juce::sendNotification);
             };
@@ -534,8 +536,7 @@ void GuiOpm::setup()
     colMask.setup(stripCanvas, juce::String("") + "MASK / MML");
 
     // 今どのオペレータを触っているか。名前は rebind で入れ替える。
-    opNameLabel.setup({ .parent = *this, .title = Io::empty,
-        .justification = juce::Justification::centredLeft });
+    opNameLabel.setup(*this, opLabels(), true, tabOrder);
 
     opTargetSeparator.setupComponent(*this);
     opTargetBoard.setupComponent(*this);
@@ -1164,7 +1165,7 @@ void GuiOpm::rebind(int opIndex)
 {
     const juce::String code = OpmPrKey::prefix + CPK::op + juce::String(opIndex);
 
-    opNameLabel.setText(OpmGuiText::Group::opPrefix + juce::String(opIndex + 1), juce::dontSendNotification);
+    opNameLabel.setIndex(opIndex);
 
     mul.rebind(code + CPK::mul);
     mulRatio.getSlider().rebind(code + CPK::mulRatio);
@@ -2823,7 +2824,12 @@ void GuiOpm::applyChParamFile(const juce::File& file) {
 
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -2839,6 +2845,8 @@ void GuiOpm::applyChParamFile(const juce::File& file) {
     readChParams(*reader);
 
     updateOpGraphs();
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiOpm::exportChParam()
@@ -2917,7 +2925,11 @@ void GuiOpm::applyOpChParamFile(int opIndex, const juce::File& file)
     // 読み終えてからまとめて描き直す
     GuiRefresh::Batch batch;
 
+    const auto oldLabel = NameLabel::get(ctx, opLabels(), opIndex);
+
     readOpParams(opIndex, *reader);
+
+    NameLabel::afterLoad(ctx, *this, opLabels(), opIndex, oldLabel);
 
     updateOpGraph(opIndex);
 }
@@ -3000,7 +3012,15 @@ void GuiOpm::readChParams(const Io::ParamReader& reader) {
 //
 // 名前で引くので、他の音源のファイルを読ませても、こちらに無い
 // 項目は勝手に読み飛ばされる。行数を数えて飛ばす細工が要らない。
+// オペレーターに付ける名前のまとまり (4.5.0)
+NameLabel::Group GuiOpm::opLabels()
+{
+    return NameLabel::ops(OpmPrKey::prefix, OpmPrValue::ops);
+}
+
 void GuiOpm::readOpParams(int opIndex, const Io::ParamReader& r) {
+    NameLabel::read(ctx, r, opLabels(), opIndex);
+
     // Mul / Dt
     mul.setSelectedId(r.getInt("mul", mul.getSelectedId()), juce::sendNotification);
     mulRatio.setValue(r.getFloat("mulRatio", (float)mulRatio.getValue()), juce::sendNotification);
@@ -3042,6 +3062,8 @@ void GuiOpm::readOpParams(int opIndex, const Io::ParamReader& r) {
 }
 
 void GuiOpm::writeOpParams(int opIndex, Io::ParamWriter& w) {
+    NameLabel::write(ctx, w, opLabels(), opIndex);
+
     // Mul / Dt
     w.set("mul", mul.getSelectedId());
     w.set("mulRatio", (float)mulRatio.getValue());
@@ -3140,6 +3162,8 @@ void GuiOpm::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiOpm::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");

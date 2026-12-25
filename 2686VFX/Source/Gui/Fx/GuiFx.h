@@ -120,10 +120,6 @@ class GuiFx : public GuiBase, private juce::Timer
     // 変調の列と一緒に横へ送る板の、いちばん左の列に置く
     GuiScrollGroup fxGroup;
 
-    // 効果の部品を作った範囲 (この画面の子の番号)。作り終えたら fxGroup の中身へ移す
-    int fxFirstChild = 0;
-    int fxEndChild = 0;
-
     // 区分ごとの並べ方。FxType の番号で選ぶ
     void layoutEffectCat(juce::Rectangle<int>& rect, int type);
 

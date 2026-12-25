@@ -473,7 +473,9 @@ void GuiFx::setup()
     fxGroup.setup(*this, FxGuiText::Group::effectGroup);
     fxGroup.setBackgroundColor(groupBgColour);
 
-    fxFirstChild = getNumChildComponents();
+    // ここまでに作った部品の控え。番号で覚えると、区分の板が背面 (先頭) へ
+    // 回るたびにずれて、メインの部品を巻き込んでしまう
+    const juce::Array<juce::Component*> beforeEffects = getChildren();
 
     // Filter Group
     filterCat.setupFxCategory({ .parent = *this, .title = FxGuiText::Group::fxFilter, .detailVisible = false, .enableChangeDetailVisible = true });
@@ -959,7 +961,12 @@ void GuiFx::setup()
     // RATE は通しているときだけ効く
     nrRateBypassToggle.watchToggle([this] { updateNrEnabled(); });
 
-    fxEndChild = getNumChildComponents();
+    // 効果の部品 = 控えに無いもの。区分の板も入る。並びはいまの重なりのまま
+    juce::Array<juce::Component*> fxChildren;
+
+    for (auto* child : getChildren()) {
+        if (!beforeEffects.contains(child)) fxChildren.add(child);
+    }
 
     // 変調の中身は最初から開いておく。FX タブでは 1 枠が小さく、
     // たたまれていると何が入っているのか分からないため。
@@ -996,15 +1003,9 @@ void GuiFx::setup()
 
     // 効果の部品を「エフェクト」の枠の中身へ移す (4.5.0)。見えているかどうかは
     // そのまま (区分の板は隠れたまま移す)。並びも保つので、板は部品の後ろに残る
-    {
-        juce::Array<juce::Component*> fxChildren;
-
-        for (int i = fxFirstChild; i < fxEndChild; ++i) fxChildren.add(getChildComponent(i));
-
-        for (auto* child : fxChildren) {
-            removeChildComponent(child);
-            fxGroup.contentCanvas.addChildComponent(child);
-        }
+    for (auto* child : fxChildren) {
+        removeChildComponent(child);
+        fxGroup.contentCanvas.addChildComponent(child);
     }
 
     moveToStrip();

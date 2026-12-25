@@ -1581,8 +1581,7 @@ void AudioPlugin2686VEditor::buttonClicked(juce::Button* button)
                     {
                         if (safe == nullptr) return;
 
-                        audioProcessor.loadAdpcmPlusFile(slot, file);
-                        adpcmPlusGui->updateSlotFileName(slot);
+                        adpcmPlusGui->loadSlotFile(slot, file);
                         audioProcessor.lastSampleDirectory = file.getParentDirectory();
                     });
             }
@@ -1645,7 +1644,7 @@ void AudioPlugin2686VEditor::setTooltipState(bool enabled)
         // ウィンドウが存在しなければ作成
         // 第2引数は表示までの遅延(ms)。700msくらいが邪魔にならず丁度よいです。
         if (tooltipWindow == nullptr) {
-            tooltipWindow = std::make_unique<juce::TooltipWindow>(this, 700);
+            tooltipWindow = std::make_unique<GuiTooltipWindow>(this, 700);
         }
     }
     else

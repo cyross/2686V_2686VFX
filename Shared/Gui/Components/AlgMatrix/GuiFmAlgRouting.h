@@ -5,18 +5,40 @@
 #include <array>
 #include <vector>
 #include <functional>
+#include <optional>
 
 #include "./FmAlgState.h"
 #include "Shared/Core/Gui/GuiBase.h"
 #include "Shared/Core/Gui/GuiComponents.h"
 #include "Shared/Core/Gui/GuiColor.h"
+#include "Shared/Core/Gui/GuiTooltipWindow.h"
 
 // ==============================================================================
 // アルゴリズムを可視化する汎用グラフコンポーネント
 // ==============================================================================
-class GuiFmAlgGraph : public juce::Component {
+// オペレーターの箱にマウスを乗せると「番号: ラベル」を出す (4.5.0)
+class GuiFmAlgGraph : public juce::Component, public GuiNearTooltipClient {
 public:
     FmAlgState state;
+
+    // 吹き出しに出す、オペレーターの「N: ラベル」。無ければ番号だけ
+    std::function<juce::String(int op)> opTip;
+
+    // その場所にある箱のオペレーター (0 から)。無ければ -1
+    int opAt(juce::Point<float> at) const;
+    juce::String tooltipAt(juce::Point<float> at) const;
+
+    juce::String getTooltip() override { return tooltipAt(getMouseXYRelative().toFloat()); }
+
+    // 箱の中心と段。描くときと、マウスの下の箱を探すときで同じものを使う
+    struct Layout
+    {
+        std::array<juce::Point<float>, FmAlgState::maxOps> pos;
+        std::array<int, FmAlgState::maxOps> depths; // 描かないオペレーターは -1
+        float yStep = 0.0f;
+    };
+
+    Layout computeLayout() const;
 
     // オペレータ数 numOps の図を描くのに要る高さ。置く側が上下に取る
     // 余白 (reduced(margin)) の分も含める。直列につないだときがいちばん
@@ -57,6 +79,8 @@ public:
 
     void updateState(const FmAlgState& s);
     const FmAlgState& getState() const { return graph.state; }
+
+    void setOpTip(std::function<juce::String(int op)> tip) { graph.opTip = std::move(tip); }
 
     // 置く側が縦に取る高さ (図とつまみ)
     int getLayoutHeight() const { return viewHeight() + gripHeight; }
@@ -110,8 +134,15 @@ private:
 // ==============================================================================
 // NxN マトリックス入力汎用コンポーネント
 // ==============================================================================
-class GuiFmAlgMatrix : public juce::Component, public GuiBaseComponent {
+// マス目にマウスを乗せると、つなぐ元と先の「番号: ラベル」を出す (4.5.0)
+class GuiFmAlgMatrix : public juce::Component, public GuiBaseComponent, public GuiNearTooltipClient {
 public:
+    // 吹き出しに出す、オペレーターの「N: ラベル」。無ければ番号だけ
+    std::function<juce::String(int op)> opTip;
+
+    juce::String tooltipAt(juce::Point<int> at) const;
+    juce::String getTooltip() override { return tooltipAt(getMouseXYRelative()); }
+
     int numOps;
     GuiFmAlgMatrix(const GuiContext& context, int ops = 8);
 
@@ -177,6 +208,10 @@ private:
     // どちらを出しているかは画面だけの状態で、保存はしない。
     GuiToggleButton routingSw;
     GuiToggleButton feedbackSw;
+
+    // その場所のマス。src は列、row は行 (0 から)。マス目の外なら空
+    struct Cell { int src = 0; int row = 0; };
+    std::optional<Cell> cellAt(juce::Point<int> at) const;
 
     bool isFeedbackShown() const { return feedbackSw.getToggleState(); }
 

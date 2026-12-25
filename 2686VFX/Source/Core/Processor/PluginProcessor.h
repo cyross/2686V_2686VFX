@@ -79,6 +79,9 @@ public:
     AudioPlugin2686V();
     ~AudioPlugin2686V() override;
 
+    // 識別用ラベル (4.5.0) は音源のためのもの。2686VFX の WT AMP / PITCH MOD には出さない
+    bool usesNameLabels() const override { return false; }
+
     static inline constexpr int previewBufferSize = 200;
 
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;

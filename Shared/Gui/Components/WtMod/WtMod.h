@@ -17,6 +17,7 @@
 #include "Shared/Core/Gui/GuiContext.h"
 #include "Shared/Generator/Fds/GenFdsModTable.h"
 #include "../WaveHold/WaveHold.h"
+#include "../NameLabel/NameLabel.h"
 
 // ==========================================================
 // WT MODULATION
@@ -91,6 +92,10 @@ class GuiComponentWtMod : public GuiBase {
     GuiTextButton slotWt2Btn;
     GuiTextButton slotClearBtn;
     GuiLabel slotFileNameLabel;
+
+    // 波形に付ける名前 (4.5.0)。SLOT と TARGET のそれぞれの下に置く
+    GuiNameLabelEdit waveSlotName;
+    GuiNameLabelEdit slotTargetName;
     GuiWavePreviewGrid slotPreviews;
 
     // 選んでいる Shape の変調波形を見せるプレビュー
@@ -178,6 +183,8 @@ public:
         slotWt2Btn(context),
         slotClearBtn(context),
         slotFileNameLabel(context),
+        waveSlotName(context),
+        slotTargetName(context),
         slotPreviews(context),
         modPreview(context),
         waveHold(context),

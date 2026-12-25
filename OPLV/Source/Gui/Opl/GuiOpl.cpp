@@ -92,7 +92,7 @@ void GuiOpl::setup()
 
     mainGroup.setup(*this, OplGuiText::Group::mainGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     levelComponent.setupComponent(mainGroup.contentCanvas, tabOrder, code);
 
@@ -108,6 +108,7 @@ void GuiOpl::setup()
         };
 
     mainGroup.contentCanvas.addAndMakeVisible(&algStaticGraphComp);
+    algStaticGraphComp.opTip = NameLabel::opTips(ctx, opLabels());
 
 	algFbSep.setupComponent(mainGroup.contentCanvas);
 
@@ -376,7 +377,8 @@ void GuiOpl::setup()
 
     for (int i = 0; i < OplPrValue::ops; ++i)
     {
-        cells[(size_t)i].setup(*this, i, OplGuiText::Group::opPrefix + juce::String(i + 1), false);
+        cells[(size_t)i].setup(*this, i, "", false);
+        cells[(size_t)i].useNameLabels(opLabels());
         cells[(size_t)i].onSelect = [this](int index) {
             targerOpSlider.setValue(index + 1, juce::sendNotification);
             };
@@ -406,8 +408,7 @@ void GuiOpl::setup()
     colMask.setup(stripCanvas, juce::String("") + "MASK / MML");
 
     // 今どのオペレータを触っているか。名前は rebind で入れ替える。
-    opNameLabel.setup({ .parent = *this, .title = Io::empty,
-        .justification = juce::Justification::centredLeft });
+    opNameLabel.setup(*this, opLabels(), true, tabOrder);
 
     opTargetSeparator.setupComponent(*this);
     opTargetBoard.setupComponent(*this);
@@ -943,7 +944,7 @@ void GuiOpl::rebind(int opIndex)
 {
     const juce::String code = OplPrKey::prefix + CPK::op + juce::String(opIndex);
 
-    opNameLabel.setText(OplGuiText::Group::opPrefix + juce::String(opIndex + 1), juce::dontSendNotification);
+    opNameLabel.setIndex(opIndex);
 
     mul.rebind(code + CPK::mul);
     ksr.rebind(code + CPK::Fm::ksr);
@@ -2328,7 +2329,12 @@ void GuiOpl::applyChParamFile(const juce::File& file) {
 
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -2344,6 +2350,8 @@ void GuiOpl::applyChParamFile(const juce::File& file) {
     readChParams(*reader);
 
     updateOpGraphs();
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiOpl::exportChParam()
@@ -2422,7 +2430,11 @@ void GuiOpl::applyOpChParamFile(int opIndex, const juce::File& file)
     // 読み終えてからまとめて描き直す
     GuiRefresh::Batch batch;
 
+    const auto oldLabel = NameLabel::get(ctx, opLabels(), opIndex);
+
     readOpParams(opIndex, *reader);
+
+    NameLabel::afterLoad(ctx, *this, opLabels(), opIndex, oldLabel);
 
     updateOpGraph(opIndex);
 }
@@ -2489,7 +2501,15 @@ void GuiOpl::readChParams(const Io::ParamReader& reader) {
 //
 // 名前で引くので、他の音源のファイルを読ませても、こちらに無い
 // 項目は勝手に読み飛ばされる。行数を数えて飛ばす細工が要らない。
+// オペレーターに付ける名前のまとまり (4.5.0)
+NameLabel::Group GuiOpl::opLabels()
+{
+    return NameLabel::ops(OplPrKey::prefix, OplPrValue::ops);
+}
+
 void GuiOpl::readOpParams(int opIndex, const Io::ParamReader& r) {
+    NameLabel::read(ctx, r, opLabels(), opIndex);
+
     // Mul
     mul.setSelectedId(r.getInt("mul", mul.getSelectedId()), juce::sendNotification);
 
@@ -2536,6 +2556,8 @@ void GuiOpl::readOpParams(int opIndex, const Io::ParamReader& r) {
 }
 
 void GuiOpl::writeOpParams(int opIndex, Io::ParamWriter& w) {
+    NameLabel::write(ctx, w, opLabels(), opIndex);
+
     // Mul
     w.set("mul", mul.getSelectedId());
 
@@ -2634,7 +2656,11 @@ void GuiOpl::applyOpl3OpChParamFile(int opIndex, const juce::File& file)
     // 読み終えてからまとめて描き直す
     GuiRefresh::Batch batch;
 
+    const auto oldLabel = NameLabel::get(ctx, opLabels(), opIndex);
+
     readOpParams(opIndex, *reader);
+
+    NameLabel::afterLoad(ctx, *this, opLabels(), opIndex, oldLabel);
 }
 
 // 3.0.0 より前の形式を読む。移行のときに当時の読み手ごと書き換えて
@@ -2679,6 +2705,8 @@ void GuiOpl::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiOpl::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	            // Level
 	            levelComponent.writeParams(writer, "level");
 	            tapAmpSeq.writeParams(writer, "tapAmp");

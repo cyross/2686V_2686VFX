@@ -550,6 +550,8 @@ void AudioPlugin2686V::loadRhythmFile(const juce::File& file, int padIndex)
         if (padIndex >= 0 && padIndex < RhythmPrValue::pads) {
             rhythmPreviewBuffers[padIndex] = std::move(sourceData);
             rhythmPreviewRates[padIndex] = audioReader->sampleRate;
+
+            nameLabels.set(NameLabel::rhythmPadKey(padIndex), file.getFileNameWithoutExtension());
         }
     }
 }
@@ -668,6 +670,7 @@ void AudioPlugin2686V::loadWtModWaveFile(const juce::String& code, int slot, con
     suspendProcessing(false);
 
     modWavePaths[code][(size_t)slot] = file.getFullPathName();
+    nameLabels.set(NameLabel::modWaveKey(code, slot), file.getFileNameWithoutExtension());
 }
 
 void AudioPlugin2686V::unloadWtModWaveFile(const juce::String& code, int slot)
@@ -684,6 +687,7 @@ void AudioPlugin2686V::unloadWtModWaveFile(const juce::String& code, int slot)
     suspendProcessing(false);
 
     modWavePaths[code][(size_t)slot].clear();
+    nameLabels.reset(NameLabel::modWaveKey(code, slot));
 }
 
 void AudioPlugin2686V::setPresetToXml(std::unique_ptr<juce::XmlElement>& xml)
@@ -741,6 +745,9 @@ void AudioPlugin2686V::setPresetToXml(std::unique_ptr<juce::XmlElement>& xml)
 
     // パターン (4.5.0)。組ごとの値
     patterns.write(*xml);
+
+    // 識別用ラベル (4.5.0)
+    nameLabels.write(*xml);
 };
 
 void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlState)
@@ -762,6 +769,12 @@ void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlSt
 
         while (auto* tables = xmlState->getChildByName(StepTableIo::xmlTag)) xmlState->removeChildElement(tables, true);
         while (auto* pats = xmlState->getChildByName(PatternStore::xmlTag)) xmlState->removeChildElement(pats, true);
+
+        // 識別用ラベル (4.5.0)。波形・音声を読み込むと、そのファイル名が付く。
+        // 書かれていたものは、全部読み終えてから入れる (下の FXルーティング の手前)
+        auto storedLabels = NameLabelStore::take(*xmlState);
+
+        nameLabels.replaceAll({});
 
         // MIDI の設定が書かれていなければ、標準設定ファイルの値を使う (4.5.0)
         MidiParamFile::fillMissing(getPluginDirectory(), *xmlState, apvts);
@@ -838,6 +851,9 @@ void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlSt
                 loadRhythmFile(rhyFile, i);
             }
         }
+
+        // 識別用ラベル (4.5.0)
+        if (storedLabels.has_value()) nameLabels.replaceAll(std::move(*storedLabels));
 
         // FXルーティング
         //
@@ -1353,6 +1369,7 @@ void AudioPlugin2686V::unloadRhythmFile(int padIndex)
 
     // パス情報を削除
     rhythmFilePaths[padIndex].clear();
+    nameLabels.reset(NameLabel::rhythmPadKey(padIndex));
 
     // 画面表示用の控えも捨てる
     if (padIndex < RhythmPrValue::pads) rhythmPreviewBuffers[padIndex].clear();
@@ -1506,6 +1523,9 @@ void AudioPlugin2686V::initPreset()
         unloadRhythmFile(i);
         // unloadRhythmFile内で rhythmFilePaths[i].clear() されています
     }
+
+    // 識別用ラベル (4.5.0)。まだ読み込んである波形には、そのファイル名を付け直す
+    resetNameLabels();
 }
 
 void AudioPlugin2686V::initParams(const juce::String& code)
@@ -1529,6 +1549,9 @@ void AudioPlugin2686V::initParams(const juce::String& code)
 
     // パターン (4.5.0) の組も、このチャンネルのぶんを初期値へ
     patterns.reset(code);
+
+    // チャンネルとオペレーターの識別用ラベル (4.5.0) も外す。波形・音声のものは、読み込んだままなら残す
+    nameLabels.resetChannel(code);
 
 
     if (code == "ADPCM_") {
