@@ -79,21 +79,23 @@ docs/public/ui/fx/fx_wt_pitch_mod.png	2686VFX/FX/WT-PITCH-MOD/WT-PITCH-MOD/2686V
 docs/public/ui/fx/fx_lfo.png	2686VFX/FX/LFO/LFO/2686VFX_FX_LFO_LFO_open_shown.png
 docs/public/ui/fx/fx_mul_det.png	2686VFX/FX/MUL・DET/MUL-DET/2686VFX_FX_MUL・DET_MUL-DET_open.png
 docs/public/ui/fx/fx_unison_harmony.png	2686VFX/FX/UNISON・HARMONY/UNISON-HARMONY/2686VFX_FX_UNISON・HARMONY_UNISON-HARMONY_open_shown.png
-docs/public/ui/fx/fx_order.png	2686VFX/FX/メイン/2686VFX_FX_メイン.png	0,212,281,210
+docs/public/ui/fx/fx_order.png	2686VFX/FX/メイン/2686VFX_FX_メイン.png	0,268,281,210
 docs/public/ui/fx/fx_single_key_assign.png	2686VFX/FX/キーアサイン/2686VFX_FX_キーアサイン_enabled.png
-docs/public/ui/fx/fx_key_assign.png	2686VFX/FX/2686VFX_FX_key-assign-custom.png	29,463,265,290
+docs/public/ui/fx/fx_key_assign.png	2686VFX/FX/2686VFX_FX_key-assign-custom.png	29,519,265,290
 
 # 画面の部品
 docs/public/ui/parts/tab_area.png	2686V/OPNA/2686V_OPNA_whole.png	0,31,1780,889
 docs/public/ui/parts/tabs.png	2686V/2686V.png	0,0,1326,30
 docs/public/ui/parts/buttons.png	2686V/2686V.png	1325,0,455,31
-docs/public/ui/parts/preview_buttons.png	2686V/2686V.png	0,887,140,27
+docs/public/ui/parts/preview_buttons.png	2686V/2686V.png	0,887,182,27
+docs/public/ui/parts/on_off.png	2686V/WT/2686V_WT_whole.png	10,246,292,20
+docs/public/ui/parts/file_labels.png	2686VFX/FX/メイン/2686VFX_FX_メイン.png	0,0,281,130
 docs/public/ui/parts/settings.png	2686V/SETTINGS/2686V_SETTINGS.png	0,35,1380,386
-docs/public/ui/parts/fx_pane.png	Common/FX/Common_FX.png	0,0,400,240
+docs/public/ui/parts/fx_pane.png	Common/FX/Common_FX.png	0,0,400,268
 docs/public/ui/parts/midi.png	2686V/OPL/OPLチャンネル設定/MIDI/2686V_OPL_OPLチャンネル設定_MIDI_open.png
 docs/public/ui/parts/major_category.png	2686V/SSG/SSGチャンネル設定/OPTIONAL/2686V_SSG_SSGチャンネル設定_OPTIONAL_closed_enabled.png + 2686V/SSG/SSGチャンネル設定/[[AMP-ENV]]/2686V_SSG_SSGチャンネル設定_[[AMP-ENV]]_open.png + 2686V/SSG/SSGチャンネル設定/[[PITCH-ENV]]/2686V_SSG_SSGチャンネル設定_[[PITCH-ENV]]_closed.png + 2686V/SSG/SSGチャンネル設定/[[PARAM-ENV]]/2686V_SSG_SSGチャンネル設定_[[PARAM-ENV]]_closed.png + 2686V/SSG/SSGチャンネル設定/[[TAP-SEQUENCER]]/2686V_SSG_SSGチャンネル設定_[[TAP-SEQUENCER]]_closed.png + 2686V/SSG/SSGチャンネル設定/LFO/2686V_SSG_SSGチャンネル設定_LFO_closed.png
 docs/public/ui/parts/alg_matrix_edit.png	2686V/OPZX7S/2686V_OPZX7S_Mode-1-アルゴリズムマトリックス_編集.png	618,299,544,322
-docs/public/ui/parts/wave_preview.png	2686V/2686V_preview-silent.png	1780,0,248,690
+docs/public/ui/parts/wave_preview.png	2686V/2686V_preview-silent.png	1780,0,248,722
 docs/public/ui/parts/mini_player_view.png	2686V/MiniPlayer/2686V_MiniPlayer.png
 docs/public/ui/parts/minimum_view.png	2686V/Minimum/2686V_Minimum.png
 docs/public/ui/parts/stage_2d.png	2686V/Stage/2686V_Stage_2D-(振幅).png	0,0,1100,611
