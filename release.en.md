@@ -51,6 +51,7 @@
   - Render voices on several CPU threads: splits the playing voices between CPU threads. Every plugin except 2686VFX ("CPU threads" on OP24V)
   - Load reduction mode, and features on/off: plugins with OPZX7 or OP24
   - Use GPU: plays OPZX7 and OP24 voices on an NVIDIA RTX GPU (Windows and Linux)
+- **Lower memory use**. The room set aside for PARAM ENV (added in 4.3.0) now matches the number of operators of each sound source
 - **OPZX7 is lighter** (the sound is unchanged). Operators that never reach the output are not computed; the default patch takes about half the time
 - **SETTINGS has "Match FM rates and DT to the hardware"** (off by default)
   - The length of RR 0 and 1 and of the fastest rates, and the direction and amount of OPNA / OPN DT and OPM DT1, follow the hardware

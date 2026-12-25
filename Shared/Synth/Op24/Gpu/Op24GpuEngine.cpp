@@ -99,6 +99,7 @@ namespace Op24Gpu
 		}
 
 		m_ready = true;
+		m_failed.store(false, std::memory_order_relaxed);
 		m_active = false;
 		resetTimeline();
 	}
@@ -483,7 +484,7 @@ namespace Op24Gpu
 	// ========================================================================
 	bool Engine::beginBlock(bool enable, int numSamples)
 	{
-		const bool want = enable && m_ready;
+		const bool want = enable && ready();
 		const bool changed = want != m_active;
 
 		if (changed) {
@@ -498,10 +499,7 @@ namespace Op24Gpu
 		// いま組み立てる頼みの入れ物を空ける (3 つ前の頼みが残っていれば、ここで受け取る)
 		Job& job = m_jobs[(size_t)m_nextJob];
 
-		if (job.busy) {
-			waitJob(job);
-			collectJob(job);
-		}
+		if (job.busy) receiveJob(job);
 
 		m_paramUsed = 0;
 		m_initUsed = 0;
@@ -604,13 +602,30 @@ namespace Op24Gpu
 		return m_aliveGeneration[(size_t)slot] == m_slots[(size_t)slot].generation && m_alive[(size_t)slot] == 0;
 	}
 
-	void Engine::waitJob(Job& job)
+	// 出来上がるのを待つ。出来上がらなかったら false
+	bool Engine::waitJob(Job& job)
 	{
-		if (job.done == nullptr) return;
+		if (job.done == nullptr) return false;
 
-		GpuCl::api().waitForEvents(1, &job.done);
+		const bool ok = GpuCl::api().waitForEvents(1, &job.done) == GpuCl::success;
+
 		GpuCl::api().releaseEvent(job.done);
 		job.done = nullptr;
+
+		return ok;
+	}
+
+	// 出来上がるのを待って受け取る。失敗していたら、受け取り先には前の音が残っているので捨て、
+	// 次のブロックから CPU で鳴らす
+	void Engine::receiveJob(Job& job)
+	{
+		if (waitJob(job)) {
+			collectJob(job);
+			return;
+		}
+
+		job.busy = false;
+		m_failed.store(true, std::memory_order_relaxed);
 	}
 
 	// 出来上がった音を時間軸へ足し、鳴り終わりの印を受け取る
@@ -650,16 +665,20 @@ namespace Op24Gpu
 
 		const auto nb = GpuCl::falseValue;
 
-		if (m_paramUsed > 0) cl.enqueueWriteBuffer(m_queue, m_paramBuf, nb, 0, (size_t)m_paramUsed * sizeof(VoiceParams), job.params.data(), 0, nullptr, nullptr);
-		if (m_initUsed > 0) cl.enqueueWriteBuffer(m_queue, m_initBuf, nb, 0, (size_t)m_initUsed * sizeof(VoiceState), job.inits.data(), 0, nullptr, nullptr);
+		// 1 つでも断られたら、残りは頼まない
+		bool ok = true;
+		auto check = [&ok](GpuCl::Int result) { ok = ok && result == GpuCl::success; };
 
-		cl.enqueueWriteBuffer(m_queue, m_segmentBuf, nb, 0, job.segments.size() * sizeof(Segment), job.segments.data(), 0, nullptr, nullptr);
-		cl.enqueueWriteBuffer(m_queue, m_countBuf, nb, 0, job.segmentCounts.size() * sizeof(std::int32_t), job.segmentCounts.data(), 0, nullptr, nullptr);
+		if (ok && m_paramUsed > 0) check(cl.enqueueWriteBuffer(m_queue, m_paramBuf, nb, 0, (size_t)m_paramUsed * sizeof(VoiceParams), job.params.data(), 0, nullptr, nullptr));
+		if (ok && m_initUsed > 0) check(cl.enqueueWriteBuffer(m_queue, m_initBuf, nb, 0, (size_t)m_initUsed * sizeof(VoiceState), job.inits.data(), 0, nullptr, nullptr));
+
+		if (ok) check(cl.enqueueWriteBuffer(m_queue, m_segmentBuf, nb, 0, job.segments.size() * sizeof(Segment), job.segments.data(), 0, nullptr, nullptr));
+		if (ok) check(cl.enqueueWriteBuffer(m_queue, m_countBuf, nb, 0, job.segmentCounts.size() * sizeof(std::int32_t), job.segmentCounts.data(), 0, nullptr, nullptr));
 
 		const std::int32_t count = n;
 
-		cl.setKernelArg(m_renderKernel, 8, sizeof(std::int32_t), &count);
-		cl.setKernelArg(m_mixKernel, 3, sizeof(std::int32_t), &count);
+		if (ok) check(cl.setKernelArg(m_renderKernel, 8, sizeof(std::int32_t), &count));
+		if (ok) check(cl.setKernelArg(m_mixKernel, 3, sizeof(std::int32_t), &count));
 
 		// 声 1 つに 32 本 (カーネルの LANES)
 		const size_t renderGlobal = (size_t)m_voices * 32;
@@ -667,14 +686,28 @@ namespace Op24Gpu
 		const size_t mixGlobal = roundUp((size_t)std::max(n, 1), 64);
 		const size_t mixLocal = 64;
 
-		cl.enqueueNDRangeKernel(m_queue, m_renderKernel, 1, nullptr, &renderGlobal, &renderLocal, 0, nullptr, nullptr);
-		cl.enqueueNDRangeKernel(m_queue, m_mixKernel, 1, nullptr, &mixGlobal, &mixLocal, 0, nullptr, nullptr);
+		if (ok) check(cl.enqueueNDRangeKernel(m_queue, m_renderKernel, 1, nullptr, &renderGlobal, &renderLocal, 0, nullptr, nullptr));
+		if (ok) check(cl.enqueueNDRangeKernel(m_queue, m_mixKernel, 1, nullptr, &mixGlobal, &mixLocal, 0, nullptr, nullptr));
 
 		// 使うのは頭の n サンプルだけなので、L と R をそれぞれその分だけ読む
-		cl.enqueueReadBuffer(m_queue, m_outBuf, nb, 0, (size_t)n * sizeof(float), job.out, 0, nullptr, nullptr);
-		cl.enqueueReadBuffer(m_queue, m_outBuf, nb, (size_t)m_stride * sizeof(float), (size_t)n * sizeof(float), job.out + m_stride, 0, nullptr, nullptr);
-		cl.enqueueReadBuffer(m_queue, m_aliveBuf, nb, 0, (size_t)m_voices * sizeof(std::int32_t), job.alive, 0, nullptr, &job.done);
-		cl.flush(m_queue);
+		// (長さ 0 の読み出しは断られるので、長さ 0 のブロックでも 1 サンプルは読む)
+		const size_t readBytes = (size_t)std::max(n, 1) * sizeof(float);
+
+		if (ok) check(cl.enqueueReadBuffer(m_queue, m_outBuf, nb, 0, readBytes, job.out, 0, nullptr, nullptr));
+		if (ok) check(cl.enqueueReadBuffer(m_queue, m_outBuf, nb, (size_t)m_stride * sizeof(float), readBytes, job.out + m_stride, 0, nullptr, nullptr));
+		if (ok) check(cl.enqueueReadBuffer(m_queue, m_aliveBuf, nb, 0, (size_t)m_voices * sizeof(std::int32_t), job.alive, 0, nullptr, &job.done));
+		if (ok) check(cl.flush(m_queue));
+
+		if (!ok) {
+			// 頼めた読み出しがあっても、書かれる先はこのエンジンが持ち続けるので、そのまま放っておける
+			if (job.done != nullptr) {
+				cl.releaseEvent(job.done);
+				job.done = nullptr;
+			}
+
+			m_failed.store(true, std::memory_order_relaxed);
+			return;
+		}
 
 		job.busy = true;
 		m_nextJob = (m_nextJob + 1) % jobCount;
@@ -708,8 +741,7 @@ namespace Op24Gpu
 
 			if (!job.busy || job.start >= readEnd) continue;
 
-			waitJob(job);
-			collectJob(job);
+			receiveJob(job);
 		}
 
 		// 4. 遅らせた音を書き戻す

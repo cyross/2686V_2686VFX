@@ -25,7 +25,7 @@
 class OpnCore : public FmCore
 {
 public:
-    OpnCore() : FmCore() {}
+    OpnCore() : FmCore(OpnPrValue::ops) {}
 
     void prepare(double sampleRate) override;
     void setSampleRate(double sampleRate) override;

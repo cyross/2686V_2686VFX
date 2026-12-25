@@ -179,6 +179,11 @@ AudioPlugin2686V::AudioPlugin2686V()
 
     loadStartupSettings();
 
+    // PCM の音色モードの表を先に作っておく (4.5.0)
+    m_tonePrebuild.add([this](PcmTonePrebuild& tone) { prOpzx7.prebuildTone(tone, opzx7PcmBuffers, getSampleRate()); });
+    m_tonePrebuild.add([this](PcmTonePrebuild& tone) { prAdpcm.prebuildTone(tone, m_adpcmPcm); });
+    m_tonePrebuild.add([this](PcmTonePrebuild& tone) { prAdpcmPlus.prebuildTone(tone, m_adpcmPlusPcm); });
+
     // MIDI の標準設定 (4.5.0)。DAW の状態やプリセットを読めば、そちらの MIDI の設定に替わる
     MidiParamFile::applyAtStartup(getPluginDirectory(), apvts);
 }
@@ -1829,7 +1834,11 @@ void AudioPlugin2686V::loadOpzx7PcmFile(int opIndex, const juce::File& file)
         audioReader->read(&tempBuffer, 0, (int)audioReader->lengthInSamples, 0, true, true);
 
         auto* readPtr = tempBuffer.getReadPointer(0);
-        opzx7PcmBuffers[opIndex].assign(readPtr, readPtr + tempBuffer.getNumSamples());
+        {
+            const juce::ScopedLock lock(m_tonePrebuild.sourceLock);
+            opzx7PcmBuffers[opIndex].assign(readPtr, readPtr + tempBuffer.getNumSamples());
+        }
+
         opzx7PcmFilePaths[opIndex] = file.getFullPathName();
 
         for (int i = 0; i < m_synth.getNumVoices(); ++i) {
@@ -1844,7 +1853,11 @@ void AudioPlugin2686V::unloadOpzx7PcmFile(int opIndex)
 {
     if (opIndex < 0 || opIndex >= Opzx7PrValue::ops) return;
 
-    opzx7PcmBuffers[opIndex].clear();
+    {
+        const juce::ScopedLock lock(m_tonePrebuild.sourceLock);
+        opzx7PcmBuffers[opIndex].clear();
+    }
+
     opzx7PcmFilePaths[opIndex] = juce::String();
 
     for (int i = 0; i < m_synth.getNumVoices(); ++i) {

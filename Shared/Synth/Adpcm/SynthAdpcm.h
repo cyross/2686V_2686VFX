@@ -6,7 +6,7 @@
 #include "../../Core/Synth/SynthCoreParams.h"
 #include "../../Core/Synth/SynthCore.h"
 #include "Shared/Generator/Pcm/Helper/GenPcmShared.h"
-#include "Shared/Core/Synth/PcmToneTable.h"
+#include "Shared/Core/Synth/PcmToneSource.h"
 #include "Shared/Core/Synth/SynthInterp.h"
 #include "Shared/Effect/Envelope/Amp/Adsr/EnvAmpAdsr.h"
 #include "Shared/Effect/Envelope/Pitch/Adsr/EnvPirchAdsr.h"
@@ -27,7 +27,7 @@
 class AdpcmCore : public SynthCore
 {
 public:
-    AdpcmCore(): SynthCore() {}
+    AdpcmCore(): SynthCore(0) {}
 
     void prepare(double sampleRate) override;
 	void setSampleRate(double sampleRate) override;

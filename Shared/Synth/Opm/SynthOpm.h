@@ -23,7 +23,7 @@
 class OpmCore : public FmCore
 {
 public:
-    OpmCore() : FmCore() {}
+    OpmCore() : FmCore(OpmPrValue::ops) {}
     void prepare(double sampleRate) override;
     void setSampleRate(double sampleRate) override;
     void setParameters(const SynthCoreParams& params) override;

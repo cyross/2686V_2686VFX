@@ -173,19 +173,12 @@ void AdpcmCore::followBufferRate(double rate)
 // 音色モードの表を受け取る (4.5.0)。表は P.OFFSET・P.RATIO で切り出した区間から作る
 void AdpcmCore::acquireToneTable(bool isEncodedMode)
 {
-    if (m_pcm == nullptr) return;
+    if (m_pcm == nullptr || (isEncodedMode ? m_pcm->encoded.empty() : m_pcm->raw.empty())) return;
 
-    const double rate = isEncodedMode ? m_pcm->encodedRate : m_pcm->sourceRate;
-    const size_t total = isEncodedMode ? m_pcm->encoded.size() : m_pcm->raw.size();
+    const int fit = m_toneFit;
 
-    if (total == 0) return;
-
-    const size_t start = std::min((size_t)std::max(0.0, (m_pcmOffset / 1000.0) * rate), total - 1);
-    const size_t length = (size_t)std::max(1.0, (double)(total - start) * m_pcmRatio);
-
-    m_toneTable = isEncodedMode
-        ? PcmToneTable::acquire(m_toneFit, m_pcm->encoded.data(), total, start, length, [](int16_t v) { return v / 32768.0f; })
-        : PcmToneTable::acquire(m_toneFit, m_pcm->raw.data(), total, start, length, [](float v) { return v; });
+    m_toneTable = PcmToneSource::withShared(*m_pcm, isEncodedMode, m_pcmOffset, m_pcmRatio,
+        [fit](const auto& region) { return PcmToneTable::acquire(fit, region); });
 }
 
 // 音色モードの表を読む (4.5.0)。補間は INTERP のとおり

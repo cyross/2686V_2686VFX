@@ -147,6 +147,9 @@ AudioPlugin2686V::AudioPlugin2686V()
 
     loadStartupSettings();
 
+    m_tonePrebuild.add([this](PcmTonePrebuild& tone) { prAdpcm.prebuildTone(tone, m_adpcmPcm); });
+    m_tonePrebuild.add([this](PcmTonePrebuild& tone) { prAdpcmPlus.prebuildTone(tone, m_adpcmPlusPcm); });
+
     // MIDI の標準設定 (4.5.0)。DAW の状態やプリセットを読めば、そちらの MIDI の設定に替わる
     MidiParamFile::applyAtStartup(getPluginDirectory(), apvts);
 }

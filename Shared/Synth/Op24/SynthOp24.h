@@ -33,7 +33,7 @@ namespace Op24Gpu { class Engine; }
 class Op24Core : public FmCore
 {
 public:
-    Op24Core() : FmCore() {}
+    Op24Core() : FmCore(Op24PrValue::ops) {}
 
     using Op24LfoCalculator = float(*)(double phase, float noise);
 
