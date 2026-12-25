@@ -49,7 +49,7 @@ public:
 class ImportCell : public juce::Component
 {
 public:
-	juce::ToggleButton toggle;
+	GuiSwitchToggle toggle;
 
 	// どの行のものかは差し替わる。押されたときに読むこと。
 	int row = -1;

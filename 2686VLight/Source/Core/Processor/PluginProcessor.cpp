@@ -1,4 +1,6 @@
 ﻿#include "PluginProcessor.h"
+
+#include "Shared/Core/Gui/GuiColorFile.h"
 #include "Shared/Gui/Components/StageWave/StageRig.h"
 #include "Shared/Core/Synth/StepTableIo.h"
 #include "Shared/Core/Io/IoStepEnvLegacy.h"
@@ -173,6 +175,9 @@ AudioPlugin2686V::AudioPlugin2686V()
     m_synth.voiceThreads = &m_voiceThreads;
 
     loadStartupSettings();
+
+    // 起動時の色 (4.5.0)
+    GuiColorFile::applyOnce(wrapperType, getPluginDirectory(), getStartupSettingsFile());
 
     // PCM の音色モードの表を先に作っておく (4.5.0)
     m_tonePrebuild.add([this](PcmTonePrebuild& tone) { prOpzx7.prebuildTone(tone, opzx7PcmBuffers, getSampleRate()); });

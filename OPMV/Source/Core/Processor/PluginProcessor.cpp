@@ -1,4 +1,6 @@
 ﻿#include "PluginProcessor.h"
+
+#include "Shared/Core/Gui/GuiColorFile.h"
 #include "Shared/Gui/Components/StageWave/StageRig.h"
 #include "Shared/Core/Synth/StepTableIo.h"
 #include "Shared/Core/Io/IoStepEnvLegacy.h"
@@ -142,6 +144,9 @@ AudioPlugin2686V::AudioPlugin2686V()
     m_synth.voiceThreads = &m_voiceThreads;
 
     loadStartupSettings();
+
+    // 起動時の色 (4.5.0)
+    GuiColorFile::applyOnce(wrapperType, getPluginDirectory(), getStartupSettingsFile());
 
 
     // MIDI の標準設定 (4.5.0)。DAW の状態やプリセットを読めば、そちらの MIDI の設定に替わる

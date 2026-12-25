@@ -1,5 +1,7 @@
 ﻿#include "./TapSeq.h"
 
+#include "../FileLabel/FileLabel.h"
+
 #include "Shared/Core/Gui/GuiRefresh.h"
 #include "Shared/Core/Gui/GuiHelpers.h"
 #include "Shared/Core/Gui/GuiParamEdit.h"
@@ -543,6 +545,8 @@ void GuiComponentTapSeq::applyParamsFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(cat, file);
+
     ctx.audioProcessor.defaultSsgSwEnvParamDir = file.getParentDirectory().getFullPathName();
 
     auto reader = Io::ParamReader::open(file, Io::ParamFormat{ isAmp() ? "tapAmp" : "tapPitch", 1 });
@@ -572,6 +576,7 @@ void GuiComponentTapSeq::writeParamsFile(const juce::File& file)
 
     writeValues(writer);
 
+    CategoryLabel::write(cat, writer, file);
     writer.writeTo(file);
 }
 

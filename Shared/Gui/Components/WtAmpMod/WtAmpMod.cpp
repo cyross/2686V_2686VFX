@@ -1,4 +1,6 @@
 ﻿#include "./WtAmpMod.h"
+
+#include "../FileLabel/FileLabel.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -622,6 +624,8 @@ void GuiComponentWtAmpMod::applyParamsFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(cat, file, wtAmpModFormat.name);
+
     // 次回のダイアログ用にディレクトリを保存
     ctx.audioProcessor.defaultWtModParamDir = file.getParentDirectory().getFullPathName();
 
@@ -657,6 +661,7 @@ void GuiComponentWtAmpMod::writeParamsFile(const juce::File& file)
 
     writeParams(writer, "wtAmpMod");
 
+    CategoryLabel::write(cat, writer, file);
     writer.writeTo(file);
 }
 

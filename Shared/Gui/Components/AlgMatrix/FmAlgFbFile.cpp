@@ -1,6 +1,7 @@
 ﻿#include "./FmAlgFbFile.h"
 
 #include "./GuiFmAlgRouting.h"
+#include "../FileLabel/FileLabel.h"
 
 #include "Shared/Core/Const/ConstFileValues.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
@@ -20,7 +21,7 @@ namespace
 
 namespace FmAlgFbFile
 {
-	void write(const juce::File& file, GuiFmAlgMatrix& matrix, const GetFeedback& feedback)
+	void write(const juce::File& file, GuiFmAlgMatrix& matrix, const GetFeedback& feedback, GuiCategoryLabel* category)
 	{
 		if (file == juce::File{}) return;
 
@@ -30,6 +31,8 @@ namespace FmAlgFbFile
 		matrix.writeParams(writer, matrixKey);
 
 		for (int i = 0; i < matrix.numOps; ++i) writer.set(feedbackKey(i), feedback(i));
+
+		if (category != nullptr) CategoryLabel::write(*category, writer, file);
 
 		writer.writeTo(file);
 	}
@@ -60,14 +63,14 @@ namespace FmAlgFbFile
 		return true;
 	}
 
-	void importWithBrowser(const GuiContext& ctx, GuiFmAlgMatrix& matrix, const SetFeedback& setFeedback,
+	void importWithBrowser(const GuiContext& ctx, GuiCategoryLabel& category, GuiFmAlgMatrix& matrix, const SetFeedback& setFeedback,
 		std::function<void()> onLoaded)
 	{
 		auto* m = &matrix;
 		auto& host = ctx.audioProcessor;
 
 		ctx.editor.openParamBrowser(host.defaultAlgMatrixParamDir, { EditorGuiText::ParamBrowser::kindAlgFb },
-			[m, &host, setFeedback, onLoaded](const juce::File& file) {
+			[m, &host, &category, setFeedback, onLoaded](const juce::File& file) {
 				if (!file.existsAsFile()) return;
 
 				host.defaultAlgMatrixParamDir = file.getParentDirectory().getFullPathName();
@@ -82,22 +85,23 @@ namespace FmAlgFbFile
 				}
 
 				if (ok && onLoaded) onLoaded();
+				if (ok) CategoryLabel::afterLoad(category, file);
 			});
 	}
 
-	void exportWithBrowser(const GuiContext& ctx, GuiFmAlgMatrix& matrix, const GetFeedback& feedback)
+	void exportWithBrowser(const GuiContext& ctx, GuiCategoryLabel& category, GuiFmAlgMatrix& matrix, const GetFeedback& feedback)
 	{
 		auto* m = &matrix;
 		auto& host = ctx.audioProcessor;
 
 		ctx.editor.openParamBrowserToSave(host.defaultAlgMatrixParamDir, { EditorGuiText::ParamBrowser::kindAlgFb },
 			Io::Extension::AlgMatrixParam,
-			[m, &host, feedback](const juce::File& file) {
+			[m, &host, &category, feedback](const juce::File& file) {
 				if (file == juce::File{}) return;
 
 				host.defaultAlgMatrixParamDir = file.getParentDirectory().getFullPathName();
 
-				write(file, *m, feedback);
+				write(file, *m, feedback, &category);
 			});
 	}
 }

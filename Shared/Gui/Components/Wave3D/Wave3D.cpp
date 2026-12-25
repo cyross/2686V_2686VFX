@@ -244,8 +244,6 @@ void GuiWave3D::updateButtons()
 	pauseBtn.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
 
 	peakToggle.setColour(juce::ToggleButton::textColourId, GuiColor::Wave3D::AxisText);
-	peakToggle.setColour(juce::ToggleButton::tickColourId, GuiColor::GenWave::WindowControlAccent);
-	peakToggle.setColour(juce::ToggleButton::tickDisabledColourId, GuiColor::GenWave::WindowControlOutline);
 
 	// ウェーブテーブルは時間を送らないので、止める意味が無い
 	pauseBtn.setEnabled(m_mode != Mode::wavetable);

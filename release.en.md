@@ -36,6 +36,23 @@
   - The box is right below the preset name. Loading a channel parameter file asks whether to switch to the file's label (or its file name if it has none). An empty label is filled in without asking
   - Saved in presets and channel parameter files (`CHANNEL_LABEL`). The file browser has a new "Channel label" column
   - The background colour is `ChannelLabel.Bg` in COLORS. Every plugin except 2686VFX
+- **The channel label row looks different**. It is now 24px high including 3px of padding above and below, and its background spans the full width
+- **Wave memory, effects, the FX order and categories can be labelled too**
+  - The box is at the top of the wave memory group (WT and WT2), the Effects group (the Main group in 2686VFX), the Main category, and every category that can import or export a parameter file. Press Enter or click outside the box to confirm, or ESC to go back
+  - Hovering shows "label(file name)". Importing or exporting a file remembers its name
+  - Loading a file asks whether to switch to the file's label (or its file name if it has none). An empty label is filled in without asking
+  - Saved in presets and in each parameter file (`WT_CUSTOM_LABEL`, `EFFECT_LABEL`, `FX_ORDER_LABEL` and `CATEGORY_(name)_LABEL`, each with a matching `_FILENAME`). Categories of FM operators keep one label per operator
+  - The background colours are `WaveMemoryLabel.Bg`, `EffectLabel.Bg`, `FxOrderLabel.Bg` and `CategoryLabel.Bg` in COLORS. Every plugin including 2686VFX
+- **The label boxes of operators and pads are twice as wide**
+- **Importing an FX order can also pick `.2fx`, `.2fx.json` and `.2fx.yaml`**. If the file does not hold an order, you are told so and nothing changes
+- **Buttons, tabs and category titles now use pastel colours**
+  - Hues are unchanged and the text is off-black throughout. Saved colour settings still work. Every plugin
+- **Colours are loaded automatically at startup**
+  - `init_colors.ccolor.json`, directly under the `2686V` folder, is read at every start and created from the current colours if missing. Colours in the settings file take priority. Every plugin
+- **Toggles are now ON/OFF switches instead of check boxes**. The knob is on the left for ON and on the right for OFF. The colours are `ToggleButton.Track` and `ToggleButton.Knob` in COLORS. Every plugin
+- **Several build process preview windows can be open at once**
+  - Every press of "Preview build process" or "Stages" opens another window. Each window has its own Draw setting, so amplitude and frequency can be compared side by side. Tempo, key and the other settings stay the same in all windows
+  - Added "Close all previews" and "Close" to close them all. Every plugin except 2686VFX
 - **AMP ENV now has "AL", the level the attack climbs to** (only while "USE AL" is on)
   - The AMP ENV of channels and RHYTHM pads, and of OPZX7 and OP24 operators
 - **The algorithm matrix is edited in a dialog**

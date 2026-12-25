@@ -78,6 +78,7 @@ class GuiWt : public GuiBase
     GuiComponentPresetName presetName;
 
     GuiGroup customWaveGroup;
+    GuiLabelRow waveLabel;    // 波形メモリラベル (4.5.0)
 
     WaveformContainer<32> customSliders32;
     WaveformContainer<64> customSliders64;
@@ -206,6 +207,7 @@ public:
         mainGroup(context),
         presetName(context),
         customWaveGroup(context),
+        waveLabel(context, GuiColor::WaveMemoryLabel::Bg),
         customSliders32(context),
         customSliders64(context),
         customSliders128(context),

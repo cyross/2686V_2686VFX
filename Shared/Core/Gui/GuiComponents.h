@@ -1129,9 +1129,33 @@ public:
     }
 };
 
+// ============================================================================
+// ON/OFF ボタンの絵 (4.5.0)
+// ============================================================================
+// 白い角丸の枠の中に溝を置き、つまみを片側へ寄せて描く。つまみが左なら ON、右なら OFF。
+namespace GuiToggleSwitch
+{
+    inline constexpr float width = 22.0f;
+    inline constexpr float height = 14.0f;
+    inline constexpr float gap = 3.0f;         // 枠の外側から溝まで
+    inline constexpr float knobWidth = 7.0f;
+
+    void draw(juce::Graphics& g, juce::Rectangle<float> box, bool on, float alpha, bool hovered);
+}
+
+// 窓の中など、GuiContext を持たない所に置く ON/OFF ボタン
+class GuiSwitchToggle : public juce::ToggleButton
+{
+public:
+    void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
+};
+
 class GuiToggleButton : public juce::ToggleButton, public GuiBaseComponent
 {
 public:
+    // 今の文字を、1 行で縮めずに描くのに要る幅
+    float getTextWidth() const;
+
     // 束ねる先を差し替える。対象を選ぶつまみで値の組を切り替えるときに使う。
     //
     // 必ず古い束縛を先に破棄すること。unique_ptr::reset(p) は「新しい
@@ -1180,11 +1204,7 @@ protected:
     std::vector<std::function<void()>> toggleWatchers;
     juce::Justification textJustification = juce::Justification::centred;
     juce::Font buttonFont = juce::Font(juce::FontOptions(12.0f));
-    float boxW = 12.0f; // 縮小しても視認しやすい四角のサイズ
-    float boxH = 12.0f; // 縮小しても視認しやすい四角のサイズ
-    float boxGapW = 2.0f;      // 四角と文字の隙間
-    float boxGapH = 2.0f;      // 四角と文字の隙間
-    float labelGapW = 6.0f;      // 四角と文字の隙間
+    static constexpr float labelGapW = 4.0f;      // ON/OFF ボタンと文字の隙間
 
     // 左寄せで描くときに、左端へ残す余白。
     //
@@ -1207,9 +1227,6 @@ public:
 
     void setup(const Config& c);
     void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
-	void setBoxSize(float w, float h) { boxW = w; boxH = h; }
-	void setBoxGap(float w, float h) { boxGapW = w; boxGapH = h; }
-    void setLabelGap(float w) { labelGapW = w; }
 };
 
 class GuiTextButton : public juce::TextButton, public GuiBaseComponent
@@ -1664,6 +1681,10 @@ class GuiCategoryLabel : public GuiLabel
 
     // 中身の背後へ敷く板。開いているときだけ見せる。
     GuiCategoryBackdrop backdrop;
+
+    // 見出しのすぐ下に出すラベルの行 (4.5.0。CategoryLabel::attachAll が付ける)
+    std::unique_ptr<juce::Component> labelRow;
+    juce::String labelScope;
 public:
     GuiCategoryLabel(const GuiContext& context) : GuiLabel(context) {}
 
@@ -1739,6 +1760,17 @@ public:
     juce::Rectangle<int> backdropBounds() const { return backdrop.isVisible() ? backdrop.getBounds() : juce::Rectangle<int>(); }
 
     const GuiContext& context() const { return ctx; }
+
+    // ラベルの行。板と同じ親に置き、区分を開いているあいだだけ出す
+    void setLabelRow(std::unique_ptr<juce::Component> row);
+    juce::Component* getLabelRow() const { return labelRow.get(); }
+    void layoutLabelRow(juce::Rectangle<int>& rect);
+
+    // 区分のラベルを、置いてあるチャンネルのものにしないときの持ち主 ("MIDI_" など)
+    void setLabelScope(const juce::String& scope) { labelScope = scope; }
+    const juce::String& getLabelScope() const { return labelScope; }
+
+    void visibilityChanged() override;
 
     // 簡易表示モードで丸ごと隠すための札。立てると見出しも中身も出さず、
     // 縦の場所も取らない。開閉の状態は覚えたままなので、戻したときに

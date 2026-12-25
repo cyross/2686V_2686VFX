@@ -358,6 +358,9 @@ void GuiSsg::setup()
 
     setupGraph();
     updateGraph();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiSsg::layout(juce::Rectangle<int> content)
@@ -893,6 +896,8 @@ void GuiSsg::applyToneNoiseParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(formCat, file, toneNoiseFormat.name);
+
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultToneNoiseParamDir = file.getParentDirectory().getFullPathName();
@@ -959,6 +964,7 @@ void GuiSsg::writeToneNoiseParamFile(const juce::File& file)
     Io::ParamWriter writer(toneNoiseFormat);
     writeToneNoiseParams(writer);
 
+    CategoryLabel::write(formCat, writer, file);
     writer.writeTo(file);
 }
 
@@ -976,6 +982,8 @@ void GuiSsg::importQualityParam()
 void GuiSsg::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
+
+    CategoryLabel::LoadScope label(qualityComponent.category(), file, qualityFormat.name);
 
 
     // 次回のダイアログ用にディレクトリを保存
@@ -1040,6 +1048,7 @@ void GuiSsg::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(qualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -1077,6 +1086,7 @@ void GuiSsg::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(ssgFormat);
 
+        presetName.clearCategoryLabels();
         writeChParams(writer);
 
         // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)

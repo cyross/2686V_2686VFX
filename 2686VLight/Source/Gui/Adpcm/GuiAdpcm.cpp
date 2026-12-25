@@ -374,6 +374,9 @@ void GuiAdpcm::setup()
 
     setupGraph();
     updateGraph();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiAdpcm::layout(juce::Rectangle<int> content)
@@ -903,6 +906,8 @@ void GuiAdpcm::applyToneNoiseParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(formCat, file, toneNoiseFormat.name);
+
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultToneNoiseParamDir = file.getParentDirectory().getFullPathName();
@@ -969,6 +974,7 @@ void GuiAdpcm::writeToneNoiseParamFile(const juce::File& file)
     Io::ParamWriter writer(toneNoiseFormat);
     writeToneNoiseParams(writer);
 
+    CategoryLabel::write(formCat, writer, file);
     writer.writeTo(file);
 }
 
@@ -986,6 +992,8 @@ void GuiAdpcm::importQualityParam()
 void GuiAdpcm::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
+
+    CategoryLabel::LoadScope label(qualityPcmComponent.category(), file, pcmQualityFormat.name);
 
 
     // 次回のダイアログ用にディレクトリを保存
@@ -1051,6 +1059,7 @@ void GuiAdpcm::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(pcmQualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityPcmComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -1181,6 +1190,7 @@ void GuiAdpcm::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(adpcmFormat);
 
+        presetName.clearCategoryLabels();
         writeChParams(writer);
 
         // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)

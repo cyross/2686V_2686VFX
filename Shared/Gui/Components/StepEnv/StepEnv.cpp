@@ -1,5 +1,7 @@
 ﻿#include "./StepEnv.h"
 
+#include "../FileLabel/FileLabel.h"
+
 #include "Shared/Core/Gui/GuiRefresh.h"
 #include "Shared/Core/Gui/GuiI18n.h"
 #include "Shared/Core/Gui/GuiHelpers.h"
@@ -1486,6 +1488,8 @@ void GuiComponentStepEnv::applyParamsFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(cat, file);
+
     ctx.audioProcessor.defaultSsgSwEnvParamDir = file.getParentDirectory().getFullPathName();
 
     // 3.0.0 より前のファイル ([11] の行の並び)。読んでから新しい形式で書き出す。
@@ -1572,6 +1576,7 @@ void GuiComponentStepEnv::writeParamsFile(const juce::File& file)
 
     writeValues(writer);
 
+    CategoryLabel::write(cat, writer, file);
     writer.writeTo(file);
 }
 

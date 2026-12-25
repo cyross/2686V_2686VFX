@@ -2,12 +2,48 @@
 
 #include <JuceHeader.h>
 
+#include <cmath>
 #include <map>
 #include <functional>
 #include <utility>
 #include <vector>
 
 namespace GuiColor {
+	// ============================================================================
+	// パステル調 (4.5.0)
+	// ============================================================================
+	// 色相を変えずに、淡く・明るく・不透明にする。タブ・テキストボタン・区分名の地はどれも
+	// これを通し、文字はオフブラックで載せる。もともと淡い色はほとんど変わらない。
+	//
+	// 青や紫は同じ淡さでも暗く見えるので、文字との明るさの比が 4.5 を超えるまで、さらに淡くする。
+	inline juce::Colour pastel(juce::Colour c)
+	{
+		float hue = 0.0f, saturation = 0.0f, value = 0.0f;
+
+		c.getHSB(hue, saturation, value);
+
+		const auto linear = [](float v) { return v <= 0.03928f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f); };
+		const auto luminance = [&linear](juce::Colour x) {
+			return 0.2126f * linear(x.getFloatRed()) + 0.7152f * linear(x.getFloatGreen()) + 0.0722f * linear(x.getFloatBlue());
+		};
+
+		// オフブラック (Palette::OffBlack の既定) の上で読める、いちばん暗い地
+		const float darkest = 4.6f * (luminance(juce::Colour::fromRGB(0x39, 0x42, 0x3F)) + 0.05f) - 0.05f;
+
+		saturation = juce::jmin(saturation, 0.38f);
+		value = 0.8f + 0.2f * value;
+
+		auto out = juce::Colour::fromHSV(hue, saturation, value, 1.0f);
+
+		while (luminance(out) < darkest && saturation > 0.0f)
+		{
+			saturation = juce::jmax(0.0f, saturation - 0.02f);
+			out = juce::Colour::fromHSV(hue, saturation, value, 1.0f);
+		}
+
+		return out;
+	}
+
 	// ============================================================================
 	// 差し替えられる色
 	// ============================================================================
@@ -208,23 +244,23 @@ namespace GuiColor {
 	// ==========================================================
 	// 枠をすべて開く「<>」・すべて閉じる「><」のボタン (4.3.0)
 	// ==========================================================
-	// 開くほうが濃い緑、閉じるほうが濃い青。並んでいても取り違えないようにする
+	// 開くほうが緑、閉じるほうが青。並んでいても取り違えないようにする
 	namespace GroupFoldBtn {
-		inline Entry OpenBg{ "GroupFoldBtn.OpenBg", []() -> juce::Colour { return juce::Colour(0xff006400); } };   // darkgreen
-		inline Entry CloseBg{ "GroupFoldBtn.CloseBg", []() -> juce::Colour { return juce::Colour(0xff00008b); } }; // darkblue
-		inline Entry Text{ "GroupFoldBtn.Text", []() -> juce::Colour { return Palette::OffWhite; } };
+		inline Entry OpenBg{ "GroupFoldBtn.OpenBg", []() -> juce::Colour { return pastel(juce::Colour(0xff006400)); } };   // darkgreen
+		inline Entry CloseBg{ "GroupFoldBtn.CloseBg", []() -> juce::Colour { return pastel(juce::Colour(0xff00008b)); } }; // darkblue
+		inline Entry Text{ "GroupFoldBtn.Text", []() -> juce::Colour { return Palette::OffBlack; } };
 	};
 
 	// ==========================================================
 	// 区分の中のまとまりを出し入れするボタン (4.5.0)
 	// ==========================================================
 	// 隠しているあいだの「SHOW xxx」は明るく白っぽいライトブルーに黒い文字で目に付くように、
-	// 出しているあいだの「HIDE xxx」は暗めのダークブルーに白い文字で控えめにする
+	// 出しているあいだの「HIDE xxx」は少し紫に寄せた淡い青にする
 	namespace ShowHide {
 		inline Entry ShowBg{ "ShowHide.ShowBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xD8, 0xEC, 0xFF); } };
 		inline Entry ShowText{ "ShowHide.ShowText", []() -> juce::Colour { return Palette::OffBlack; } };
-		inline Entry HideBg{ "ShowHide.HideBg", []() -> juce::Colour { return juce::Colour::fromRGB(0x0E, 0x16, 0x4A); } };
-		inline Entry HideText{ "ShowHide.HideText", []() -> juce::Colour { return Palette::OffWhite; } };
+		inline Entry HideBg{ "ShowHide.HideBg", []() -> juce::Colour { return pastel(juce::Colour::fromRGB(0x0E, 0x16, 0x4A)); } };
+		inline Entry HideText{ "ShowHide.HideText", []() -> juce::Colour { return Palette::OffBlack; } };
 	};
 
 	// ==========================================================
@@ -450,8 +486,8 @@ namespace GuiColor {
 
 		// 中止ボタン。押すと途中で止まるだけで、壊すものではないので
 		// 赤にはしない。
-		inline Entry CancelBg{ "Loading.CancelBg", []() -> juce::Colour { return juce::Colours::grey.darker(0.3f); } };
-		inline Entry CancelText{ "Loading.CancelText", []() -> juce::Colour { return Palette::OffWhite; } };
+		inline Entry CancelBg{ "Loading.CancelBg", []() -> juce::Colour { return pastel(juce::Colours::grey.darker(0.3f)); } };
+		inline Entry CancelText{ "Loading.CancelText", []() -> juce::Colour { return Palette::OffBlack; } };
 	};
 
 	namespace ParamBrowser {
@@ -481,9 +517,9 @@ namespace GuiColor {
 		// 書き出すときの名前の行。検索の欄と取り違えないよう、暗い灰の札へ載せる。
 		inline Entry SaveRowBg{ "ParamBrowser.SaveRowBg", []() -> juce::Colour { return juce::Colour::fromFloatRGBA(0.3f, 0.3f, 0.3f, 1.0f); } };
 
-		// 初期フォルダへ戻るボタン。地は暗い緑、文字はオフホワイト。
-		inline Entry HomeBg{ "ParamBrowser.HomeBg", []() -> juce::Colour { return juce::Colours::darkgreen; } };
-		inline Entry HomeText{ "ParamBrowser.HomeText", []() -> juce::Colour { return Palette::OffWhite; } };
+		// 初期フォルダへ戻るボタン。地は淡い緑、文字はオフブラック。
+		inline Entry HomeBg{ "ParamBrowser.HomeBg", []() -> juce::Colour { return pastel(juce::Colours::darkgreen); } };
+		inline Entry HomeText{ "ParamBrowser.HomeText", []() -> juce::Colour { return Palette::OffBlack; } };
 
 		// 見出しの行。押すと並べ替えが変わるので、行とは地色を分ける。
 		inline Entry HeaderBg{ "ParamBrowser.HeaderBg", []() -> juce::Colour { return juce::Colours::black.withAlpha(0.45f); } };
@@ -517,18 +553,18 @@ namespace GuiColor {
 		// まだ作っていないときの案内
 		inline Entry HintText{ "GenWave.HintText", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.5f); } };
 
-		// 生成・再生成。地は灰、文字はオフホワイト。
-		inline Entry GenerateBg{ "GenWave.GenerateBg", []() -> juce::Colour { return juce::Colours::grey.darker(0.3f); } };
-		inline Entry GenerateText{ "GenWave.GenerateText", []() -> juce::Colour { return Palette::OffWhite; } };
+		// 生成・再生成。地は淡い灰、文字はオフブラック。
+		inline Entry GenerateBg{ "GenWave.GenerateBg", []() -> juce::Colour { return pastel(juce::Colours::grey.darker(0.3f)); } };
+		inline Entry GenerateText{ "GenWave.GenerateText", []() -> juce::Colour { return Palette::OffBlack; } };
 
-		// 窓を開け閉めするボタン (4.5.0)。3D 波形表示は暗めのダークグリーン、生成過程プレビューは暗めのダークレッド。
+		// 窓を開け閉めするボタン (4.5.0)。3D 波形表示は淡い緑、生成過程プレビューは淡い赤。
 		// MIDI ランプの右に置いた写し (3DV・過程) も同じ色
-		inline Entry Wave3DOpenBg{ "GenWave.Wave3DOpenBg", []() -> juce::Colour { return juce::Colour(0xff1e4a2c); } };
-		inline Entry StageOpenBg{ "GenWave.StageOpenBg", []() -> juce::Colour { return juce::Colour(0xff5a1f24); } };
+		inline Entry Wave3DOpenBg{ "GenWave.Wave3DOpenBg", []() -> juce::Colour { return pastel(juce::Colour(0xff1e4a2c)); } };
+		inline Entry StageOpenBg{ "GenWave.StageOpenBg", []() -> juce::Colour { return pastel(juce::Colour(0xff5a1f24)); } };
 
 		// 削除。作り直せるとはいえ捨てる操作なので赤。
-		inline Entry DeleteBg{ "GenWave.DeleteBg", []() -> juce::Colour { return juce::Colours::red.darker(0.2f); } };
-		inline Entry DeleteText{ "GenWave.DeleteText", []() -> juce::Colour { return Palette::OffWhite; } };
+		inline Entry DeleteBg{ "GenWave.DeleteBg", []() -> juce::Colour { return pastel(juce::Colours::red.darker(0.2f)); } };
+		inline Entry DeleteText{ "GenWave.DeleteText", []() -> juce::Colour { return Palette::OffBlack; } };
 
 		// 周期の切り替え。選ばれているものだけ差し色で塗る。
 		inline Entry CycleBg{ "GenWave.CycleBg", []() -> juce::Colour { return juce::Colours::black.withAlpha(0.4f); } };
@@ -620,14 +656,14 @@ namespace GuiColor {
 	// 書くと、まだ作られていない色を読む危険があるため。
 	namespace Tab
 	{
-		inline Entry Fm{ "Tab.Fm", []() -> juce::Colour { return juce::Colour(0xff006400); } };            // darkgreen
-		inline Entry Ssg{ "Tab.Ssg", []() -> juce::Colour { return juce::Colour(0xff00008b); } };          // darkblue
-		inline Entry Wt{ "Tab.Wt", []() -> juce::Colour { return juce::Colour(0xff00ced1); } };            // darkturquoise
-		inline Entry Pcm{ "Tab.Pcm", []() -> juce::Colour { return juce::Colour(0xff663399); } };          // rebeccapurple
-		inline Entry Beep{ "Tab.Beep", []() -> juce::Colour { return juce::Colour(0xff00008b); } };        // darkblue
-		inline Entry Advanced{ "Tab.Advanced", []() -> juce::Colour { return juce::Colour(0xff8b0000); } };// darkred
-		inline Entry Utility{ "Tab.Utility", []() -> juce::Colour { return juce::Colour(0xffb8860b); } };  // darkgoldenrod
-		inline Entry Other{ "Tab.Other", []() -> juce::Colour { return juce::Colour(0xff555555); } };      // darkgrey
+		inline Entry Fm{ "Tab.Fm", []() -> juce::Colour { return pastel(juce::Colour(0xff006400)); } };            // darkgreen
+		inline Entry Ssg{ "Tab.Ssg", []() -> juce::Colour { return pastel(juce::Colour(0xff00008b)); } };          // darkblue
+		inline Entry Wt{ "Tab.Wt", []() -> juce::Colour { return pastel(juce::Colour(0xff00ced1)); } };            // darkturquoise
+		inline Entry Pcm{ "Tab.Pcm", []() -> juce::Colour { return pastel(juce::Colour(0xff663399)); } };          // rebeccapurple
+		inline Entry Beep{ "Tab.Beep", []() -> juce::Colour { return pastel(juce::Colour(0xff00008b)); } };        // darkblue
+		inline Entry Advanced{ "Tab.Advanced", []() -> juce::Colour { return pastel(juce::Colour(0xff8b0000)); } };// darkred
+		inline Entry Utility{ "Tab.Utility", []() -> juce::Colour { return pastel(juce::Colour(0xffb8860b)); } };  // darkgoldenrod
+		inline Entry Other{ "Tab.Other", []() -> juce::Colour { return pastel(juce::Colour(0xff555555)); } };      // darkgrey
 	}
 
 	namespace Category {
@@ -654,15 +690,15 @@ namespace GuiColor {
 		// TAP AMP / PITCH SEQUENCER (4.3.0)。鍵を押すたびに段を進める区分は、
 		// 時間で動くエンベロープの区分と見分けられるよう、色の組を変える。
 		// 音量がシアン、音程が白寄りの紫
-		inline Entry TapAmpBg{ "Category.TapAmpBg", []() -> juce::Colour { return juce::Colour(0xff00ffff).interpolatedWith(juce::Colours::white, 0.35f); } };      // cyan
+		inline Entry TapAmpBg{ "Category.TapAmpBg", []() -> juce::Colour { return pastel(juce::Colour(0xff00ffff).interpolatedWith(juce::Colours::white, 0.35f)); } };      // cyan
 		inline Entry TapPitchBg{ "Category.TapPitchBg", []() -> juce::Colour { return juce::Colour(0xff9370db).interpolatedWith(juce::Colours::white, 0.4f); } }; // mediumpurple
 
 		// パラメータを動かす区分 (PARAM ENV[256] / TAP PARAM SEQUENCER。4.3.0)。
 		// 白寄りのダークブルー
-		inline Entry ParamBg{ "Category.ParamBg", []() -> juce::Colour { return juce::Colour(0xff00008b).interpolatedWith(juce::Colours::white, 0.5f); } };     // darkblue
+		inline Entry ParamBg{ "Category.ParamBg", []() -> juce::Colour { return pastel(juce::Colour(0xff00008b).interpolatedWith(juce::Colours::white, 0.5f)); } };     // darkblue
 
 		// LFO。音量と音程の両方へ掛かるので、どちらとも別の色相にする。
-		inline Entry SwLfoBg{ "Category.SwLfoBg", []() -> juce::Colour { return juce::Colours::purple.brighter(0.5f).interpolatedWith(juce::Colours::white, 0.5f); } };
+		inline Entry SwLfoBg{ "Category.SwLfoBg", []() -> juce::Colour { return pastel(juce::Colours::purple.brighter(0.5f).interpolatedWith(juce::Colours::white, 0.5f)); } };
 		inline Entry OtherBg{ "Category.OtherBg", []() -> juce::Colour { return juce::Colours::lime.brighter(0.5f).interpolatedWith(juce::Colours::white, 0.5f); } };
 
 		// 音質にかかわるカテゴリ。他の区分と並んだときに一目で分かるよう、
@@ -719,9 +755,9 @@ namespace GuiColor {
 		// 値を動かすボタン (ナッジ)
 		namespace Nudge {
 			// 並びを出し入れする N ボタン
-			inline Entry Toggle{ "Slider.Nudge.Toggle", []() -> juce::Colour { return juce::Colours::darkorange; } };
+			inline Entry Toggle{ "Slider.Nudge.Toggle", []() -> juce::Colour { return pastel(juce::Colours::darkorange); } };
 			// 既定の値・0 へ戻すボタン
-			inline Entry Reset{ "Slider.Nudge.Reset", []() -> juce::Colour { return juce::Colours::aquamarine; } };
+			inline Entry Reset{ "Slider.Nudge.Reset", []() -> juce::Colour { return pastel(juce::Colours::aquamarine); } };
 			// つまみの N ボタンで開く並びの地と縁
 			inline Entry PopupBg{ "Slider.Nudge.PopupBg", []() -> juce::Colour { return Palette::OffBlack; } };
 			inline Entry PopupBorder{ "Slider.Nudge.PopupBorder", []() -> juce::Colour { return Palette::BorderGray; } };
@@ -742,6 +778,12 @@ namespace GuiColor {
 
 		// 四角の枠は常に同じ色で、中のランプだけが状態で入れ替わる。
 		inline Entry Box{ "ToggleButton.Box", []() -> juce::Colour { return Palette::OffWhite; } };
+
+		// ON/OFF ボタン (4.5.0)。外枠は Box、その中の溝と、左 (ON)・右 (OFF) へ動くつまみ
+		inline Entry Track{ "ToggleButton.Track", []() -> juce::Colour { return juce::Colour(0xff5f5f77); } };
+		inline Entry Knob{ "ToggleButton.Knob", []() -> juce::Colour { return juce::Colour(0xffcbcbff); } };
+
+		// アルゴリズムマトリックスのマス目 (つながっている / いない)
 		inline Entry LampOn{ "ToggleButton.LampOn", []() -> juce::Colour { return Palette::OffWhite; } };
 		inline Entry LampOff{ "ToggleButton.LampOff", []() -> juce::Colour { return Palette::OffBlack.get().brighter(0.3f); } };
 	};
@@ -778,19 +820,19 @@ namespace GuiColor {
 	// EDIT 区分
 	namespace Edit {
 		// EDIT へ移したボタンの文字 (Level -> All Ch / Duplicate Op Params など)
-		inline Entry ButtonText{ "Edit.ButtonText", []() -> juce::Colour { return Palette::OffWhite; } };
+		inline Entry ButtonText{ "Edit.ButtonText", []() -> juce::Colour { return Palette::OffBlack; } };
 
-		// EDIT へ移したボタンの地。文字をオフホワイトにするので濃い色にする
-		inline Entry MovedButtonBg{ "Edit.MovedButtonBg", []() -> juce::Colour { return juce::Colours::turquoise.darker(0.5f); } };
+		// EDIT へ移したボタンの地
+		inline Entry MovedButtonBg{ "Edit.MovedButtonBg", []() -> juce::Colour { return pastel(juce::Colours::turquoise.darker(0.5f)); } };
 
 		// Duplicate Ops Params / Duplicate Targets の地。1 つずつ写すボタンと見分けるための青
-		inline Entry DuplicateOpsBg{ "Edit.DuplicateOpsBg", []() -> juce::Colour { return juce::Colour::fromRGB(0x1F, 0x4E, 0xC8); } };
+		inline Entry DuplicateOpsBg{ "Edit.DuplicateOpsBg", []() -> juce::Colour { return pastel(juce::Colour::fromRGB(0x1F, 0x4E, 0xC8)); } };
 
 		// Clear Targets のダイアログの「クリア」。消してしまうボタンなので赤
-		inline Entry ClearBg{ "Edit.ClearBg", []() -> juce::Colour { return juce::Colour::fromRGB(0xC0, 0x20, 0x20); } };
+		inline Entry ClearBg{ "Edit.ClearBg", []() -> juce::Colour { return pastel(juce::Colour::fromRGB(0xC0, 0x20, 0x20)); } };
 
 		// TARGET の複写・消去のダイアログの「全てチェックを入れる / 外す」。黄を少し差す
-		inline Entry CheckAllBg{ "Edit.CheckAllBg", []() -> juce::Colour { return juce::Colour::fromRGB(0x6E, 0x64, 0x28); } };
+		inline Entry CheckAllBg{ "Edit.CheckAllBg", []() -> juce::Colour { return pastel(juce::Colour::fromRGB(0x6E, 0x64, 0x28)); } };
 
 		// TARGET の複写・消去のダイアログ
 		inline Entry DialogBg{ "Edit.DialogBg", []() -> juce::Colour { return Editor::defaultBg; } };
@@ -808,9 +850,9 @@ namespace GuiColor {
 		inline Entry BulkButtonBg{ "AlgMatrix.BulkButtonBg", []() -> juce::Colour { return Palette::OffWhite; } };
 		inline Entry BulkButtonText{ "AlgMatrix.BulkButtonText", []() -> juce::Colour { return Palette::OffBlack; } };
 
-		// メイングループの「高さの自動調整」ボタン。ダークブルーの地にオフホワイトの太字
-		inline Entry AutoHeightButtonBg{ "AlgMatrix.AutoHeightButtonBg", []() -> juce::Colour { return juce::Colours::darkblue; } };
-		inline Entry AutoHeightButtonText{ "AlgMatrix.AutoHeightButtonText", []() -> juce::Colour { return Palette::OffWhite; } };
+		// メイングループの「高さの自動調整」ボタン。淡い青の地にオフブラックの太字
+		inline Entry AutoHeightButtonBg{ "AlgMatrix.AutoHeightButtonBg", []() -> juce::Colour { return pastel(juce::Colours::darkblue); } };
+		inline Entry AutoHeightButtonText{ "AlgMatrix.AutoHeightButtonText", []() -> juce::Colour { return Palette::OffBlack; } };
 
 		// メイングループの OP 図の、高さを変えるつまみ
 		inline Entry GraphGrip{ "AlgMatrix.GraphGrip", []() -> juce::Colour { return juce::Colours::grey; } };
@@ -834,28 +876,28 @@ namespace GuiColor {
 		inline Entry Track{ "WaveformContainer.Track", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.5f); } };
 		inline Entry Thumb{ "WaveformContainer.Thumb", []() -> juce::Colour { return juce::Colour::fromRGB(0x8, 0x8, 0xB3); } };
 		namespace ResetBtn {
-			inline Entry P01{ "WaveformContainer.ResetBtn.P01", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.7f); } };
-			inline Entry P001{ "WaveformContainer.ResetBtn.P001", []() -> juce::Colour { return juce::Colours::grey.withAlpha(0.7f); } };
-			inline Entry To1{ "WaveformContainer.ResetBtn.To1", []() -> juce::Colour { return juce::Colours::red.withAlpha(0.7f); } };
-			inline Entry To05{ "WaveformContainer.ResetBtn.To05", []() -> juce::Colour { return juce::Colours::yellow.withAlpha(0.7f); } };
-			inline Entry To0{ "WaveformContainer.ResetBtn.To0", []() -> juce::Colour { return juce::Colours::green.withAlpha(0.7f); } };
-			inline Entry ToM05{ "WaveformContainer.ResetBtn.ToM05", []() -> juce::Colour { return juce::Colours::cyan.withAlpha(0.7f); } };
-			inline Entry ToM1{ "WaveformContainer.ResetBtn.ToM1", []() -> juce::Colour { return juce::Colours::blue.withAlpha(0.7f); } };
-			inline Entry M001{ "WaveformContainer.ResetBtn.M001", []() -> juce::Colour { return juce::Colours::grey.withAlpha(0.7f); } };
-			inline Entry M01{ "WaveformContainer.ResetBtn.M01", []() -> juce::Colour { return juce::Colours::black.withAlpha(0.7f); } };
+			inline Entry P01{ "WaveformContainer.ResetBtn.P01", []() -> juce::Colour { return pastel(juce::Colours::white.withAlpha(0.7f)); } };
+			inline Entry P001{ "WaveformContainer.ResetBtn.P001", []() -> juce::Colour { return pastel(juce::Colours::grey.withAlpha(0.7f)); } };
+			inline Entry To1{ "WaveformContainer.ResetBtn.To1", []() -> juce::Colour { return pastel(juce::Colours::red.withAlpha(0.7f)); } };
+			inline Entry To05{ "WaveformContainer.ResetBtn.To05", []() -> juce::Colour { return pastel(juce::Colours::yellow.withAlpha(0.7f)); } };
+			inline Entry To0{ "WaveformContainer.ResetBtn.To0", []() -> juce::Colour { return pastel(juce::Colours::green.withAlpha(0.7f)); } };
+			inline Entry ToM05{ "WaveformContainer.ResetBtn.ToM05", []() -> juce::Colour { return pastel(juce::Colours::cyan.withAlpha(0.7f)); } };
+			inline Entry ToM1{ "WaveformContainer.ResetBtn.ToM1", []() -> juce::Colour { return pastel(juce::Colours::blue.withAlpha(0.7f)); } };
+			inline Entry M001{ "WaveformContainer.ResetBtn.M001", []() -> juce::Colour { return pastel(juce::Colours::grey.withAlpha(0.7f)); } };
+			inline Entry M01{ "WaveformContainer.ResetBtn.M01", []() -> juce::Colour { return pastel(juce::Colours::black.withAlpha(0.7f)); } };
 		}
 	};
 	namespace Waveform2Container {
 		inline Entry Track{ "Waveform2Container.Track", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.5f); } };
 		inline Entry Thumb{ "Waveform2Container.Thumb", []() -> juce::Colour { return juce::Colour::fromRGB(0x8, 0x8, 0xB3); } };
 		namespace ResetBtn {
-			inline Entry ToCenter{ "Waveform2Container.ResetBtn.ToCenter", []() -> juce::Colour { return juce::Colours::green.withAlpha(0.7f); } };
-			inline Entry ToMax{ "Waveform2Container.ResetBtn.ToMax", []() -> juce::Colour { return juce::Colours::red.withAlpha(0.7f); } };
-			inline Entry To0{ "Waveform2Container.ResetBtn.To0", []() -> juce::Colour { return juce::Colours::blue.withAlpha(0.7f); } };
+			inline Entry ToCenter{ "Waveform2Container.ResetBtn.ToCenter", []() -> juce::Colour { return pastel(juce::Colours::green.withAlpha(0.7f)); } };
+			inline Entry ToMax{ "Waveform2Container.ResetBtn.ToMax", []() -> juce::Colour { return pastel(juce::Colours::red.withAlpha(0.7f)); } };
+			inline Entry To0{ "Waveform2Container.ResetBtn.To0", []() -> juce::Colour { return pastel(juce::Colours::blue.withAlpha(0.7f)); } };
 		}
 	};
 	namespace Settings {
-		inline Entry SaveAsDefaultBtnBg{ "Settings.SaveAsDefaultBtnBg", []() -> juce::Colour { return juce::Colours::green.withAlpha(0.5f); } };
+		inline Entry SaveAsDefaultBtnBg{ "Settings.SaveAsDefaultBtnBg", []() -> juce::Colour { return pastel(juce::Colours::green.withAlpha(0.5f)); } };
 	};
 
 	// ============================================================================
@@ -867,14 +909,13 @@ namespace GuiColor {
 	// 画面右上のシステムボタン
 	// ============================================================================
 	// 区分をまとめて開閉するボタン。効くのが表示だけなので、
-	// 他のシステムボタンとは色味を分けて群青にしてある。
+	// 他のシステムボタンとは色味を分けて青紫にしてある。
 	namespace SystemBtn {
-		inline Entry CategoryToggleBg{ "SystemBtn.CategoryToggleBg", []() -> juce::Colour { return juce::Colour::fromRGB(0x1B, 0x1F, 0x8A); } };
-		inline Entry CategoryToggleText{ "SystemBtn.CategoryToggleText", []() -> juce::Colour { return Palette::OffWhite; } };
+		inline Entry CategoryToggleBg{ "SystemBtn.CategoryToggleBg", []() -> juce::Colour { return pastel(juce::Colour::fromRGB(0x1B, 0x1F, 0x8A)); } };
+		inline Entry CategoryToggleText{ "SystemBtn.CategoryToggleText", []() -> juce::Colour { return Palette::OffBlack; } };
 
-		// コピー履歴 (CPHIST)。区分の一括開閉と見分けるための青。
-		// 描くときに暗くするので、元の色は明るめにしてある
-		inline Entry CopyHistoryBg{ "SystemBtn.CopyHistoryBg", []() -> juce::Colour { return juce::Colour::fromRGB(0x20, 0x60, 0xFF); } };
+		// コピー履歴 (CPHIST)。区分の一括開閉と見分けるための青
+		inline Entry CopyHistoryBg{ "SystemBtn.CopyHistoryBg", []() -> juce::Colour { return pastel(juce::Colour::fromRGB(0x20, 0x60, 0xFF)); } };
 	};
 
 	namespace FxGroup {
@@ -896,23 +937,23 @@ namespace GuiColor {
 	// 画面の上の段 (プレビューの開閉・PANIC・UNDO / REDO・INIT・MINI) と、小さい表示のときの板
 	namespace Header {
 		inline Entry PreviewText{ "Header.PreviewText", []() -> juce::Colour { return juce::Colours::white; } };
-		inline Entry PreviewToggleBg{ "Header.PreviewToggleBg", []() -> juce::Colour { return juce::Colours::green; } };
-		inline Entry PreviewToggleText{ "Header.PreviewToggleText", []() -> juce::Colour { return juce::Colours::white; } };
-		inline Entry PreviewToggleTextOff{ "Header.PreviewToggleTextOff", []() -> juce::Colour { return juce::Colours::white.darker(0.5f); } };
-		inline Entry PanicBg{ "Header.PanicBg", []() -> juce::Colour { return juce::Colours::red; } };
-		inline Entry PanicText{ "Header.PanicText", []() -> juce::Colour { return juce::Colours::white; } };
-		inline Entry PanicTextOff{ "Header.PanicTextOff", []() -> juce::Colour { return juce::Colours::white.darker(0.2f); } };
-		inline Entry UndoBg{ "Header.UndoBg", []() -> juce::Colour { return juce::Colours::blue; } };
-		inline Entry UndoText{ "Header.UndoText", []() -> juce::Colour { return juce::Colours::white; } };
-		inline Entry UndoTextOff{ "Header.UndoTextOff", []() -> juce::Colour { return juce::Colours::white.darker(0.2f); } };
+		inline Entry PreviewToggleBg{ "Header.PreviewToggleBg", []() -> juce::Colour { return pastel(juce::Colours::green); } };
+		inline Entry PreviewToggleText{ "Header.PreviewToggleText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry PreviewToggleTextOff{ "Header.PreviewToggleTextOff", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry PanicBg{ "Header.PanicBg", []() -> juce::Colour { return pastel(juce::Colours::red); } };
+		inline Entry PanicText{ "Header.PanicText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry PanicTextOff{ "Header.PanicTextOff", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry UndoBg{ "Header.UndoBg", []() -> juce::Colour { return pastel(juce::Colours::blue); } };
+		inline Entry UndoText{ "Header.UndoText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry UndoTextOff{ "Header.UndoTextOff", []() -> juce::Colour { return Palette::OffBlack; } };
 		inline Entry InitBg{ "Header.InitBg", []() -> juce::Colour { return juce::Colours::white; } };
-		inline Entry InitText{ "Header.InitText", []() -> juce::Colour { return juce::Colours::black; } };
-		inline Entry InitTextOff{ "Header.InitTextOff", []() -> juce::Colour { return juce::Colours::black.brighter(0.5f); } };
+		inline Entry InitText{ "Header.InitText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry InitTextOff{ "Header.InitTextOff", []() -> juce::Colour { return Palette::OffBlack; } };
 		inline Entry MiniModeText{ "Header.MiniModeText", []() -> juce::Colour { return juce::Colours::green.brighter(0.6f); } };
 		inline Entry MiniPresetText{ "Header.MiniPresetText", []() -> juce::Colour { return juce::Colours::antiquewhite; } };
-		inline Entry MiniToggleBg{ "Header.MiniToggleBg", []() -> juce::Colour { return juce::Colours::cyan; } };
-		inline Entry MiniToggleText{ "Header.MiniToggleText", []() -> juce::Colour { return juce::Colours::black; } };
-		inline Entry MiniToggleTextOff{ "Header.MiniToggleTextOff", []() -> juce::Colour { return juce::Colours::black.brighter(0.5f); } };
+		inline Entry MiniToggleBg{ "Header.MiniToggleBg", []() -> juce::Colour { return pastel(juce::Colours::cyan); } };
+		inline Entry MiniToggleText{ "Header.MiniToggleText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry MiniToggleTextOff{ "Header.MiniToggleTextOff", []() -> juce::Colour { return Palette::OffBlack; } };
 		inline Entry MiniBoard{ "Header.MiniBoard", []() -> juce::Colour { return juce::Colours::black.withAlpha(0.3f); } };
 		inline Entry MiniBand{ "Header.MiniBand", []() -> juce::Colour { return juce::Colours::blue.withAlpha(0.15f); } };
 	};
@@ -944,88 +985,88 @@ namespace GuiColor {
 	};
 	// 役目ごとのボタンの地と文字 (パラメータの写し・消去・取り消しにくい操作)
 	namespace Button {
-		inline Entry CopyBg{ "Button.CopyBg", []() -> juce::Colour { return juce::Colours::turquoise.darker(0.5f); } };
-		inline Entry ClearBg{ "Button.ClearBg", []() -> juce::Colour { return juce::Colours::darkred.withAlpha(0.7f); } };
-		inline Entry ClearText{ "Button.ClearText", []() -> juce::Colour { return juce::Colours::white; } };
-		inline Entry CautionBg{ "Button.CautionBg", []() -> juce::Colour { return juce::Colours::red.withAlpha(0.5f); } };
-		inline Entry CautionText{ "Button.CautionText", []() -> juce::Colour { return juce::Colours::white; } };
+		inline Entry CopyBg{ "Button.CopyBg", []() -> juce::Colour { return pastel(juce::Colours::turquoise.darker(0.5f)); } };
+		inline Entry ClearBg{ "Button.ClearBg", []() -> juce::Colour { return pastel(juce::Colours::darkred.withAlpha(0.7f)); } };
+		inline Entry ClearText{ "Button.ClearText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry CautionBg{ "Button.CautionBg", []() -> juce::Colour { return pastel(juce::Colours::red.withAlpha(0.5f)); } };
+		inline Entry CautionText{ "Button.CautionText", []() -> juce::Colour { return Palette::OffBlack; } };
 	};
 	// [IM] / [EX] のボタン。区分のものと、オペレーターのもの
 	namespace FileButton {
-		inline Entry Text{ "FileButton.Text", []() -> juce::Colour { return juce::Colours::white.darker(0.2f); } };
-		inline Entry TextOn{ "FileButton.TextOn", []() -> juce::Colour { return juce::Colours::white; } };
-		inline Entry ImportBg{ "FileButton.ImportBg", []() -> juce::Colour { return juce::Colours::darkkhaki.darker(0.5f); } };
-		inline Entry ExportBg{ "FileButton.ExportBg", []() -> juce::Colour { return juce::Colours::darkgreen; } };
-		inline Entry ImportOpBg{ "FileButton.ImportOpBg", []() -> juce::Colour { return juce::Colours::hotpink.darker(0.5f); } };
-		inline Entry ExportOpBg{ "FileButton.ExportOpBg", []() -> juce::Colour { return juce::Colours::darkblue; } };
+		inline Entry Text{ "FileButton.Text", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry TextOn{ "FileButton.TextOn", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry ImportBg{ "FileButton.ImportBg", []() -> juce::Colour { return pastel(juce::Colours::darkkhaki.darker(0.5f)); } };
+		inline Entry ExportBg{ "FileButton.ExportBg", []() -> juce::Colour { return pastel(juce::Colours::darkgreen); } };
+		inline Entry ImportOpBg{ "FileButton.ImportOpBg", []() -> juce::Colour { return pastel(juce::Colours::hotpink.darker(0.5f)); } };
+		inline Entry ExportOpBg{ "FileButton.ExportOpBg", []() -> juce::Colour { return pastel(juce::Colours::darkblue); } };
 	};
 	// FX タブ。区分の地と、RESET・ROUTE・並び / パラメータの読み書きのボタン
 	namespace FxTab {
 		inline Entry GroupBg{ "FxTab.GroupBg", []() -> juce::Colour { return juce::Colours::darkblue.darker(0.3f).withAlpha(0.5f); } };
-		inline Entry ButtonText{ "FxTab.ButtonText", []() -> juce::Colour { return juce::Colours::white; } };
-		inline Entry ResetBg{ "FxTab.ResetBg", []() -> juce::Colour { return juce::Colours::grey; } };
-		inline Entry RouteBg{ "FxTab.RouteBg", []() -> juce::Colour { return juce::Colours::darkgoldenrod.darker(0.2f); } };
-		inline Entry OrderImportBg{ "FxTab.OrderImportBg", []() -> juce::Colour { return juce::Colours::darkgrey; } };
-		inline Entry OrderExportBg{ "FxTab.OrderExportBg", []() -> juce::Colour { return juce::Colours::darkgrey.darker(0.5f); } };
-		inline Entry ParamImportBg{ "FxTab.ParamImportBg", []() -> juce::Colour { return juce::Colours::darkgreen; } };
-		inline Entry ParamExportBg{ "FxTab.ParamExportBg", []() -> juce::Colour { return juce::Colours::darkgreen.darker(0.5f); } };
+		inline Entry ButtonText{ "FxTab.ButtonText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry ResetBg{ "FxTab.ResetBg", []() -> juce::Colour { return pastel(juce::Colours::grey); } };
+		inline Entry RouteBg{ "FxTab.RouteBg", []() -> juce::Colour { return pastel(juce::Colours::darkgoldenrod.darker(0.2f)); } };
+		inline Entry OrderImportBg{ "FxTab.OrderImportBg", []() -> juce::Colour { return pastel(juce::Colours::darkgrey); } };
+		inline Entry OrderExportBg{ "FxTab.OrderExportBg", []() -> juce::Colour { return pastel(juce::Colours::darkgrey.darker(0.5f)); } };
+		inline Entry ParamImportBg{ "FxTab.ParamImportBg", []() -> juce::Colour { return pastel(juce::Colours::darkgreen); } };
+		inline Entry ParamExportBg{ "FxTab.ParamExportBg", []() -> juce::Colour { return pastel(juce::Colours::darkgreen.darker(0.5f)); } };
 	};
 	// PRESET タブ。場所の欄、ファイルの欄、各ボタン
 	namespace PresetTab {
 		inline Entry PathBg{ "PresetTab.PathBg", []() -> juce::Colour { return juce::Colours::transparentBlack.withAlpha(0.2f); } };
 		inline Entry FilePathBg{ "PresetTab.FilePathBg", []() -> juce::Colour { return juce::Colours::darkgrey.withAlpha(0.3f); } };
-		inline Entry ButtonText{ "PresetTab.ButtonText", []() -> juce::Colour { return juce::Colours::white; } };
-		inline Entry InitBg{ "PresetTab.InitBg", []() -> juce::Colour { return juce::Colours::darkblue.withAlpha(0.7f); } };
-		inline Entry SaveAsBg{ "PresetTab.SaveAsBg", []() -> juce::Colour { return juce::Colours::darkgreen.withAlpha(0.7f); } };
-		inline Entry DeleteBg{ "PresetTab.DeleteBg", []() -> juce::Colour { return juce::Colours::darkred.withAlpha(0.7f); } };
-		inline Entry LightButtonText{ "PresetTab.LightButtonText", []() -> juce::Colour { return juce::Colours::black; } };
+		inline Entry ButtonText{ "PresetTab.ButtonText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry InitBg{ "PresetTab.InitBg", []() -> juce::Colour { return pastel(juce::Colours::darkblue.withAlpha(0.7f)); } };
+		inline Entry SaveAsBg{ "PresetTab.SaveAsBg", []() -> juce::Colour { return pastel(juce::Colours::darkgreen.withAlpha(0.7f)); } };
+		inline Entry DeleteBg{ "PresetTab.DeleteBg", []() -> juce::Colour { return pastel(juce::Colours::darkred.withAlpha(0.7f)); } };
+		inline Entry LightButtonText{ "PresetTab.LightButtonText", []() -> juce::Colour { return Palette::OffBlack; } };
 		inline Entry LightButtonTextDisabled{ "PresetTab.LightButtonTextDisabled", []() -> juce::Colour { return juce::Colours::white; } };
 	};
 	// COLORS タブ。検索の欄を空にするボタン
 	namespace ColorsTab {
-		inline Entry SearchClearBg{ "ColorsTab.SearchClearBg", []() -> juce::Colour { return juce::Colours::yellow; } };
+		inline Entry SearchClearBg{ "ColorsTab.SearchClearBg", []() -> juce::Colour { return pastel(juce::Colours::yellow); } };
 		inline Entry SearchClearText{ "ColorsTab.SearchClearText", []() -> juce::Colour { return Palette::OffBlack; } };
 	};
 	// SETTINGS タブ。見出しの字、場所の欄の枠、ボタン
 	namespace SettingsTab {
 		inline Entry HeadingText{ "SettingsTab.HeadingText", []() -> juce::Colour { return juce::Colours::yellow; } };
 		inline Entry PathOutline{ "SettingsTab.PathOutline", []() -> juce::Colour { return juce::Colours::white; } };
-		inline Entry ButtonText{ "SettingsTab.ButtonText", []() -> juce::Colour { return juce::Colours::white; } };
-		inline Entry ClearUndoBg{ "SettingsTab.ClearUndoBg", []() -> juce::Colour { return juce::Colours::blue.darker(0.3f).withAlpha(0.3f); } };
+		inline Entry ButtonText{ "SettingsTab.ButtonText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry ClearUndoBg{ "SettingsTab.ClearUndoBg", []() -> juce::Colour { return pastel(juce::Colours::blue.darker(0.3f).withAlpha(0.3f)); } };
 	};
 	// MUL の値を当てるボタン。端数・5 分の倍数・4 分の倍数・増減
 	namespace MulRatio {
-		inline Entry Fraction{ "MulRatio.Fraction", []() -> juce::Colour { return juce::Colours::lightseagreen.brighter(0.3f); } };
-		inline Entry Fifth{ "MulRatio.Fifth", []() -> juce::Colour { return juce::Colours::lightsalmon.brighter(0.5f); } };
-		inline Entry Quarter{ "MulRatio.Quarter", []() -> juce::Colour { return juce::Colours::lightgreen.brighter(0.5f); } };
-		inline Entry Step{ "MulRatio.Step", []() -> juce::Colour { return juce::Colours::lightblue.brighter(0.5f); } };
+		inline Entry Fraction{ "MulRatio.Fraction", []() -> juce::Colour { return pastel(juce::Colours::lightseagreen.brighter(0.3f)); } };
+		inline Entry Fifth{ "MulRatio.Fifth", []() -> juce::Colour { return pastel(juce::Colours::lightsalmon.brighter(0.5f)); } };
+		inline Entry Quarter{ "MulRatio.Quarter", []() -> juce::Colour { return pastel(juce::Colours::lightgreen.brighter(0.5f)); } };
+		inline Entry Step{ "MulRatio.Step", []() -> juce::Colour { return pastel(juce::Colours::lightblue.brighter(0.5f)); } };
 	};
 	// LEVEL の値を動かすボタン
 	namespace LevelNudge {
-		inline Entry Step{ "LevelNudge.Step", []() -> juce::Colour { return juce::Colours::lightblue.brighter(0.5f); } };
-		inline Entry One{ "LevelNudge.One", []() -> juce::Colour { return juce::Colours::yellow.brighter(0.5f); } };
-		inline Entry Quarter{ "LevelNudge.Quarter", []() -> juce::Colour { return juce::Colours::lightgreen.brighter(0.5f); } };
-		inline Entry Fifth{ "LevelNudge.Fifth", []() -> juce::Colour { return juce::Colours::lightsalmon.brighter(0.5f); } };
-		inline Entry Fraction{ "LevelNudge.Fraction", []() -> juce::Colour { return juce::Colours::lightseagreen.brighter(0.3f); } };
+		inline Entry Step{ "LevelNudge.Step", []() -> juce::Colour { return pastel(juce::Colours::lightblue.brighter(0.5f)); } };
+		inline Entry One{ "LevelNudge.One", []() -> juce::Colour { return pastel(juce::Colours::yellow.brighter(0.5f)); } };
+		inline Entry Quarter{ "LevelNudge.Quarter", []() -> juce::Colour { return pastel(juce::Colours::lightgreen.brighter(0.5f)); } };
+		inline Entry Fifth{ "LevelNudge.Fifth", []() -> juce::Colour { return pastel(juce::Colours::lightsalmon.brighter(0.5f)); } };
+		inline Entry Fraction{ "LevelNudge.Fraction", []() -> juce::Colour { return pastel(juce::Colours::lightseagreen.brighter(0.3f)); } };
 	};
 	// 値を動かすボタン (増減・基準・上げる・下げる)
 	namespace ValueNudge {
-		inline Entry Step{ "ValueNudge.Step", []() -> juce::Colour { return juce::Colours::lightblue.brighter(0.5f); } };
-		inline Entry Base{ "ValueNudge.Base", []() -> juce::Colour { return juce::Colours::yellow.brighter(0.5f); } };
-		inline Entry Up{ "ValueNudge.Up", []() -> juce::Colour { return juce::Colours::lightgreen.brighter(0.5f); } };
-		inline Entry Down{ "ValueNudge.Down", []() -> juce::Colour { return juce::Colours::lightsalmon.brighter(0.5f); } };
+		inline Entry Step{ "ValueNudge.Step", []() -> juce::Colour { return pastel(juce::Colours::lightblue.brighter(0.5f)); } };
+		inline Entry Base{ "ValueNudge.Base", []() -> juce::Colour { return pastel(juce::Colours::yellow.brighter(0.5f)); } };
+		inline Entry Up{ "ValueNudge.Up", []() -> juce::Colour { return pastel(juce::Colours::lightgreen.brighter(0.5f)); } };
+		inline Entry Down{ "ValueNudge.Down", []() -> juce::Colour { return pastel(juce::Colours::lightsalmon.brighter(0.5f)); } };
 	};
 	// SSG SW ENV の 1.0 のボタン
 	namespace SsgSwButtons {
-		inline Entry One{ "SsgSwButtons.One", []() -> juce::Colour { return juce::Colours::yellow.brighter(0.5f); } };
+		inline Entry One{ "SsgSwButtons.One", []() -> juce::Colour { return pastel(juce::Colours::yellow.brighter(0.5f)); } };
 	};
 	// MIDI のモノ / ポリへ切り替えるボタン
 	namespace MidiButtons {
-		inline Entry MonoText{ "MidiButtons.MonoText", []() -> juce::Colour { return juce::Colours::black; } };
-		inline Entry MonoBg{ "MidiButtons.MonoBg", []() -> juce::Colour { return juce::Colours::yellow.darker(0.5f); } };
+		inline Entry MonoText{ "MidiButtons.MonoText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry MonoBg{ "MidiButtons.MonoBg", []() -> juce::Colour { return pastel(juce::Colours::yellow.darker(0.5f)); } };
 		inline Entry MonoBorder{ "MidiButtons.MonoBorder", []() -> juce::Colour { return juce::Colours::yellow; } };
-		inline Entry PolyText{ "MidiButtons.PolyText", []() -> juce::Colour { return juce::Colours::black; } };
-		inline Entry PolyBg{ "MidiButtons.PolyBg", []() -> juce::Colour { return juce::Colours::orange.darker(0.5f); } };
+		inline Entry PolyText{ "MidiButtons.PolyText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry PolyBg{ "MidiButtons.PolyBg", []() -> juce::Colour { return pastel(juce::Colours::orange.darker(0.5f)); } };
 		inline Entry PolyBorder{ "MidiButtons.PolyBorder", []() -> juce::Colour { return juce::Colours::orange; } };
 
 		// ファイルのボタン (4.5.0)。インポート・エクスポート・標準設定保存・標準設定読込
@@ -1048,7 +1089,7 @@ namespace GuiColor {
 	};
 	// FIX の Apply のボタン
 	namespace FixButton {
-		inline Entry ApplyBg{ "FixButton.ApplyBg", []() -> juce::Colour { return juce::Colours::blue.darker(0.1f).withAlpha(0.6f); } };
+		inline Entry ApplyBg{ "FixButton.ApplyBg", []() -> juce::Colour { return pastel(juce::Colours::blue.darker(0.1f).withAlpha(0.6f)); } };
 	};
 	// プリセット名の欄
 	namespace PresetName {
@@ -1057,10 +1098,27 @@ namespace GuiColor {
 	// チャンネルラベルの欄 (プリセット名の下)。地は暗い黄色 (#808000)
 	namespace ChannelLabel {
 		inline Entry Bg{ "ChannelLabel.Bg", []() -> juce::Colour { return juce::Colour(0xff808000).darker(0.2f); } };
+	}
+
+	// ファイルの名前を持つラベルの欄の地 (4.5.0)
+	namespace WaveMemoryLabel {
+		inline Entry Bg{ "WaveMemoryLabel.Bg", []() -> juce::Colour { return juce::Colour(0xff808000).darker(0.2f); } };
+	}
+
+	namespace EffectLabel {
+		inline Entry Bg{ "EffectLabel.Bg", []() -> juce::Colour { return juce::Colour(0xff808000).darker(0.2f); } };
+	}
+
+	namespace FxOrderLabel {
+		inline Entry Bg{ "FxOrderLabel.Bg", []() -> juce::Colour { return juce::Colour(0xff808000).darker(0.2f); } };
+	}
+
+	namespace CategoryLabel {
+		inline Entry Bg{ "CategoryLabel.Bg", []() -> juce::Colour { return juce::Colour(0xff808000).darker(0.2f); } };
 	};
 	// WT MOD / WT AMP MOD の FDS のプリセットのボタン
 	namespace WtModButtons {
-		inline Entry FdsPresetBg{ "WtModButtons.FdsPresetBg", []() -> juce::Colour { return juce::Colours::darkgrey.brighter(0.2f); } };
+		inline Entry FdsPresetBg{ "WtModButtons.FdsPresetBg", []() -> juce::Colour { return pastel(juce::Colours::darkgrey.brighter(0.2f)); } };
 	};
 	// WT のカスタム波形の欄
 	namespace WtCustom {
@@ -1070,7 +1128,7 @@ namespace GuiColor {
 		inline Entry HoverWave{ "WtCustom.HoverWave", []() -> juce::Colour { return juce::Colours::red; } };
 		inline Entry Bar{ "WtCustom.Bar", []() -> juce::Colour { return juce::Colours::green; } };
 		inline Entry HoverBar{ "WtCustom.HoverBar", []() -> juce::Colour { return juce::Colours::magenta; } };
-		inline Entry SmoothBg{ "WtCustom.SmoothBg", []() -> juce::Colour { return juce::Colours::darkcyan; } };
+		inline Entry SmoothBg{ "WtCustom.SmoothBg", []() -> juce::Colour { return pastel(juce::Colours::darkcyan); } };
 	};
 	// WT2 の波形の升目
 	namespace Wt2Grid {
@@ -1133,8 +1191,8 @@ namespace GuiColor {
 	// タブの見出しの縁と字 (選んでいるタブ / それ以外)
 	namespace TabBar {
 		inline Entry Border{ "TabBar.Border", []() -> juce::Colour { return juce::Colours::black.withAlpha(0.5f); } };
-		inline Entry TextFront{ "TabBar.TextFront", []() -> juce::Colour { return juce::Colours::white; } };
-		inline Entry TextBack{ "TabBar.TextBack", []() -> juce::Colour { return juce::Colours::black; } };
+		inline Entry TextFront{ "TabBar.TextFront", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry TextBack{ "TabBar.TextBack", []() -> juce::Colour { return Palette::OffBlack; } };
 	};
 	// 値をなぞって変える欄で出る吹き出し
 	namespace ValueBubble {

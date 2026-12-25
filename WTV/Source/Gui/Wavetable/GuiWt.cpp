@@ -708,6 +708,9 @@ void GuiWt::setup()
     // Custom Wave Group
 	customWaveGroup.setup(*this, WtGuiText::Group::wtCustom);
 
+    addAndMakeVisible(waveLabel);
+    waveLabel.setup(NameLabel::waveMemory(code), I18n::pick(u8"波形メモリラベル", u8"Waveform label"), tabOrder);
+
     // Custom Wave Sliders
 	customSliders32.setup({ .parent = *this, .idPrefix = code + CPK::custom32 });
     customSliders64.setup({ .parent = *this, .idPrefix = code + CPK::custom64 });
@@ -763,6 +766,9 @@ void GuiWt::setup()
 
     setupGraph();
     updateGraph();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiWt::layout(juce::Rectangle<int> content)
@@ -898,6 +904,8 @@ void GuiWt::layout(juce::Rectangle<int> content)
 
     auto cwRect = customWaveGroup.getBounds().reduced(WtGuiValue::Group::Padding::width, WtGuiValue::Group::Padding::height);
     cwRect.removeFromTop(WtGuiValue::Group::TitlePaddingTop);
+
+    waveLabel.place(cwRect, CoreGuiValue::LabelRow::gap);
 
     auto containerArea = cwRect.removeFromTop(WtGuiValue::Custom::Slider::Height);
 
@@ -1050,6 +1058,9 @@ void GuiWt::applyWavetableFile(const juce::File& file)
     else if (sampleCount == 64) customSliders64.setValues(values);
     else if (sampleCount == 128) customSliders128.setValues(values);
     else if (sampleCount == 256) customSliders256.setValues(values);
+
+    // 波形のファイルにラベルは無いので、ファイル名にする
+    FileLabel::afterLoad(ctx, waveLabel, *waveLabel.slot(), file, std::nullopt);
 }
 
 void GuiWt::exportWavetable()
@@ -1086,6 +1097,8 @@ void GuiWt::writeWavetableFile(const juce::File& file)
     }
 
     file.replaceWithText(content);
+
+    FileLabel::setFile(ctx, *waveLabel.slot(), file);
 }
 
 void GuiWt::initParams()
@@ -1364,6 +1377,8 @@ void GuiWt::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(qualityComponent.category(), file, qualityFormat.name);
+
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultQualityParamDir = file.getParentDirectory().getFullPathName();
@@ -1426,6 +1441,7 @@ void GuiWt::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(qualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -1466,6 +1482,8 @@ void GuiWt::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(wtFormat);
 
+        presetName.clearCategoryLabels();
+        FileLabel::clear(ctx, *waveLabel.slot());
         writeChParams(writer);
 
         // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
@@ -1532,6 +1550,7 @@ void GuiWt::applyChParamFile(const juce::File& file) {
     default: break;
     }
 
+    FileLabel::read(ctx, *reader, *waveLabel.slot());
     presetName.loadChannelLabel(file, &*reader);
 }
 
@@ -1623,6 +1642,7 @@ void GuiWt::setImportingChParams(juce::StringArray& lines, int& index) {
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiWt::writeChParams(Io::ParamWriter& writer) {
 	presetName.writeChannelLabel(writer);
+	FileLabel::write(ctx, writer, *waveLabel.slot());
 
 	// Level
 	levelComponent.writeParams(writer, "level");

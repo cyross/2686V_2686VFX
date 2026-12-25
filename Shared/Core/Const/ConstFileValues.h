@@ -136,6 +136,9 @@ namespace Io
 		static inline const juce::String wavetable = "*.wt";
 		static inline const juce::String wt2 = "*.wt2";
 		static inline const juce::String fxOrder = "*.fxo.json;*.fxo.yaml;*.fxo";
+
+		// 順番の読み込みだけは .2fx も選べる (4.5.0)
+		static inline const juce::String fxOrderImport = fxOrder + ";*.2fx.json;*.2fx.yaml;*.2fx";
 		static inline const juce::String fxParam = "*.2fx.json;*.2fx.yaml;*.2fx";
 		static inline const juce::String opnaParam = "*.param.opna.json;*.param.opna.yaml;*.param.opna";
 		static inline const juce::String opnParam = "*.param.opn.json;*.param.opn.yaml;*.param.opn";

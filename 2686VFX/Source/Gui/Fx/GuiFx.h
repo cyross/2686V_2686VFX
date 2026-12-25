@@ -26,6 +26,7 @@
 #include "Shared/Core/Gui/GuiContext.h"
 #include "./GuiFxText.h"
 #include "../../Effect/Fx/Fx.h"
+#include "Shared/Gui/Components/FileLabel/FileLabel.h"
 #include "Shared/Gui/Components/Separator/NormalSeparator.h"
 #include "./GuiFxKeyAssign.h"
 #include "Shared/Gui/Components/Separator/ShortSeparator.h"
@@ -59,6 +60,10 @@ class GuiFx : public GuiBase, private juce::Timer
     }
 
     GuiGroup mainGroup;
+
+    // ファイルの名前を持つラベル (4.5.0)
+    GuiLabelRow effectLabel;
+    GuiLabelRow fxOrderLabel;
 
     // メイン以外はここへ入れて、横へまとめてスクロールさせる。
     // 1 つの枠を上下いっぱいに使うので、縦には送らない。

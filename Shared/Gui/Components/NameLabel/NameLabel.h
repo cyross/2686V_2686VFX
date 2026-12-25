@@ -32,6 +32,10 @@ namespace NameLabel
 	// 重なったときだけ oldLabel へ戻して尋ねる
 	void afterLoad(const GuiContext& ctx, juce::Component& owner, const Group& group, int index, const juce::String& oldLabel);
 
+	// 1 つだけのラベル (チャンネル・区分など) を next へ切り替えるかを尋ねる。今のラベルが空なら、
+	// 消えて困るものが無いので、尋ねずに入れる
+	void switchTo(const GuiContext& ctx, juce::Component& owner, const Group& group, const juce::String& next, const juce::String& title);
+
 	juce::String get(const GuiContext& ctx, const Group& group, int index);
 
 	// パラメータファイルの NAME_LABEL。書かれていなければ今のまま
@@ -129,6 +133,9 @@ public:
 	// どのラベルを触るか。打ちかけの字は捨てる
 	void setIndex(int index);
 	void setTarget(const NameLabel::Group& group, int index);
+
+	// 触る先が変わったとき。オペレーター・パッドの区分のラベルが、これに合わせて移る
+	std::function<void()> onTargetChange;
 
 	int index() const { return m_index; }
 	const NameLabel::Group& group() const { return m_group; }

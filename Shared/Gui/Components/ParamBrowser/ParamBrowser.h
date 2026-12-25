@@ -11,6 +11,7 @@
 #include "../GenWave/GenWavePlayer.h"
 #include "../GenWave/GenWaveRender.h"
 #include "../Wave3D/Wave3DRows.h"
+#include "Shared/Core/Gui/GuiComponents.h"
 #include "Shared/Core/Gui/GuiContext.h"
 
 // ============================================================================
@@ -280,7 +281,7 @@ private:
     // ---- 作り方・見せ方の行 (4.4.1)。値はプロセッサ (browserBpm など) が持つ
     juce::Label tempoLabel;
     juce::Slider tempoSlider;
-    juce::ToggleButton followDawToggle;
+    GuiSwitchToggle followDawToggle;
 
     juce::Label barsLabel;
     juce::ComboBox barsBox;
@@ -289,8 +290,8 @@ private:
     {
         juce::Label label;
         juce::ComboBox division;
-        juce::ToggleButton triplet;
-        juce::ToggleButton dotted;
+        GuiSwitchToggle triplet;
+        GuiSwitchToggle dotted;
     };
 
     NoteControls intervalControls;

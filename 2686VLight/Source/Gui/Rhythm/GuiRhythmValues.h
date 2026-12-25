@@ -75,7 +75,7 @@ namespace RhythmGuiValue
 			static inline constexpr int ButtonHeight = 16;
 
 			// どのエンベロープを映すかを選ぶ札 1 枚ぶんの幅
-			static inline constexpr int ModeButtonWidth = 46;
+			static inline constexpr int ModeButtonWidth = 56;
 		}
 
 		namespace Separator
@@ -97,7 +97,7 @@ namespace RhythmGuiValue
 			static inline constexpr int gap = 10;
 
 			// TARGET の右へ出す「オペレーター1」などの名前と、その右の余白
-			static inline constexpr int nameWidth = 176;
+			static inline constexpr int nameWidth = 324;    // 番号 28 + 欄 296
 			static inline constexpr int nameGap = 8;
 		}
 		static constexpr int height = 460;

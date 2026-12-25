@@ -1316,11 +1316,62 @@ TEST_CASE("ファイルブラウザー: 「すべて停止」は ■ / ▶ の�
 	editor.reset();
 }
 
+TEST_CASE("生成過程プレビュー: 窓をいくつも開き、描き方だけ窓ごとに持つ (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+
+	processor->stageAutoGenerate = false;
+	processor->stageDrawStyle = 0;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* launcher = findFirst<GuiGenWave>(*editor);
+
+	REQUIRE(launcher != nullptr);
+
+	launcher->openAnotherWindow();
+	launcher->openAnotherWindow();
+	launcher->openAnotherWindow();
+	REQUIRE(launcher->windowCount() == 3);
+
+	auto& a = *launcher->stageWave(0);
+	auto& b = *launcher->stageWave(1);
+
+	CHECK(a.getTopLevelComponent()->getPosition() != b.getTopLevelComponent()->getPosition());
+
+	const auto styleBox = [](GuiStageWave& s) {
+		return findAll<juce::ComboBox>(s, [](juce::ComboBox& c) { return c.getNumItems() == 5 && c.getItemText(0).startsWith("2D"); })[0];
+	};
+
+	styleBox(a)->setSelectedId(2, juce::sendNotificationSync);
+	CHECK(styleBox(a)->getSelectedId() == 2);
+	CHECK(styleBox(b)->getSelectedId() == 1);
+
+	// キーは全部の窓で揃う
+	const auto keySlider = [](GuiStageWave& s) { return findAll<juce::Slider>(s, [](juce::Slider& c) { return c.getMaximum() == 127.0; })[0]; };
+
+	keySlider(b)->setValue(72.0, juce::sendNotificationSync);
+	CHECK(keySlider(a)->getValue() == 72.0);
+	CHECK(a.currentOptions().pattern.midiNote == 72);
+
+	// 加工の入れ切りも揃う
+	const auto toggle = [](GuiStageWave& s) { return findAll<juce::ToggleButton>(s, [](juce::ToggleButton& c) { return c.getButtonText() == EditorGuiText::StageWave::moduleNames[0]; })[0]; };
+
+	toggle(a)->setToggleState(false, juce::sendNotificationSync);
+	CHECK_FALSE(toggle(b)->getToggleState());
+
+	launcher->setWindowOpen(false);
+	CHECK(launcher->windowCount() == 0);
+	CHECK_FALSE(launcher->isWindowOpen());
+
+	editor.reset();
+}
+
 TEST_CASE("生成過程プレビュー: 開くボタンの見出しの上に横の区切り線の余裕がある (4.4.1)")
 {
 	CHECK(GuiGenWave::separatorGap == GuiGenWave::separatorPad * 2 + GuiGenWave::separatorHeight);
-	// 4.5.0 で、その下に 3D 波形表示のボタンが 1 つ増えた
-	CHECK(GuiGenWave::totalHeight == GuiGenWave::separatorGap + GuiGenWave::labelHeight + (GuiGenWave::gap + GuiGenWave::buttonHeight) * 2);
+	// 4.5.0 で、3D 波形表示と全閉のボタンが増えた
+	CHECK(GuiGenWave::totalHeight == GuiGenWave::separatorGap + GuiGenWave::labelHeight + (GuiGenWave::gap + GuiGenWave::buttonHeight) * 3);
 
 	auto processor = std::make_unique<AudioPlugin2686V>();
 

@@ -8,6 +8,7 @@
 
 #include <JuceHeader.h>
 
+#include <algorithm>
 #include <functional>
 #include <set>
 #include <vector>
@@ -618,7 +619,10 @@ TEST_CASE("ChannelLabel: どのチャンネルにも、プリセット名と区�
 	const auto edits = env.channelEdits();
 
 	REQUIRE_FALSE(edits.empty());
-	CHECK(edits.size() == findAll<GuiChannelLabelRow>(*env.editor).size());
+
+	const auto rows = findAll<GuiLabelRow>(*env.editor);
+
+	CHECK((int)edits.size() == (int)std::count_if(rows.begin(), rows.end(), [](GuiLabelRow* r) { return !r->slot().has_value(); }));
 
 	std::set<juce::String> keys;
 
@@ -633,8 +637,8 @@ TEST_CASE("ChannelLabel: どのチャンネルにも、プリセット名と区�
 
 		INFO(e->group().head.toStdString());
 		CHECK(keys.insert(e->group().head).second);
-		CHECK(row->getHeight() == 18);
-		CHECK(e->getBounds() == row->getLocalBounds().reduced(3));
+		CHECK(row->getHeight() == 24);
+		CHECK(e->getBounds() == row->getLocalBounds().reduced(3, 6));
 
 		// 上のプリセット名 (高さ 24) と、下の区切り線から 2px ずつ
 		bool above = false;
