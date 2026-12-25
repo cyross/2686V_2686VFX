@@ -8,23 +8,19 @@
 
 #include <JuceHeader.h>
 
-#include "Shared/Core/Gui/GuiColorFile.h"
-#include "Shared/Core/Io/IoMidiParam.h"
+#include "Shared/Core/Io/ParamFile.h"
 
 int main(int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
 
-    // 使っている人の MIDI の標準設定ファイルを読み書きしない。テストの実行ごとに別の置き場
-    const auto midiDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+    // 使っている人のフォルダー (設定・プリセットの索引・起動時の色・MIDI の標準設定など) を
+    // 読み書きしない。テストの実行ごとに別の置き場
+    const auto pluginDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
         .getChildFile("2686V-tests-" + juce::Uuid().toString());
 
-    midiDir.createDirectory();
-    MidiParamFile::standardDirectoryForTests() = midiDir;
-
-    // 起動時の色も同じ。読むのはプロセスで 1 度だけなので、無いフォルダーを相手に先に済ませておく
-    // (スタンドアロンや DAW のふりをして作るテストが、本物のフォルダーへ書いてしまう)
-    GuiColorFile::applyOnce(juce::AudioProcessor::wrapperType_Standalone, midiDir.getChildFile("none"), {});
+    pluginDir.createDirectory();
+    Io::pluginDirectoryForTests() = pluginDir;
 
     doctest::Context context;
 
@@ -32,7 +28,7 @@ int main(int argc, char** argv)
 
     const int result = context.run();
 
-    midiDir.deleteRecursively();
+    pluginDir.deleteRecursively();
 
     return result;
 }

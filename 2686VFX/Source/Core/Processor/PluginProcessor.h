@@ -312,12 +312,7 @@ public:
     // 既定の保存先はすべてこの中にする。
     juce::File getPluginDirectory() const override
     {
-        auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-            .getChildFile(Io::Folder::asset);
-
-        if (!dir.exists()) dir.createDirectory();
-
-        return dir;
+        return Io::pluginDirectory();
     }
 
     // 起動時に読む設定ファイル。JSON と YAML のどちらで保存されていても
