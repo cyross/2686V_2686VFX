@@ -2,7 +2,7 @@
 
 #include "Shared/Core/Synth/SynthHelpers.h"
 
-WtPlusCore::WtPlusCore() : SynthCore()
+WtPlusCore::WtPlusCore() : SynthCore(0)
 {
     // 波形はプロセッサ側のスロットを参照するだけなので、ここでは何もしない
 }

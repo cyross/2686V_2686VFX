@@ -10,6 +10,8 @@
 // - 働き手のスレッドを作る・止めるのはメッセージスレッド (setThreads)。オーディオスレッドは
 //   作らない。入れ替えのさなかに来たブロックは、これまでどおり 1 スレッドで鳴らす
 // - 1 スレッド (既定) のときは働き手を作らず、これまでと同じに鳴る
+// - 働き手は音のスレッド並みの優先度で動かす (AudioWorkerPriority)
+// - 待つのは、声を取りに入った働き手だけ。まだ起きていない働き手は待たず、締め切る
 //
 // 分けてよいのは、声の描画 (renderNextBlock) が自分の持ち物だけを書くときだけ。
 // 声どうしで書き合うもの (全声で 1 つの乱数など) があると、スレッドをまたいで壊れる。
@@ -20,10 +22,13 @@
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
+
+#include "./AudioWorkerPriority.h"
 
 class VoiceThreads
 {
@@ -120,11 +125,13 @@ public:
 			return true;
 		}
 
-		// 働き手を起こす。板はそれぞれが自分で 0 にしてから足す
+		// 働き手を起こす。板はそれぞれが自分で 0 にしてから足す。
+		// ここでは入口が閉まっていて中に誰もいないので、仕事を書き換えてよい
 		m_start = startSample;
 		m_count = numSamples;
+		++m_block;
 		m_next.store(0, std::memory_order_relaxed);
-		m_busy.store((int)m_workers.size(), std::memory_order_relaxed);
+		m_gate.store(gateOpen, std::memory_order_release);
 
 		{
 			std::lock_guard<std::mutex> lock(m_mutex);
@@ -133,12 +140,17 @@ public:
 		m_wake.notify_all();
 
 		// 呼んだスレッドも、空いた声を取って出力へ直に足す
-		takeVoices(out, startSample);
+		takeVoices(out, startSample, [] {});
 
-		// 働き手が鳴らし終えるのを待つ。ブロックは短いので、譲りながら回って待つ
-		while (m_busy.load(std::memory_order_acquire) > 0) std::this_thread::yield();
+		// 声はもう残っていないので、入口を閉める。遅れて起きた働き手は入れず、待つこともない。
+		// 中にいる働き手が鳴らし終えるのだけを待つ。ブロックは短いので、譲りながら回って待つ
+		m_gate.fetch_and(~gateOpen, std::memory_order_acq_rel);
+
+		while (m_gate.load(std::memory_order_acquire) != 0) std::this_thread::yield();
 
 		for (auto& w : m_workers) {
+			if (w->usedBlock != m_block) continue;
+
 			for (int ch = 0; ch < 2; ++ch) out.addFrom(ch, startSample, w->board, ch, startSample, numSamples);
 		}
 
@@ -157,6 +169,9 @@ private:
 	{
 		std::thread thread;
 		juce::AudioBuffer<float> board;
+
+		// 板へ足した最後のブロック (m_block)。今のブロックでなければ、板は出力へ足さない
+		std::uint64_t usedBlock = 0;
 	};
 
 	std::vector<std::unique_ptr<Worker>> m_workers;
@@ -170,7 +185,25 @@ private:
 	int m_start = 0;
 	int m_count = 0;
 	std::atomic<int> m_next{ 0 };
-	std::atomic<int> m_busy{ 0 };
+	std::uint64_t m_block = 0;
+
+	// 声を取りに入る入口。いちばん上の桁が立っているあいだだけ入れ、残りの桁で中にいる働き手を数える
+	static inline constexpr unsigned gateOpen = 1u << 31;
+	std::atomic<unsigned> m_gate{ 0 };
+
+	// 入れたら true。入ったら必ず leave を呼ぶ
+	bool enter()
+	{
+		unsigned gate = m_gate.load(std::memory_order_relaxed);
+
+		while ((gate & gateOpen) != 0) {
+			if (m_gate.compare_exchange_weak(gate, gate + 1, std::memory_order_acquire, std::memory_order_relaxed)) return true;
+		}
+
+		return false;
+	}
+
+	void leave() { m_gate.fetch_sub(1, std::memory_order_release); }
 
 	// 働き手を起こす合図
 	std::mutex m_mutex;
@@ -178,13 +211,19 @@ private:
 	unsigned m_generation = 0;
 	bool m_quit = false;
 
-	// 空いた声を 1 つずつ取って鳴らす
-	void takeVoices(juce::AudioBuffer<float>& into, int startSample)
+	// 空いた声を 1 つずつ取って鳴らす。beforeFirst は、1 つ目を鳴らす前に 1 回だけ呼ぶ
+	template <class BeforeFirst>
+	void takeVoices(juce::AudioBuffer<float>& into, int startSample, BeforeFirst&& beforeFirst)
 	{
+		bool first = true;
+
 		for (;;) {
 			const int i = m_next.fetch_add(1, std::memory_order_relaxed);
 
 			if (i >= (int)m_jobs.size()) return;
+
+			if (first) beforeFirst();
+			first = false;
 
 			m_jobs[(size_t)i]->renderNextBlock(into, startSample, m_count);
 		}
@@ -196,6 +235,8 @@ private:
 		// 非正規化数を 0 に寄せる設定は、スレッドごとに要る
 		juce::ScopedNoDenormals noDenormals;
 
+		const AudioWorkerPriority priority;
+
 		for (;;) {
 			{
 				std::unique_lock<std::mutex> lock(m_mutex);
@@ -206,10 +247,18 @@ private:
 				seen = m_generation;
 			}
 
-			w.board.clear(m_start, m_count);
-			takeVoices(w.board, m_start);
+			if (!enter()) continue;
 
-			m_busy.fetch_sub(1, std::memory_order_release);
+			// 遅れて起きると、次のブロックへ入ってからもう一度起きて、同じブロックへ 2 度入ることがある。
+			// 板を 0 にするのは、そのブロックで初めて足すときだけ
+			takeVoices(w.board, m_start, [&] {
+				if (w.usedBlock == m_block) return;
+
+				w.board.clear(m_start, m_count);
+				w.usedBlock = m_block;
+			});
+
+			leave();
 		}
 	}
 

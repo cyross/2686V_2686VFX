@@ -1,9 +1,11 @@
 ﻿#pragma once
 
 #include <JuceHeader.h>
+#include <span>
 
 #include "Shared/Core/Synth/SynthCoreParams.h"
 #include "../../Core/Processor/ProcessorBase.h"
+#include "../../Core/Processor/PcmTonePrebuild.h"
 #include "../../Core/Processor/ProcessorStructs.h"
 #include "../../Core/Processor/ProcessorTapSeq.h"
 #include "../../Core/Processor/ProcessorParamMod.h"
@@ -45,6 +47,15 @@ public:
     void apply(void* chip, const ParamMod::Override* list, int count) override;
 
     const ParamModResolver& paramMod() const { return modResolver; }
+
+    // PCM の音色モードの表を先に作っておく。メッセージスレッドから呼ぶ (PcmTonePrebuild, 4.5.0)
+    void prebuildTone(PcmTonePrebuild& tone, std::span<PcmSharedStore> stores)
+    {
+        const bool encoded = GenPcmHelper::isEncodedMode(PrHelper::getInt(pQuality.mode));
+
+        // P.OFFSET・音色モードなどはスロットごとに持つ
+        for (size_t i = 0; i < stores.size() && i < pBasic.slots.size(); ++i) tone.addShared(pBasic.slots[i].pcm, encoded, stores[i]);
+    }
 private:
     void applyChannel(AdpcmPlusParams& p);
 };

@@ -24,6 +24,7 @@
 #include <JuceHeader.h>
 
 #include <array>
+#include <atomic>
 #include <vector>
 
 #include "Shared/Core/Gpu/GpuOpenCl.h"
@@ -47,8 +48,9 @@ namespace Opzx7Gpu
 		void prepare(double hostRate, int maxBlock, int voices);
 		void release();
 
-		// GPU で鳴らせる用意ができているか
-		bool ready() const { return m_ready; }
+		// GPU で鳴らせる用意ができているか。鳴らしている途中で GPU が使えなくなったら false に戻る
+		// (もう一度 prepare すれば、やり直せる)
+		bool ready() const { return m_ready && !m_failed.load(std::memory_order_relaxed); }
 
 		// 入れているあいだの出力の遅れ (サンプル)
 		int latencySamples() const { return m_latency; }
@@ -125,6 +127,10 @@ namespace Opzx7Gpu
 
 		bool m_ready = false;
 		bool m_active = false;
+
+		// GPU への頼みが失敗した (ドライバーの再起動・GPU の取り外しなど)。音のスレッドが立て、
+		// 次のブロックから CPU で鳴らす。prepare で下ろす
+		std::atomic<bool> m_failed{ false };
 		int m_voices = 0;
 		int m_stride = 0;      // 1 ブロックの最大の長さ
 		int m_latency = 0;
@@ -167,8 +173,9 @@ namespace Opzx7Gpu
 
 		bool buildProgram();
 		void resetTimeline();
-		void waitJob(Job& job);
+		bool waitJob(Job& job);
 		void collectJob(Job& job);
+		void receiveJob(Job& job);
 		void submitJob();
 
 		void fillParams(VoiceParams& p, const Opzx7Core& core, const Opzx7Params& chip, float tapGain) const;

@@ -23,7 +23,7 @@
 class OplCore : public FmCore
 {
 public:
-    OplCore() : FmCore() {}
+    OplCore() : FmCore(OplPrValue::ops) {}
 
     void prepare(double sampleRate) override;
     void setSampleRate(double sampleRate) override;

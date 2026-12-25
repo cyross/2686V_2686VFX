@@ -20,7 +20,7 @@
 class BeepCore : public SynthCore
 {
 public:
-    BeepCore() : SynthCore() {}
+    BeepCore() : SynthCore(0) {}
 
     void prepare(double sampleRate) override;
 	void setSampleRate(double sampleRate) override;

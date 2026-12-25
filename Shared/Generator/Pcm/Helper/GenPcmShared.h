@@ -2,6 +2,8 @@
 
 #include <array>
 #include <atomic>
+#include <cstdint>
+#include <mutex>
 #include <vector>
 
 #include "./GenPcmHelper.h"
@@ -26,6 +28,10 @@ struct PcmSharedData
     int qualityMode = -1;
     int rateIndex = -1;
     bool cleanResample = false;
+
+    // 中身を作り直すたびに変わる番号 (0 は空)。枠を写しても変わらないので、
+    // 置き場所が違っても同じ素材だと分かる (音色モードの表の見分けに使う)
+    uint64_t id = 0;
 };
 
 // 作るのはメッセージスレッド、読むのはオーディオスレッド。
@@ -45,6 +51,16 @@ public:
     // defaultRate は rateIndex が範囲外だったときに使う値。
     // cleanResample は QUALITY のノイズリダクション設定 (きれいな間引き)。
     void rebuildIfNeeded(int qualityMode, int rateIndex, bool cleanResample, double defaultRate);
+
+    // 正本を読む。素材の差し替えと重ならないよう、鍵を持ったまま use(正本) を呼ぶ。
+    // 差し替えのさなかなら呼ばない
+    template <typename Use>
+    void readMaster(Use&& use)
+    {
+        const std::unique_lock<std::mutex> lock(m_masterLock, std::try_to_lock);
+
+        if (lock.owns_lock()) use(static_cast<const PcmSharedData&>(m_master));
+    }
 
     // ---------------- オーディオスレッドから ----------------
 
@@ -71,7 +87,8 @@ public:
     }
 
 private:
-    PcmSharedData m_master; // 正本。触るのはメッセージスレッドだけ。
+    PcmSharedData m_master; // 正本。オーディオスレッドは触らない。
+    std::mutex m_masterLock; // 正本の鍵。オーディオスレッドは取らない
 
     std::array<PcmSharedData, 3> m_slots;
     std::atomic<int> m_ready{ 0 };      // 出来上がっている枠

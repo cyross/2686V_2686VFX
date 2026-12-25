@@ -240,3 +240,39 @@ TEST_CASE("PcmToneTable: 表は区間・素材・端折り方が同じなら使�
 
     CHECK(*empty == std::vector<float>((size_t)N, 0.0f));
 }
+
+TEST_CASE("PcmToneTable: OP24 の 24 個ぶんの素材を使っても、次の音では作り直さない")
+{
+    const auto same = [](float v) { return v; };
+
+    std::vector<std::vector<float>> sources;
+
+    for (int i = 0; i < 24; ++i) sources.push_back(periodic(40.0 + i, 8192));
+
+    auto takeAll = [&] {
+        std::vector<PcmToneTable::TablePtr> tables;
+
+        for (const auto& src : sources) tables.push_back(PcmToneTable::acquire(F::mean, src.data(), src.size(), 0, src.size(), same));
+
+        return tables;
+    };
+
+    const auto first = takeAll();
+
+    CHECK(takeAll() == first);
+}
+
+TEST_CASE("PcmToneTable: 先に作って置き場へ入れた表があれば、押したときに作らずに受け取る")
+{
+    const auto source = periodic(50.0, 8192);
+    const auto same = [](float v) { return v; };
+
+    PcmToneTable::Region<float, decltype(same)> region{ source.data(), source.size(), 0, source.size(), same };
+    region.clamp();
+
+    const auto table = region.build(F::harmonics);
+
+    PcmToneTable::Detail::store().put(region.key(F::harmonics), table);
+
+    CHECK(PcmToneTable::acquire(F::harmonics, region) == table);
+}

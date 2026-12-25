@@ -38,6 +38,7 @@
 #include "./PluginProcessorStateKey.h"
 #include "Shared/Core/Gui/GuiHost.h"
 
+#include "Shared/Core/Processor/PcmTonePrebuild.h"
 #include "Shared/Processor/Threads/VoiceThreads.h"
 #include "Shared/Core/Io/IoMidiParam.h"
 
@@ -891,5 +892,8 @@ public:
     }
     OscMode getCurrentMode();
 private:
+    // PCM の音色モードの表を先に作っておく (4.5.0)。素材より先に止まるよう、持ち物の最後に置く
+    PcmTonePrebuild m_tonePrebuild;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AudioPlugin2686V)
 };
