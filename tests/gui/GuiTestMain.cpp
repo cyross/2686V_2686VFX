@@ -8,6 +8,7 @@
 
 #include <JuceHeader.h>
 
+#include "Shared/Core/Gui/GuiColorFile.h"
 #include "Shared/Core/Io/IoMidiParam.h"
 
 int main(int argc, char** argv)
@@ -20,6 +21,10 @@ int main(int argc, char** argv)
 
     midiDir.createDirectory();
     MidiParamFile::standardDirectoryForTests() = midiDir;
+
+    // 起動時の色も同じ。読むのはプロセスで 1 度だけなので、無いフォルダーを相手に先に済ませておく
+    // (スタンドアロンや DAW のふりをして作るテストが、本物のフォルダーへ書いてしまう)
+    GuiColorFile::applyOnce(juce::AudioProcessor::wrapperType_Standalone, midiDir.getChildFile("none"), {});
 
     doctest::Context context;
 
