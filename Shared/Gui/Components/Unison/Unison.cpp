@@ -1,4 +1,6 @@
 ﻿#include "./Unison.h"
+
+#include "../FileLabel/FileLabel.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -223,6 +225,8 @@ void GuiComponentUnison::applyParamsFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(cat, file, unisonFormat.name);
+
     // 次回のダイアログ用にディレクトリを保存
     ctx.audioProcessor.defaultUnisonParamDir = file.getParentDirectory().getFullPathName();
 
@@ -286,6 +290,7 @@ void GuiComponentUnison::writeParamsFile(const juce::File& file)
 
     writeParams(writer, "unison");
 
+    CategoryLabel::write(cat, writer, file);
     writer.writeTo(file);
 }
 

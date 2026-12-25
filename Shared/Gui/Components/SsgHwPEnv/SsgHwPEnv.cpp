@@ -1,4 +1,6 @@
 ﻿#include "./SsgHwPEnv.h"
+
+#include "../FileLabel/FileLabel.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -332,6 +334,8 @@ void GuiComponentSsgHwPEnv::applyParamsFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(cat, file, ssgHwPEnvFormat.name);
+
     // 次回のダイアログ用にディレクトリを保存
     ctx.audioProcessor.defaultSsgHwEnvParamDir = file.getParentDirectory().getFullPathName();
 
@@ -367,6 +371,7 @@ void GuiComponentSsgHwPEnv::writeParamsFile(const juce::File& file)
 
     writeParams(writer, "ssgHwPEnv");
 
+    CategoryLabel::write(cat, writer, file);
     writer.writeTo(file);
 }
 

@@ -39,8 +39,9 @@ namespace NameLabel
 		int firstNumber = 0;           // 画面に出す番号の始まり
 		juce::StringArray defaults;    // 付けていないときの名前。無ければ空
 		bool numberAlways = false;     // 名前が空でも「N:」の形で出すか
+		bool single = false;           // 1 つだけのもの。番号を付けず、head をそのまま鍵にする
 
-		juce::String key(int index) const { return head + juce::String(index); }
+		juce::String key(int index) const { return single ? head : head + juce::String(index); }
 		juce::String defaultName(int index) const { return defaults[index]; }
 	};
 
@@ -70,6 +71,31 @@ namespace NameLabel
 
 	inline bool isChannelKey(const juce::String& key) { return key.endsWith(channelTail + "0"); }
 
+	// ファイルの名前を持つラベル (波形メモリ・エフェクト・FX の順番・区分)。
+	// scope はどこのものか ("OPNA_"・"OPNA_OP2_" など。鍵の頭にだけ付く)、name はファイルに書く名前の頭
+	struct Slot
+	{
+		static inline const juce::String labelTail = "_LABEL";
+		static inline const juce::String fileTail = "_FILENAME";
+
+		juce::String scope;
+		juce::String name;
+
+		juce::String labelKey() const { return scope + name + labelTail; }
+		juce::String fileKey() const { return scope + name + fileTail; }
+
+		Group group() const { return { labelKey(), 1, 0, {}, false, true }; }
+	};
+
+	inline const juce::String categoryHead = "CATEGORY_";
+
+	inline Slot waveMemory(const juce::String& code) { return { code + "_", "WT_CUSTOM" }; }
+	inline Slot effect() { return { "FX_", "EFFECT" }; }
+	inline Slot fxOrder() { return { "FX_", "FX_ORDER" }; }
+
+	// ファイルの名前を持つラベルの鍵か (チャンネルのラベルの鍵は番号で終わるので、ここには入らない)
+	inline bool isFileLabelKey(const juce::String& key) { return key.endsWith(Slot::labelTail) || key.endsWith(Slot::fileTail); }
+
 	// オペレーターのラベルの鍵か (OPNA_OP2 など。その下の波形 OPNA_OP2_WAVE1 は違う)
 	inline bool isOpKey(const juce::String& key)
 	{
@@ -86,6 +112,12 @@ namespace NameLabel
 	inline juce::String clean(const juce::String& text)
 	{
 		return text.replaceCharacters("\r\n\t", "   ").trim().substring(0, maxLength).trim();
+	}
+
+	// ファイルの名前は切らない (吹き出しに拡張子まで出す)
+	inline juce::String cleanFor(const juce::String& key, const juce::String& text)
+	{
+		return key.endsWith(Slot::fileTail) ? text.replaceCharacters("\r\n\t", "   ").trim() : clean(text);
 	}
 }
 
@@ -145,7 +177,7 @@ public:
 		return false;
 	}
 
-	void set(const juce::String& key, const juce::String& label) { assign(key, NameLabel::clean(label)); }
+	void set(const juce::String& key, const juce::String& label) { assign(key, NameLabel::cleanFor(key, label)); }
 
 	// 付けていない (初期の名前の) 状態へ戻す
 	void reset(const juce::String& key) { assign(key, std::nullopt); }
@@ -174,7 +206,36 @@ public:
 		notify();
 	}
 
-	// チャンネルとオペレーターのラベルだけを消す。波形のラベルは波形と一緒に消えるので触らない。
+	// head で始まる鍵のもの
+	Map withHead(const juce::String& head) const
+	{
+		const juce::ScopedLock sl(m_lock);
+
+		Map out;
+
+		for (const auto& [key, label] : m_labels)
+		{
+			if (key.startsWith(head)) out[key] = label;
+		}
+
+		return out;
+	}
+
+	// head で始まる鍵のものを、まとめて入れ替える
+	void replaceHead(const juce::String& head, const Map& labels)
+	{
+		{
+			const juce::ScopedLock sl(m_lock);
+
+			std::erase_if(m_labels, [&head](const auto& item) { return item.first.startsWith(head); });
+
+			for (const auto& [key, label] : labels) m_labels[key] = label;
+		}
+
+		notify();
+	}
+
+	// チャンネル・オペレーター・区分などのラベルだけを消す。波形のラベルは波形と一緒に消えるので触らない。
 	// code は "OPNA_" のようなチャンネルの頭。空なら全部
 	void resetChannel(const juce::String& code = {})
 	{
@@ -183,7 +244,7 @@ public:
 
 			std::erase_if(m_labels, [&code](const auto& item) {
 				return item.first.startsWith(code)
-					&& (NameLabel::isOpKey(item.first) || NameLabel::isChannelKey(item.first));
+					&& (NameLabel::isOpKey(item.first) || NameLabel::isChannelKey(item.first) || NameLabel::isFileLabelKey(item.first));
 			});
 		}
 
@@ -241,7 +302,7 @@ public:
 
 		for (int i = 0; i < element->getNumAttributes(); ++i)
 		{
-			labels[element->getAttributeName(i)] = NameLabel::clean(element->getAttributeValue(i));
+			labels[element->getAttributeName(i)] = NameLabel::cleanFor(element->getAttributeName(i), element->getAttributeValue(i));
 		}
 
 		xml.removeChildElement(element, true);

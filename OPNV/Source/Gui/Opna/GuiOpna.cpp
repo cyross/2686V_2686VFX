@@ -775,6 +775,9 @@ void GuiOpna::setup()
     targerOpSlider.setValue(juce::jlimit(0, OpnaPrValue::ops - 1, saved) + 1, juce::dontSendNotification);
 
     applyOpTarget();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiOpna::layout(juce::Rectangle<int> content)
@@ -2420,6 +2423,8 @@ void GuiOpna::applyHwLfoParamFile(int opIndex, const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(catLfo, file, opnaHwLfoFormat.name);
+
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultLfoParamDir = file.getParentDirectory().getFullPathName();
@@ -2486,6 +2491,7 @@ void GuiOpna::writeHwLfoParamFile(int opIndex, const juce::File& file)
     Io::ParamWriter writer(opnaHwLfoFormat);
     writeHwLfoParams(opIndex, writer);
 
+    CategoryLabel::write(catLfo, writer, file);
     writer.writeTo(file);
 }
 
@@ -2511,6 +2517,8 @@ void GuiOpna::importLfoParam()
 void GuiOpna::applyLfoParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
+
+    CategoryLabel::LoadScope label(n88Lfo.category(), file, n88LfoFormat.name);
 
 
     // 次回のダイアログ用にディレクトリを保存
@@ -2579,6 +2587,7 @@ void GuiOpna::writeLfoParamFile(const juce::File& file)
     Io::ParamWriter writer(n88LfoFormat);
     writeLfoParams(writer);
 
+    CategoryLabel::write(n88Lfo.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -2596,6 +2605,8 @@ void GuiOpna::importQualityParam()
 void GuiOpna::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
+
+    CategoryLabel::LoadScope label(qualityComponent.category(), file, qualityFormat.name);
 
 
     // 次回のダイアログ用にディレクトリを保存
@@ -2660,6 +2671,7 @@ void GuiOpna::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(qualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -2747,6 +2759,7 @@ void GuiOpna::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(opnaFormat);
 
+        presetName.clearCategoryLabels();
         writeChParams(writer);
 
         // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
@@ -2836,6 +2849,7 @@ void GuiOpna::applyOpChParamFile(int opIndex, const juce::File& file)
 
         Io::ParamWriter writer(opnaOpFormat);
 
+        CategoryLabel::clearAll(ctx, opLabels().key(opIndex) + "_");
         writeOpChFileParams(opIndex, writer);
 
         Io::writeConverted(file, writer);
@@ -2932,6 +2946,7 @@ NameLabel::Group GuiOpna::opLabels()
 
 void GuiOpna::readOpParams(int opIndex, const Io::ParamReader& r) {
     NameLabel::read(ctx, r, opLabels(), opIndex);
+    CategoryLabel::readAll(ctx, r, opLabels().key(opIndex) + "_");
 
     // Mul / Dt
     mul.setSelectedId(r.getInt("mul", mul.getSelectedId()), juce::sendNotification);
@@ -2984,6 +2999,7 @@ void GuiOpna::readOpParams(int opIndex, const Io::ParamReader& r) {
 
 void GuiOpna::writeOpParams(int opIndex, Io::ParamWriter& w) {
     NameLabel::write(ctx, w, opLabels(), opIndex);
+    CategoryLabel::writeAll(ctx, w, opLabels().key(opIndex) + "_");
 
     // Mul / Dt
     w.set("mul", mul.getSelectedId());
@@ -3060,6 +3076,7 @@ void GuiOpna::applyOpnChParamFile(const juce::File& file) {
     GuiRefresh::Batch batch;
 
     readChParams(*reader);
+    presetName.readCategoryLabels(*reader);
 }
 
 void GuiOpna::importOpnOpChParam(int opIndex)

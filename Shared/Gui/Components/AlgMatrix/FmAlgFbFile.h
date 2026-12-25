@@ -9,6 +9,8 @@
 
 class GuiFmAlgMatrix;
 
+class GuiCategoryLabel;
+
 // ============================================================================
 // ALG/FB (マトリックス) のパラメータファイル (4.5.0)
 // ============================================================================
@@ -26,14 +28,15 @@ namespace FmAlgFbFile
 	using GetFeedback = std::function<float(int op)>;
 	using SetFeedback = std::function<void(int op, std::optional<float> value)>;
 
-	void write(const juce::File& file, GuiFmAlgMatrix& matrix, const GetFeedback& feedback);
+	// category を渡すと、その区分のラベルも書く
+	void write(const juce::File& file, GuiFmAlgMatrix& matrix, const GetFeedback& feedback, GuiCategoryLabel* category = nullptr);
 
 	// 読んで行列へ入れる。読めなければ false。行列の onMatrixChanged は呼ばないので、
 	// 持ち主が反映する
 	bool read(const juce::File& file, GuiFmAlgMatrix& matrix, const SetFeedback& setFeedback);
 
 	// UTILITY のボタンから。一覧の画面で選び、読んだら onLoaded を呼ぶ
-	void importWithBrowser(const GuiContext& ctx, GuiFmAlgMatrix& matrix, const SetFeedback& setFeedback,
+	void importWithBrowser(const GuiContext& ctx, GuiCategoryLabel& category, GuiFmAlgMatrix& matrix, const SetFeedback& setFeedback,
 		std::function<void()> onLoaded);
-	void exportWithBrowser(const GuiContext& ctx, GuiFmAlgMatrix& matrix, const GetFeedback& feedback);
+	void exportWithBrowser(const GuiContext& ctx, GuiCategoryLabel& category, GuiFmAlgMatrix& matrix, const GetFeedback& feedback);
 }

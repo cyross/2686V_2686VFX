@@ -91,11 +91,6 @@ namespace MidiParamFile
 		return writer;
 	}
 
-	inline bool save(const juce::File& file, const juce::AudioProcessorValueTreeState& apvts)
-	{
-		return writerFor(apvts).writeTo(file);
-	}
-
 	// ------------------------------------------------------------------------
 	// 標準設定ファイル
 	// ------------------------------------------------------------------------

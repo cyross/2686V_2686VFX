@@ -37,6 +37,7 @@ namespace FxGuiValue
 		static inline constexpr int Width = 1000;
 		static inline constexpr int Height = 720;
 		static inline constexpr int MainWidth = 400;
+		static inline constexpr int LabelGap = 4;    // ラベルの欄の下 (4.5.0)
 		static inline constexpr int MainHeight = 120;
 		static inline constexpr int MainHeightRoute = 320;
 		static inline constexpr int AreaWidth = 200;

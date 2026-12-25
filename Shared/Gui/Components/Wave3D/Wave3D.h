@@ -157,7 +157,7 @@ private:
 	juce::TextButton pauseBtn;
 
 	// 山と谷に値を添えるか (4.5.0)
-	juce::ToggleButton peakToggle;
+	GuiSwitchToggle peakToggle;
 
 	// 縦の倍率 (4.5.0)
 	juce::Label zoomLabel;

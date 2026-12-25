@@ -10,6 +10,7 @@
 #include "Shared/Core/Gui/GuiContext.h"
 #include "./GuiFxText.h"
 #include "../../Effect/Fx/Fx.h"
+#include "Shared/Gui/Components/FileLabel/FileLabel.h"
 #include "Shared/Gui/Components/Separator/NormalSeparator.h"
 #include "Shared/Gui/Components/Separator/ShortSeparator.h"
 
@@ -38,6 +39,10 @@ class GuiFx : public GuiBase
     // 「エフェクト」の枠 (4.5.0)。全体の設定 (メイン) と効果ごとの区分を縦に積み、
     // 縦に送る。効果の区分はかける順番に並べる
     GuiScrollGroup fxGroup;
+
+    // ファイルの名前を持つラベル (4.5.0)
+    GuiLabelRow effectLabel;
+    GuiLabelRow fxOrderLabel;
 
     GuiCategoryLabel mainCat;
 
@@ -155,8 +160,6 @@ class GuiFx : public GuiBase
     // 書き出す中身。エクスポートと変換の両方から使う。
     void writeFxOrder(Io::ParamWriter& writer);
     void exportFxOrder();
-    // ブラウザから直に渡せるようにした入口。
-    void writeFxOrderFile(const juce::File& file);
     void importFxParam();
 
     // 3.0.0 より前の形式を読む
@@ -165,8 +168,6 @@ class GuiFx : public GuiBase
     // 書き出す中身。エクスポートと変換の両方から使う。
     void writeFxParams(Io::ParamWriter& writer);
     void exportFxParam();
-    // ブラウザから直に渡せるようにした入口。
-    void writeFxParamFile(const juce::File& file);
 public:
     GuiFx(const GuiContext& context);
 
@@ -174,6 +175,10 @@ public:
     void layout(juce::Rectangle<int> content) override;
     void layoutFxOrder(juce::Rectangle<int>& rect);
     void updateFxOrder();
+
+    // 選んだファイルへ書く
+    void writeFxOrderFile(const juce::File& file);
+    void writeFxParamFile(const juce::File& file);
 
     // ファイルを読んで反映する。ブラウザからも、画面へ落としたファイルからも使う。
     void applyFxOrderFile(const juce::File& file);

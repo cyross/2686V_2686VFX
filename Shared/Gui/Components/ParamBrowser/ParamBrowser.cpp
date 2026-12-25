@@ -460,8 +460,6 @@ void GuiParamBrowser::applyCustomColours()
     for (auto* t : { &followDawToggle, &intervalControls.triplet, &intervalControls.dotted, &lengthControls.triplet, &lengthControls.dotted })
     {
         t->setColour(juce::ToggleButton::textColourId, GuiColor::ParamBrowser::Text);
-        t->setColour(juce::ToggleButton::tickColourId, GuiColor::GenWave::WindowControlAccent);
-        t->setColour(juce::ToggleButton::tickDisabledColourId, GuiColor::ParamBrowser::Border);
     }
 }
 

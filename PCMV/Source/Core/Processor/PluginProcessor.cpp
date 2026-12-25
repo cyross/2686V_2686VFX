@@ -1,4 +1,6 @@
 ﻿#include "PluginProcessor.h"
+
+#include "Shared/Core/Gui/GuiColorFile.h"
 #include "Shared/Gui/Components/StageWave/StageRig.h"
 #include "Shared/Core/Synth/StepTableIo.h"
 #include "Shared/Core/Io/IoStepEnvLegacy.h"
@@ -146,6 +148,9 @@ AudioPlugin2686V::AudioPlugin2686V()
     m_synth.voiceThreads = &m_voiceThreads;
 
     loadStartupSettings();
+
+    // 起動時の色 (4.5.0)
+    GuiColorFile::applyOnce(wrapperType, getPluginDirectory(), getStartupSettingsFile());
 
     m_tonePrebuild.add([this](PcmTonePrebuild& tone) { prAdpcm.prebuildTone(tone, m_adpcmPcm); });
     m_tonePrebuild.add([this](PcmTonePrebuild& tone) { prAdpcmPlus.prebuildTone(tone, m_adpcmPlusPcm); });

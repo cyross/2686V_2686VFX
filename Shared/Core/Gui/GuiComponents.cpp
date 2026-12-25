@@ -1155,6 +1155,48 @@ void GuiToggleButton::syncFromParameter(bool notify)
     }
 }
 
+void GuiToggleSwitch::draw(juce::Graphics& g, juce::Rectangle<float> box, bool on, float alpha, bool hovered)
+{
+    const juce::Colour frame = GuiColor::ToggleButton::Box.get().withMultipliedAlpha(alpha);
+    const juce::Colour track = GuiColor::ToggleButton::Track.get().withMultipliedAlpha(alpha);
+    const juce::Colour knob = GuiColor::ToggleButton::Knob.get().withMultipliedAlpha(alpha);
+
+    g.setColour(hovered ? GuiColor::Hover::border(frame) : frame);
+    g.drawRoundedRectangle(box.reduced(0.5f), 4.0f, 1.0f);
+
+    const auto inner = box.reduced(gap);
+
+    g.setColour(hovered ? GuiColor::Hover::face(track) : track);
+    g.fillRoundedRectangle(inner, 2.0f);
+
+    g.setColour(hovered ? GuiColor::Hover::face(knob) : knob);
+    g.fillRoundedRectangle(on ? inner.withWidth(knobWidth) : inner.withLeft(inner.getRight() - knobWidth), 2.0f);
+}
+
+void GuiSwitchToggle::paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool)
+{
+    const auto text = getButtonText();
+    const auto bounds = getLocalBounds().toFloat();
+    const float alpha = isEnabled() ? 1.0f : 0.5f;
+
+    // 文字が無ければ真ん中へ置く
+    const float x = text.isEmpty() ? (bounds.getWidth() - GuiToggleSwitch::width) * 0.5f : 2.0f;
+    const juce::Rectangle<float> box(x, (bounds.getHeight() - GuiToggleSwitch::height) * 0.5f, GuiToggleSwitch::width, GuiToggleSwitch::height);
+
+    GuiToggleSwitch::draw(g, box, getToggleState(), alpha, shouldDrawButtonAsHighlighted && isEnabled());
+
+    if (text.isEmpty()) return;
+
+    g.setColour(findColour(juce::ToggleButton::textColourId).withMultipliedAlpha(alpha));
+    g.setFont(juce::Font(juce::FontOptions(juce::jmin(15.0f, bounds.getHeight() * 0.75f))));
+    g.drawFittedText(text, bounds.withLeft(box.getRight() + 4.0f).toNearestInt(), juce::Justification::centredLeft, 1);
+}
+
+float GuiToggleButton::getTextWidth() const
+{
+    return juce::GlyphArrangement::getStringWidth(buttonFont, juce::StringRef(getButtonText()));
+}
+
 void GuiToggleButton::paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
 {
     if (!this->isVisible())
@@ -1164,7 +1206,9 @@ void GuiToggleButton::paintButton(juce::Graphics& g, bool shouldDrawButtonAsHigh
 
     g.setFont(buttonFont);
     juce::String text = getButtonText();
-    float textWidth = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), juce::StringRef(text));
+    const float textWidth = getTextWidth();
+    constexpr float boxW = GuiToggleSwitch::width;
+    constexpr float boxH = GuiToggleSwitch::height;
     float totalWidth = boxW + labelGapW + textWidth;
 
     float alpha = (isEnabled() && !dimmed) ? 1.0f : 0.5f;
@@ -1186,39 +1230,14 @@ void GuiToggleButton::paintButton(juce::Graphics& g, bool shouldDrawButtonAsHigh
         startX = std::max(0.0f, (bounds.getWidth() - totalWidth) * 0.5f);
     }
 
-    // 1. 枠線の描画
-    float boxY = (bounds.getHeight() - boxH) * 0.5f;
-    juce::Rectangle<float> box(startX, boxY, boxW, boxH);
+    // 1. ON/OFF ボタン。マウスが乗っているときは、それぞれの色に合わせて変える (4.3.0)
+    const juce::Rectangle<float> box(startX, (bounds.getHeight() - boxH) * 0.5f, boxW, boxH);
 
-    // 角の丸みは他の部品と揃える。小さな四角なので、辺の半分を上限にする。
-    float boxRadius = juce::jmin(guiCornerRadius, juce::jmin(boxW, boxH) * 0.5f);
+    GuiToggleSwitch::draw(g, box, getToggleState(), alpha, shouldDrawButtonAsHighlighted && isEnabled() && !dimmed);
 
-    // マウスが乗っているときは、枠とランプをそれぞれの色に合わせて変える (4.3.0)
-    const bool hovered = shouldDrawButtonAsHighlighted && isEnabled() && !dimmed;
-
-    juce::Colour frame = GuiColor::ToggleButton::Box.get().withMultipliedAlpha(alpha);
-
-    g.setColour(hovered ? GuiColor::Hover::border(frame) : frame);
-    g.drawRoundedRectangle(box, boxRadius, 1.0f);
-
-    // 2. 中のランプ。消えているときも枠の中を塗って、
-    //    「空か塗りか」ではなく「色が違う」で状態が分かるようにする。
-    auto inner = box.reduced(boxGapW, boxGapH);
-
-    // 三項演算子の両側が Entry なので、いったん色にしてから透明度を掛ける
-    juce::Colour lamp = getToggleState()
-        ? GuiColor::ToggleButton::LampOn.get()
-        : GuiColor::ToggleButton::LampOff.get();
-
-    lamp = lamp.withMultipliedAlpha(alpha);
-
-    g.setColour(hovered ? GuiColor::Hover::face(lamp) : lamp);
-    g.fillRoundedRectangle(inner, juce::jmin(boxRadius, juce::jmin(inner.getWidth(), inner.getHeight()) * 0.5f));
-
-    // 3. テキストの描画
+    // 2. テキストの描画
     //
-    // 直前でランプを塗っているので、色を戻さないと文字までランプの色で
-    // 描いてしまう。消えているときのランプは暗いため、文字が読めなくなる。
+    // 直前でつまみを塗っているので、色を戻さないと文字までその色になる。
     g.setColour(textColor.withMultipliedAlpha(alpha));
 
     juce::Rectangle<float> textBounds(box.getRight() + labelGapW, 0.0f, bounds.getWidth() - box.getRight() - labelGapW, bounds.getHeight());
@@ -1749,6 +1768,7 @@ void GuiCategoryLabel::beginBackdrop(const juce::Rectangle<int>& contentArea)
 void GuiCategoryLabel::hideBackdrop()
 {
     backdrop.setVisible(false);
+    if (labelRow != nullptr) labelRow->setVisible(false);
 
     auto* parent = getParentComponent();
 
@@ -1759,6 +1779,35 @@ void GuiCategoryLabel::hideBackdrop()
     if (it != g_pendingBackdrops.end() && it->second == this) {
         g_pendingBackdrops.erase(it);
     }
+}
+
+void GuiCategoryLabel::setLabelRow(std::unique_ptr<juce::Component> row)
+{
+    labelRow = std::move(row);
+
+    if (auto* parent = getParentComponent(); parent != nullptr && labelRow != nullptr) parent->addChildComponent(*labelRow);
+}
+
+void GuiCategoryLabel::layoutLabelRow(juce::Rectangle<int>& rect)
+{
+    if (labelRow == nullptr) return;
+
+    const bool shown = isVisible() && isOpen();
+
+    labelRow->setVisible(shown);
+
+    if (!shown) return;
+
+    labelRow->setBounds(rect.removeFromTop(CoreGuiValue::LabelRow::totalHeight));
+    rect.removeFromTop(CoreGuiValue::LabelRow::gap);
+}
+
+// 見出しごと消したときに、行だけが残らないようにする。出すのは layoutLabelRow
+void GuiCategoryLabel::visibilityChanged()
+{
+    GuiLabel::visibilityChanged();
+
+    if (labelRow != nullptr && !isVisible()) labelRow->setVisible(false);
 }
 
 bool GuiCategoryLabel::closePending(juce::Component* parent, int bottom)

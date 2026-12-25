@@ -18,10 +18,10 @@ void CustomTabLookAndFeel::drawTabButton(juce::TabBarButton& button, juce::Graph
         baseColor = baseColor.brighter(0.2f).withAlpha(1.0f); // 選択中は明るく・不透明
     }
     else if (isMouseOver) {
-        baseColor = baseColor.withAlpha(0.8f);                // ホバー中は少し濃く
+        baseColor = baseColor.withAlpha(0.88f);               // ホバー中は少し濃く
     }
     else {
-        baseColor = baseColor.withAlpha(0.5f);                // 非選択時は暗く・半透明
+        baseColor = baseColor.withAlpha(0.7f);                // 非選択時は暗く・半透明 (字が読める濃さは残す)
     }
 
     // 1. タブの背景を塗りつぶし

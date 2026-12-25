@@ -1,4 +1,6 @@
 ﻿#include "PluginProcessor.h"
+
+#include "Shared/Core/Gui/GuiColorFile.h"
 #include "Shared/Core/Synth/StepTableIo.h"
 #include "Shared/Core/Io/IoStepEnvLegacy.h"
 #include "../Const/ConstPlugin.h"
@@ -76,6 +78,9 @@ AudioPlugin2686V::AudioPlugin2686V()
 
     formatManager.registerBasicFormats();
     loadStartupSettings();
+
+    // 起動時の色 (4.5.0)
+    GuiColorFile::applyOnce(wrapperType, getPluginDirectory(), getStartupSettingsFile());
 }
 
 // ============================================================================
@@ -506,6 +511,9 @@ void AudioPlugin2686V::setPresetToXml(std::unique_ptr<juce::XmlElement>& xml)
 
     // 段の表 (SSG SW AMP / PITCH ENV[256] など)
     StepTableIo::write(stepTables, *xml);
+
+    // エフェクト・FX の順番・区分のラベル (4.5.0)
+    nameLabels.write(*xml);
 };
 
 void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlState)
@@ -520,6 +528,9 @@ void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlSt
         StepEnvLegacy::convertSixStep(*xmlState, stepTables);
 
         while (auto* tables = xmlState->getChildByName(StepTableIo::xmlTag)) xmlState->removeChildElement(tables, true);
+
+        // ラベル (4.5.0) もパラメータではないので外しておく。書かれていなければ、どれも付けていない
+        nameLabels.replaceAll(NameLabelStore::take(*xmlState).value_or(NameLabelStore::Map()));
 
         // パラメータ復帰 (書かれていないものは初期値へ戻す)
         fillMissingParamsWithDefaults(*xmlState);
@@ -1154,6 +1165,7 @@ void AudioPlugin2686V::initPreset()
 
     // 段の表 (SSG SW AMP / PITCH ENV[256] など) も初期の値へ
     stepTables.resetAll();
+    nameLabels.replaceAll({});
 
     // 2. メタデータのリセット
     presetName = PresetValue::MetaData::Initial::name;
@@ -1185,6 +1197,8 @@ void AudioPlugin2686V::initParams(const juce::String& code)
         if (key.startsWith(code)) table.reset();
     });
 
+    // このぶんのラベル (4.5.0) も外す
+    nameLabels.resetChannel(code);
 }
 // 波形のプレビュー。
 //

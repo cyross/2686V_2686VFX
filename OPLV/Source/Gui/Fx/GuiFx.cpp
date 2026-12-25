@@ -1,4 +1,6 @@
 ﻿#include "../../Core/Editor/EditorGuiValues.h"
+
+#include "Shared/Core/Io/IoFxOrder.h"
 #include <algorithm>
 #include "./GuiFx.h"
 #include "../../Effect/Fx/FxOrder.h"
@@ -33,6 +35,8 @@ static std::vector<SelectItem> flTypeItems = {
 GuiFx::GuiFx(const GuiContext& context) :
     GuiBase(context),
     fxGroup(context),
+    effectLabel(context, GuiColor::EffectLabel::Bg),
+    fxOrderLabel(context, GuiColor::FxOrderLabel::Bg),
     mainCat(context),
     tremCat(context),
     vibCat(context),
@@ -147,6 +151,12 @@ void GuiFx::setup()
 
     // メイン (全体の設定)
     mainCat.setupFxCategory({ .parent = *this, .title = FxGuiText::Group::mainCategory, .detailVisible = false, .enableChangeDetailVisible = true });
+
+    // ファイルの名前を持つラベル (4.5.0)
+    addAndMakeVisible(effectLabel);
+    effectLabel.setup(NameLabel::effect(), I18n::pick(u8"エフェクトラベル", u8"Effect label"), tabOrder);
+    addChildComponent(fxOrderLabel);
+    fxOrderLabel.setup(NameLabel::fxOrder(), I18n::pick(u8"FX 順番ラベル", u8"FX order label"), tabOrder);
 
 	bypassToggle.setup({ .parent = *this, .id = code + FxPrKey::bypass, .title = FxGuiText::Fx::masterBypass, .isReset = true });
     bypassToggle.setWantsKeyboardFocus(true);
@@ -652,6 +662,8 @@ void GuiFx::layout(juce::Rectangle<int> content)
 
     juce::Rectangle<int> rect(0, 0, fxGroup.getContentWidth(), CoreGuiValue::Canvas::layoutHeight);
 
+    effectLabel.place(rect, FxGuiValue::Fx::LabelGap);
+
     layoutMainCat(rect);
 
     // 効果の区分は、かける順番に並べる。順番を変えたらすぐ並べ直す
@@ -666,6 +678,7 @@ void GuiFx::layoutMainCat(juce::Rectangle<int>& rect)
 
     const bool visible = mainCat.isDetailVisible();
 
+    fxOrderLabel.setVisible(visible);
     bypassToggle.setVisible(visible);
     mainSeparator.setVisible(visible);
     resetBtn.setVisible(visible);
@@ -687,6 +700,8 @@ void GuiFx::layoutMainCat(juce::Rectangle<int>& rect)
 
         return;
     }
+
+    fxOrderLabel.place(rect, FxGuiValue::Fx::LabelGap);
 
     layoutMain({ .mainRect = rect, .component = &bypassToggle });
 
@@ -1112,7 +1127,7 @@ void GuiFx::importFxOrder()
     // ファイルを選ぶダイアログではなく、一覧から選ぶ画面を出す。
     // 読めるのはこの区分だけなので、ほかは選べない。
     editorOf(ctx).openParamBrowser(pluginOf(ctx).defaultFxOrderDir,
-        { EditorGuiText::ParamBrowser::kindFxOrder },
+        { EditorGuiText::ParamBrowser::kindFxOrder, EditorGuiText::ParamBrowser::kindFxParam },
         [this](const juce::File& file) { applyFxOrderFile(file); });
 }
 
@@ -1121,6 +1136,9 @@ void GuiFx::importFxOrder()
 void GuiFx::applyFxOrderFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
+
+    // .2fx も選べるので、エフェクトの設定のファイルなら知らせてやめる (4.5.0)
+    if (!FxOrderFile::check(file)) return;
 
 
     // 次回のダイアログ用にディレクトリを保存
@@ -1148,6 +1166,8 @@ void GuiFx::applyFxOrderFile(const juce::File& file)
         writeFxOrder(writer);
 
         Io::writeConverted(file, writer);
+
+        FileLabel::afterLoad(ctx, fxOrderLabel, *fxOrderLabel.slot(), file, std::nullopt);
 
         return;
     }
@@ -1178,6 +1198,8 @@ void GuiFx::applyFxOrderFile(const juce::File& file)
     pluginOf(ctx).updateFxOrder(normalizeFxOrder(newOrders, NumEffects));
 
     updateFxOrder();
+
+    FileLabel::afterLoad(ctx, fxOrderLabel, *fxOrderLabel.slot(), file, *reader);
 }
 
 void GuiFx::exportFxOrder()
@@ -1200,6 +1222,9 @@ void GuiFx::writeFxOrderFile(const juce::File& file)
     // 1行目にサンプル数
     Io::ParamWriter writer(fxOrderFormat);
     writeFxOrder(writer);
+
+    FileLabel::setFile(ctx, *fxOrderLabel.slot(), file);
+    FileLabel::write(ctx, writer, *fxOrderLabel.slot());
 
     writer.writeTo(file);
 }
@@ -1245,6 +1270,8 @@ void GuiFx::applyFxParamFile(const juce::File& file)
         writeFxParams(writer);
 
         Io::writeConverted(file, writer);
+
+        FileLabel::afterLoad(ctx, effectLabel, *effectLabel.slot(), file, std::nullopt);
 
         return;
     }
@@ -1340,6 +1367,8 @@ void GuiFx::applyFxParamFile(const juce::File& file)
         sfceFirCoef7Slider.setValue(sfcEcho.getFloat("firCoef7", (float)sfceFirCoef7Slider.getValue()), juce::sendNotification);
         sfceMixSlider.setValue(sfcEcho.getFloat("mix", (float)sfceMixSlider.getValue()), juce::sendNotification);
     }
+
+    FileLabel::afterLoad(ctx, effectLabel, *effectLabel.slot(), file, *reader);
 }
 
 void GuiFx::exportFxParam()
@@ -1361,6 +1390,9 @@ void GuiFx::writeFxParamFile(const juce::File& file)
 
     Io::ParamWriter writer(fxParamFormat);
     writeFxParams(writer);
+
+    FileLabel::setFile(ctx, *effectLabel.slot(), file);
+    FileLabel::write(ctx, writer, *effectLabel.slot());
 
     writer.writeTo(file);
 }

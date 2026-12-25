@@ -276,6 +276,9 @@ void GuiWtPlus::setup() {
 
     setupGraph();
     updateGraph();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiWtPlus::layout(juce::Rectangle<int> content) {
@@ -811,6 +814,8 @@ void GuiWtPlus::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(qualityComponent.category(), file, qualityFormat.name);
+
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultQualityParamDir = file.getParentDirectory().getFullPathName();
@@ -873,6 +878,7 @@ void GuiWtPlus::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(qualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -912,6 +918,7 @@ void GuiWtPlus::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(wtPlusFormat);
 
+        presetName.clearCategoryLabels();
         writeChParams(writer);
 
         // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)

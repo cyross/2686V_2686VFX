@@ -1,5 +1,7 @@
 ﻿#include "./Midi.h"
 
+#include "../FileLabel/FileLabel.h"
+
 #include "Shared/Core/Processor/ProcessorKeys.h"
 #include "Shared/Core/Gui/GuiHelpers.h"
 #include "Shared/Core/Gui/GuiStructs.h"
@@ -106,6 +108,8 @@ void GuiComponentMidi::setupFileButtons(juce::Component& parent, int& tabOrder)
     setupButton(loadStandardButton, EditorGuiText::Midi::loadStandard, LoadStandardText, LoadStandardBg, LoadStandardBorder, [this] { loadStandard(); });
 
     // 見出しの右クリックの IMPORT / EXPORT も同じ働きにする
+    // MIDI の設定はどのチャンネルのタブでも同じものなので、ラベルも 1 つにする
+    cat.setLabelScope("MIDI_");
     cat.onImport = [this] { importParams(); };
     cat.onExport = [this] { exportParams(); };
 }
@@ -137,6 +141,8 @@ void GuiComponentMidi::applyParamsFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(cat, file, MidiParamFile::format.name);
+
     // 次回のためにディレクトリを保存
     ctx.audioProcessor.defaultMidiParamDir = file.getParentDirectory().getFullPathName();
 
@@ -153,7 +159,10 @@ void GuiComponentMidi::writeParamsFile(const juce::File& file)
     // 次回のためにディレクトリを保存
     ctx.audioProcessor.defaultMidiParamDir = file.getParentDirectory().getFullPathName();
 
-    MidiParamFile::save(file, ctx.apvts);
+    auto writer = MidiParamFile::writerFor(ctx.apvts);
+
+    CategoryLabel::write(cat, writer, file);
+    writer.writeTo(file);
 }
 
 namespace

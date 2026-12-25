@@ -915,6 +915,8 @@ void RhythmPadGui::applyToneNoiseParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(formCat, file, toneNoiseFormat.name);
+
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultToneNoiseParamDir = file.getParentDirectory().getFullPathName();
@@ -980,6 +982,7 @@ void RhythmPadGui::writeToneNoiseParamFile(const juce::File& file)
     Io::ParamWriter writer(toneNoiseFormat);
     writeToneNoiseParams(writer);
 
+    CategoryLabel::write(formCat, writer, file);
     writer.writeTo(file);
 }
 
@@ -1155,6 +1158,8 @@ void RhythmPadGui::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(qualityPcmComponent.category(), file, pcmQualityFormat.name);
+
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultQualityParamDir = file.getParentDirectory().getFullPathName();
@@ -1219,6 +1224,7 @@ void RhythmPadGui::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(pcmQualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityPcmComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -1247,6 +1253,7 @@ void RhythmPadGui::readParams(int p, const Io::ParamReader& r) {
 
     // 名前 (4.5.0)。無いファイルでは、読み込んだ音声のファイル名のまま
     NameLabel::read(ctx, r, NameLabel::rhythmPads(RhythmPrValue::pads), p);
+    CategoryLabel::readAll(ctx, r, NameLabel::rhythmPads(RhythmPrValue::pads).key(p) + "_");
 
     volSlider.setValue(r.getFloat("vol", (float)volSlider.getValue()), juce::sendNotification);
     panSlider.setValue(r.getFloat("pan", (float)panSlider.getValue()), juce::sendNotification);
@@ -1285,6 +1292,7 @@ void RhythmPadGui::readParams(int p, const Io::ParamReader& r) {
 
 void RhythmPadGui::writeParams(int p, Io::ParamWriter& w) {
     NameLabel::write(ctx, w, NameLabel::rhythmPads(RhythmPrValue::pads), p);
+    CategoryLabel::writeAll(ctx, w, NameLabel::rhythmPads(RhythmPrValue::pads).key(p) + "_");
 
     // 名前ではなく場所を残す。読み戻すときに File を作れるようにするため。
     w.set("filePath", pluginOf(ctx).toStoredPath(pluginOf(ctx).rhythmFilePaths[p], pluginOf(ctx).defaultSampleDir, false));
@@ -1560,6 +1568,9 @@ void GuiRhythm::setup()
             layoutMain({ .mainRect = r, .component = &broadcastLevelButton });
             },
         }, tabOrder);
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiRhythm::layout(juce::Rectangle<int> content)
@@ -1951,6 +1962,7 @@ void GuiRhythm::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(rhythmFormat);
 
+        presetName.clearCategoryLabels();
         writeChParams(writer);
 
         // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
@@ -2058,6 +2070,7 @@ void GuiRhythm::applyPadChParamFile(int p, const juce::File& file)
 
         Io::ParamWriter writer(rhythmPadFormat);
 
+        CategoryLabel::clearAll(ctx, NameLabel::rhythmPads(RhythmPrValue::pads).key(p) + "_");
         writePadChParams(p, writer);
 
         Io::writeConverted(file, writer);

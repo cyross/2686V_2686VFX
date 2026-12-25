@@ -16,6 +16,7 @@ The "2686V" family is made up of the following plugins.
 - **OPLV**: the OPL-family channels lifted out of 2686V
 - **OPMV**: the OPM-family channels lifted out of 2686V
 - **OPZX7S**: a plugin positioned as a modern FM synthesis operator
+- **OP24V**: a plugin for "OP24", our own FM synth with 24 operators (v4.5.0 onwards)
 - **PULSEV**: the pulse channels (SSG, BEEP) lifted out of 2686V
 - **WTV**: the wave memory channels (WT/WT2/WT+) lifted out of 2686V
 - **PCMV**: the PCM channels (RHYTHM/ADPCM/ADPCM+) lifted out of 2686V
@@ -70,6 +71,11 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - A plugin positioned as a modern FM synthesis operator.
   - The OPZX7S channel and Curve Edit Mode extracted from 2686V, with a lower load.
   - Curve Edit Mode applies by default (the traditional linear mode is omitted).
+- **OP24V**:
+  - A plugin for "OP24", our own FM synth with 24 operators, based on OPZX7S (v4.5.0 onwards).
+  - Carries OP24.
+  - The algorithm is built in a 24 x 24 matrix.
+  - *It is extremely demanding to run, so we recommend using it together with an NVIDIA GPU if possible.*
 - **PULSEV**:
   - The pulse channels (SSG, BEEP) lifted out of 2686V.
   - Carries SSG and BEEP.

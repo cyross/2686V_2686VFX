@@ -870,6 +870,9 @@ void GuiOpm::setup()
     targerOpSlider.setValue(juce::jlimit(0, OpmPrValue::ops - 1, saved) + 1, juce::dontSendNotification);
 
     applyOpTarget();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiOpm::layout(juce::Rectangle<int> content)
@@ -2578,6 +2581,8 @@ void GuiOpm::applyLfoParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(lfoCat, file, opmLfoFormat.name);
+
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultLfoParamDir = file.getParentDirectory().getFullPathName();
@@ -2654,6 +2659,7 @@ void GuiOpm::writeLfoParamFile(const juce::File& file)
     Io::ParamWriter writer(opmLfoFormat);
     writeLfoParams(writer);
 
+    CategoryLabel::write(lfoCat, writer, file);
     writer.writeTo(file);
 }
 
@@ -2671,6 +2677,8 @@ void GuiOpm::importQualityParam()
 void GuiOpm::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
+
+    CategoryLabel::LoadScope label(qualityComponent.category(), file, qualityFormat.name);
 
 
     // 次回のダイアログ用にディレクトリを保存
@@ -2735,6 +2743,7 @@ void GuiOpm::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(qualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -2822,6 +2831,7 @@ void GuiOpm::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(opmFormat);
 
+        presetName.clearCategoryLabels();
         writeChParams(writer);
 
         // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
@@ -2911,6 +2921,7 @@ void GuiOpm::applyOpChParamFile(int opIndex, const juce::File& file)
 
         Io::ParamWriter writer(opmOpFormat);
 
+        CategoryLabel::clearAll(ctx, opLabels().key(opIndex) + "_");
         writeOpChFileParams(opIndex, writer);
 
         Io::writeConverted(file, writer);
@@ -3020,6 +3031,7 @@ NameLabel::Group GuiOpm::opLabels()
 
 void GuiOpm::readOpParams(int opIndex, const Io::ParamReader& r) {
     NameLabel::read(ctx, r, opLabels(), opIndex);
+    CategoryLabel::readAll(ctx, r, opLabels().key(opIndex) + "_");
 
     // Mul / Dt
     mul.setSelectedId(r.getInt("mul", mul.getSelectedId()), juce::sendNotification);
@@ -3063,6 +3075,7 @@ void GuiOpm::readOpParams(int opIndex, const Io::ParamReader& r) {
 
 void GuiOpm::writeOpParams(int opIndex, Io::ParamWriter& w) {
     NameLabel::write(ctx, w, opLabels(), opIndex);
+    CategoryLabel::writeAll(ctx, w, opLabels().key(opIndex) + "_");
 
     // Mul / Dt
     w.set("mul", mul.getSelectedId());

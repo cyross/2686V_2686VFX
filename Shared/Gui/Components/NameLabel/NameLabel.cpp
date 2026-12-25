@@ -116,6 +116,23 @@ namespace NameLabel
 		request(ctx, owner, group, index, loaded);
 	}
 
+	void switchTo(const GuiContext& ctx, juce::Component& owner, const Group& group, const juce::String& label, const juce::String& title)
+	{
+		const auto next = clean(label);
+		const auto old = get(ctx, group, 0);
+
+		if (next == old) return;
+
+		if (old.isEmpty())
+		{
+			set(ctx, group, 0, next);
+
+			return;
+		}
+
+		ask(owner, title, confirmMessage(old, next), [ctx, group, next] { set(ctx, group, 0, next); });
+	}
+
 	void read(const GuiContext& ctx, const Io::ParamReader& reader, const Group& group, int index)
 	{
 		if (!reader.keys().contains(fileKey)) return;
@@ -176,22 +193,9 @@ namespace ChannelLabel
 
 		const bool written = reader != nullptr && reader->keys().contains(NameLabel::channelFileKey);
 
-		const auto group = NameLabel::channel(code);
-		const auto old = NameLabel::get(ctx, group, 0);
-		const auto next = NameLabel::clean(written ? reader->getString(NameLabel::channelFileKey) : baseNameOf(file));
-
-		if (next == old) return;
-
-		// 消えて困るラベルが無いので、尋ねずに入れる
-		if (old.isEmpty())
-		{
-			NameLabel::set(ctx, group, 0, next);
-
-			return;
-		}
-
-		NameLabel::ask(owner, I18n::pick(u8"チャンネルラベルの切り替え", u8"Change the channel label"),
-			NameLabel::confirmMessage(old, next), [ctx, group, next] { NameLabel::set(ctx, group, 0, next); });
+		NameLabel::switchTo(ctx, owner, NameLabel::channel(code),
+			written ? reader->getString(NameLabel::channelFileKey) : baseNameOf(file),
+			I18n::pick(u8"チャンネルラベルの切り替え", u8"Change the channel label"));
 	}
 
 	void write(const GuiContext& ctx, Io::ParamWriter& writer, const juce::String& code)
@@ -309,6 +313,8 @@ void GuiNameLabelEdit::setTarget(const NameLabel::Group& group, int index)
 	m_index = index;
 
 	refresh();
+
+	if (onTargetChange) onTargetChange();
 }
 
 void GuiNameLabelEdit::commit()

@@ -1,5 +1,7 @@
 ﻿#include "./OpSsgWave.h"
 
+#include "../FileLabel/FileLabel.h"
+
 #include "Shared/Core/Gui/GuiHelpers.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -142,10 +144,10 @@ void GuiComponentOpSsgWave::setupComponent(juce::Component& parent, const juce::
 
     formCat.setupHwCategory({ .parent = formCanvas, .title = Text::form, .detailVisible = true, .enableChangeDetailVisible = true });
     formCat.onImport = [this] { importFile(EditorGuiText::ParamBrowser::kindToneNoise, [this](const juce::File& f) {
-        if (auto r = Io::ParamReader::open(f, formFormat)) { GuiRefresh::Batch batch; readForm(*r); }
+        if (auto r = Io::ParamReader::open(f, formFormat)) { GuiRefresh::Batch batch; readForm(*r); CategoryLabel::afterLoad(formCat, f); }
         }); };
     formCat.onExport = [this] { exportFile(EditorGuiText::ParamBrowser::kindToneNoise, Io::Extension::ToneNoiseParam, [this](const juce::File& f) {
-        Io::ParamWriter w(formFormat); writeForm(w); w.writeTo(f);
+        Io::ParamWriter w(formFormat); writeForm(w); CategoryLabel::write(formCat, w, f); w.writeTo(f);
         }); };
 
     waveSelector.setup({ .parent = formCanvas, .id = code + CPK::ssgWaveform, .title = Text::form, .items = formItems, .isReset = true });
@@ -191,10 +193,10 @@ void GuiComponentOpSsgWave::setupComponent(juce::Component& parent, const juce::
 
     optionalCat.setupHwCategory({ .parent = optionalCanvas, .title = Text::optional, .detailVisible = true, .enableChangeDetailVisible = true });
     optionalCat.onImport = [this] { importFile(EditorGuiText::ParamBrowser::kindSsgOptional, [this](const juce::File& f) {
-        if (auto r = Io::ParamReader::open(f, optionalFormat)) { GuiRefresh::Batch batch; readOptional(*r); }
+        if (auto r = Io::ParamReader::open(f, optionalFormat)) { GuiRefresh::Batch batch; readOptional(*r); CategoryLabel::afterLoad(optionalCat, f); }
         }); };
     optionalCat.onExport = [this] { exportFile(EditorGuiText::ParamBrowser::kindSsgOptional, Io::Extension::SsgOptionalParam, [this](const juce::File& f) {
-        Io::ParamWriter w(optionalFormat); writeOptional(w); w.writeTo(f);
+        Io::ParamWriter w(optionalFormat); writeOptional(w); CategoryLabel::write(optionalCat, w, f); w.writeTo(f);
         }); };
 
     // SPEED はオペレーターの SPEED (WAVE SHAPE の WT / PCM と同じもの)
@@ -211,10 +213,10 @@ void GuiComponentOpSsgWave::setupComponent(juce::Component& parent, const juce::
 
     dutyCat.setupHwCategory({ .parent = dutyCanvas, .title = Text::duty, .detailVisible = true, .enableChangeDetailVisible = true });
     dutyCat.onImport = [this] { importFile(EditorGuiText::ParamBrowser::kindSsgDuty, [this](const juce::File& f) {
-        if (auto r = Io::ParamReader::open(f, dutyFormat)) { GuiRefresh::Batch batch; readDuty(*r); }
+        if (auto r = Io::ParamReader::open(f, dutyFormat)) { GuiRefresh::Batch batch; readDuty(*r); CategoryLabel::afterLoad(dutyCat, f); }
         }); };
     dutyCat.onExport = [this] { exportFile(EditorGuiText::ParamBrowser::kindSsgDuty, Io::Extension::SsgDutyParam, [this](const juce::File& f) {
-        Io::ParamWriter w(dutyFormat); writeDuty(w); w.writeTo(f);
+        Io::ParamWriter w(dutyFormat); writeDuty(w); CategoryLabel::write(dutyCat, w, f); w.writeTo(f);
         }); };
 
     dutyModeSelector.setup({ .parent = dutyCanvas, .id = code + CPK::SsgDuty::mode, .title = Text::dutyMode, .items = dutyModeItems, .isReset = true });
@@ -282,10 +284,10 @@ void GuiComponentOpSsgWave::setupComponent(juce::Component& parent, const juce::
 
     triCat.setupHwCategory({ .parent = triCanvas, .title = Text::tri, .detailVisible = true, .enableChangeDetailVisible = true });
     triCat.onImport = [this] { importFile(EditorGuiText::ParamBrowser::kindSsgTri, [this](const juce::File& f) {
-        if (auto r = Io::ParamReader::open(f, triFormat)) { GuiRefresh::Batch batch; readTri(*r); }
+        if (auto r = Io::ParamReader::open(f, triFormat)) { GuiRefresh::Batch batch; readTri(*r); CategoryLabel::afterLoad(triCat, f); }
         }); };
     triCat.onExport = [this] { exportFile(EditorGuiText::ParamBrowser::kindSsgTri, Io::Extension::SsgTriParam, [this](const juce::File& f) {
-        Io::ParamWriter w(triFormat); writeTri(w); w.writeTo(f);
+        Io::ParamWriter w(triFormat); writeTri(w); CategoryLabel::write(triCat, w, f); w.writeTo(f);
         }); };
 
     // Key Track を入れると FREQ を使わないので、並べ直して隠す
@@ -326,10 +328,10 @@ void GuiComponentOpSsgWave::setupComponent(juce::Component& parent, const juce::
 
     noiseCat.setupHwCategory({ .parent = noiseCanvas, .title = Text::noise, .detailVisible = true, .enableChangeDetailVisible = true });
     noiseCat.onImport = [this] { importFile(EditorGuiText::ParamBrowser::kindSsgNoise, [this](const juce::File& f) {
-        if (auto r = Io::ParamReader::open(f, noiseFormat)) { GuiRefresh::Batch batch; readNoise(*r); }
+        if (auto r = Io::ParamReader::open(f, noiseFormat)) { GuiRefresh::Batch batch; readNoise(*r); CategoryLabel::afterLoad(noiseCat, f); }
         }); };
     noiseCat.onExport = [this] { exportFile(EditorGuiText::ParamBrowser::kindSsgNoise, Io::Extension::SsgNoiseParam, [this](const juce::File& f) {
-        Io::ParamWriter w(noiseFormat); writeNoise(w); w.writeTo(f);
+        Io::ParamWriter w(noiseFormat); writeNoise(w); CategoryLabel::write(noiseCat, w, f); w.writeTo(f);
         }); };
 
     noiseMoreFcButton.setup({ .parent = noiseCanvas, .id = code + CPK::SsgNoise::moreFc, .title = Text::moreFc, .isReset = true });

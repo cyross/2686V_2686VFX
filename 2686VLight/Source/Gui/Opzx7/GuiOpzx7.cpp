@@ -973,7 +973,7 @@ void GuiOpzx7::setup()
     ieAlgFb.setupComponent(mainGroup.contentCanvas, tabOrder, "ALG/FB");
     ieAlgFb.bindCategory(algFbCat);
     ieAlgFb.onClickImport = [this] {
-        FmAlgFbFile::importWithBrowser(ctx, algMatrixComp,
+        FmAlgFbFile::importWithBrowser(ctx, algFbCat, algMatrixComp,
             [this](int op, std::optional<float> value) {
                 if (value.has_value()) setFeedbackValue(op, *value);
                 else resetFeedbackValue(op);
@@ -988,7 +988,7 @@ void GuiOpzx7::setup()
             });
     };
     ieAlgFb.onClickExport = [this] {
-        FmAlgFbFile::exportWithBrowser(ctx, algMatrixComp, [this](int op) { return getFeedbackValue(op); });
+        FmAlgFbFile::exportWithBrowser(ctx, algFbCat, algMatrixComp, [this](int op) { return getFeedbackValue(op); });
     };
 
     ieAmpEnvG.setupComponentFor(mainGroup.contentCanvas, tabOrder, "Amp Env", ampEnvComponent);
@@ -1584,6 +1584,9 @@ void GuiOpzx7::setup()
     targerOpSlider.setValue(juce::jlimit(0, Opzx7PrValue::ops - 1, saved) + 1, juce::dontSendNotification);
 
     applyOpTarget();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiOpzx7::layout(juce::Rectangle<int> content)
@@ -3755,6 +3758,8 @@ void GuiOpzx7::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(qualityComponent.category(), file, qualityFormat.name);
+
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultQualityParamDir = file.getParentDirectory().getFullPathName();
@@ -3817,6 +3822,7 @@ void GuiOpzx7::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(qualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -4003,6 +4009,7 @@ void GuiOpzx7::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(opzx7Format);
 
+        presetName.clearCategoryLabels();
         writeChParams(writer);
 
         // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
@@ -4098,6 +4105,7 @@ void GuiOpzx7::applyOpChParamFile(int opIndex, const juce::File& file)
 
         Io::ParamWriter writer(opzx7OpFormat);
 
+        CategoryLabel::clearAll(ctx, opLabels().key(opIndex) + "_");
         writeOpChFileParams(opIndex, writer);
 
         Io::writeConverted(file, writer);
@@ -4214,6 +4222,7 @@ NameLabel::Group GuiOpzx7::opLabels()
 
 void GuiOpzx7::readOpParams(int opIndex, const Io::ParamReader& r) {
     NameLabel::read(ctx, r, opLabels(), opIndex);
+    CategoryLabel::readAll(ctx, r, opLabels().key(opIndex) + "_");
 
     // Detune / Multiplier
     mulDetune.readParams(r, "mulDetune");
@@ -4335,6 +4344,7 @@ void GuiOpzx7::readOpParams(int opIndex, const Io::ParamReader& r) {
 
 void GuiOpzx7::writeOpParams(int opIndex, Io::ParamWriter& w) {
     NameLabel::write(ctx, w, opLabels(), opIndex);
+    CategoryLabel::writeAll(ctx, w, opLabels().key(opIndex) + "_");
 
     // Detune / Multiplier
     mulDetune.writeParams(w, "mulDetune");
