@@ -127,6 +127,18 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
 
 Please refer to [features.en.md](features.en.md) in the same directory.
 
+### 4-1. Notes on processing load (v4.5.0 onwards)
+
+- Render voices on several CPU threads ("CPU threads" on OP24V)
+  - It helps when the PC's CPU has room to spare.
+  - When other software is already using nearly all of the CPU, splitting the voices can make the sound break up more, not less. The smaller the audio buffer (128 samples, for example), the more likely this is.
+  - If the sound breaks up, use a larger buffer, lower the number of threads, or turn the setting off.
+- Tone mode for PCM
+  - With the five "Fit" choices from "Compress (mean)" down, the waveform to play is built ahead of time.
+  - In the cases below it is built when the key is pressed, so the sound may break up. Longer samples and more operators in tone mode make this more likely.
+    - Right after changing the sample or the settings
+    - While PARAM ENV, automation or the like is moving P.OFFSET or P.RATIO
+
 ## 5. Supported OS
 
 - Windows 11 (x64/ARM64) or later
