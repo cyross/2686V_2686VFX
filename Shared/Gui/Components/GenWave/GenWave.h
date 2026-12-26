@@ -77,6 +77,9 @@ public:
     void openAnotherWindow();
     int windowCount() const { return (int)m_windows.size(); }
 
+    // 窓のタイトル。無ければ空
+    juce::String windowTitle(int index) const { return juce::isPositiveAndBelow(index, windowCount()) ? m_windows[(size_t)index]->getName() : juce::String(); }
+
     GuiStageWave* stageWave(int index = 0) { return juce::isPositiveAndBelow(index, windowCount()) ? &m_windows[(size_t)index]->content() : nullptr; }
 
     // 3D 波形表示 (4.5.0) の窓を開け閉めする

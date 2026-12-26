@@ -1728,9 +1728,10 @@ namespace
 	};
 }
 
-GuiStageWaveWindow::GuiStageWaveWindow(const GuiContext& context, std::function<void()> closed)
-	: juce::DocumentWindow(EditorGuiText::StageWave::windowTitle, GuiColor::GenWave::WindowBg, juce::DocumentWindow::closeButton),
-	onClose(std::move(closed))
+GuiStageWaveWindow::GuiStageWaveWindow(const GuiContext& context, int number, std::function<void()> closed)
+	: juce::DocumentWindow(juce::String(EditorGuiText::StageWave::windowTitle) + " [" + juce::String(number) + "]", GuiColor::GenWave::WindowBg, juce::DocumentWindow::closeButton),
+	onClose(std::move(closed)),
+	m_number(number)
 {
 	auto content = std::make_unique<GuiStageWave>(context);
 
