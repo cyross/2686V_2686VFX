@@ -19,7 +19,7 @@ void GuiGenWave::setup(juce::Component& parent)
 {
     parent.addAndMakeVisible(*this);
 
-    title.setText(EditorGuiText::StageWave::windowTitle, juce::dontSendNotification);
+    title.setText(EditorGuiText::StageWave::panelTitle, juce::dontSendNotification);
     title.setJustificationType(juce::Justification::centred);
     GuiColor::bind(title, juce::Label::textColourId, GuiColor::Label::Text);
     addAndMakeVisible(title);

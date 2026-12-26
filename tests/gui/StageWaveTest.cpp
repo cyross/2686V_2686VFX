@@ -1339,6 +1339,10 @@ TEST_CASE("生成過程プレビュー: 窓をいくつも開き、描き方だ�
 
 	CHECK(a.getTopLevelComponent()->getPosition() != b.getTopLevelComponent()->getPosition());
 
+	// 窓のタイトルは、エディタの枠の見出しとは別の文言
+	CHECK(a.getTopLevelComponent()->getName() == juce::String(u8"生成過程プレビュー"));
+	CHECK(findAll<juce::Label>(*launcher, [](juce::Label& l) { return l.getText() == juce::String(u8"各種プレビュー表示"); }).size() == 1);
+
 	const auto styleBox = [](GuiStageWave& s) {
 		return findAll<juce::ComboBox>(s, [](juce::ComboBox& c) { return c.getNumItems() == 5 && c.getItemText(0).startsWith("2D"); })[0];
 	};
