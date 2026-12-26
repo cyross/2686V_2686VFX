@@ -44,7 +44,7 @@ namespace
 }
 
 void GuiComponentWtAmpMod::setupComponent(juce::Component& parent, const juce::String& code, int& tabOrder,
-    juce::Colour categoryBg)
+    GuiColor::Ref categoryBg)
 {
     m_code = code;
 

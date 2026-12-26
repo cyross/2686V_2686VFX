@@ -21,14 +21,14 @@ void GuiGenWave::setup(juce::Component& parent)
 
     title.setText(EditorGuiText::StageWave::windowTitle, juce::dontSendNotification);
     title.setJustificationType(juce::Justification::centred);
-    title.setColour(juce::Label::textColourId, GuiColor::Label::Text);
+    GuiColor::bind(title, juce::Label::textColourId, GuiColor::Label::Text);
     addAndMakeVisible(title);
 
     // 3D 波形表示は緑、生成過程プレビューは赤。MIDI ランプの右の写しも同じ
-    const auto style = [](juce::TextButton& b, juce::Colour bg) {
-        b.setColour(juce::TextButton::buttonColourId, bg);
-        b.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
-        b.setColour(juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
+    const auto style = [](juce::TextButton& b, GuiColor::Ref bg) {
+        GuiColor::bind(b, juce::TextButton::buttonColourId, bg);
+        GuiColor::bind(b, juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
+        GuiColor::bind(b, juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
     };
 
     for (auto* b : { &openBtn, &stageShortBtn }) {

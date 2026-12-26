@@ -26,7 +26,7 @@ namespace
 }
 
 void GuiComponentSsgHwEnv::setupComponent(juce::Component& parent, const juce::String& code, int &tabOrder,
-    juce::Colour categoryBg)
+    GuiColor::Ref categoryBg)
 {
     cat.setupCategory({
         .parent = parent,

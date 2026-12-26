@@ -1848,7 +1848,7 @@ void GuiOpl3::updateOpGraph(int opIndex)
         if (std::isnan(tlScale) || std::isinf(tlScale)) tlScale = 1.0f;
 
         std::vector<GuiEnvelopeGraph::PhaseDef> phases;
-        juce::Colour color = GuiColor::FmEnvGraph::Fill;
+        GuiColor::Ref color = GuiColor::FmEnvGraph::Fill;
 
         float currentTotalWidth = 0.0f;
 

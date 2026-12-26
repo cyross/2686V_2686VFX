@@ -229,10 +229,10 @@ void GuiFx::setup()
     const juce::String code = FxPrKey::prefix;
     int tabOrder = 1;
     // 枠の地色は系統ごとに分ける。実体は GuiColor にあり、SETTINGS から差し替えられる。
-    const juce::Colour groupBgColour = GuiColor::FxGroup::Fx;
-    const juce::Colour modBgColour = GuiColor::FxGroup::Mod;
-    const juce::Colour lfoBgColour = GuiColor::FxGroup::Lfo;
-    const juce::Colour otherBgColour = GuiColor::FxGroup::Other;
+    const GuiColor::Ref groupBgColour = GuiColor::FxGroup::Fx;
+    const GuiColor::Ref modBgColour = GuiColor::FxGroup::Mod;
+    const GuiColor::Ref lfoBgColour = GuiColor::FxGroup::Lfo;
+    const GuiColor::Ref otherBgColour = GuiColor::FxGroup::Other;
 
     // MainGroup
     mainGroup.setup(*this, FxGuiText::Group::mainGroup);

@@ -302,7 +302,7 @@ void GuiAdpcmPlus::setup()
         if (slotTarget.isEnabled()) slotTarget.setValue(slot, juce::sendNotificationSync);
     });
     fileNameLabel.setJustificationType(juce::Justification::centredLeft);
-    fileNameLabel.setColour(juce::Label::outlineColourId, GuiColor::FileLabel::Outline);
+    GuiColor::bind(fileNameLabel, juce::Label::outlineColourId, GuiColor::FileLabel::Outline);
 
     // 音声ファイルのアンロード
     clearButton.setup({ .parent = pcmGroup.contentCanvas, .title = AdpcmPlusGuiText::File::clear, .textColor = GuiColor::Button::ClearText, .bgColor = GuiColor::Button::ClearBg, .isReset = false });

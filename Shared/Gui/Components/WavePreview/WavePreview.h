@@ -38,7 +38,7 @@ class GuiWavePreview : public juce::Component, public GuiBaseComponent
     bool m_isEnvelope = false;
 
     // 折れ線の色。何を映しているかで変える。
-    juce::Colour m_lineColour = GuiColor::WavePreview::AmpEnv;
+    GuiColor::Ref m_lineColour = GuiColor::WavePreview::AmpEnv;
 
     // 中身を変えるたびに進む番号 (revision)
     std::uint32_t m_revision = 0;
@@ -59,10 +59,10 @@ public:
 
     // lineColour は GuiColor::WavePreview から用途に合うものを渡す。
     // 何を映しているかを色で示すので、既定値は用意していない。
-    void setup(juce::Component& parent, juce::Colour lineColour);
+    void setup(juce::Component& parent, GuiColor::Ref lineColour);
 
     // 同じ枠が別のものを映すとき (OPZX7 の WS など) に切り替える
-    void setLineColour(juce::Colour lineColour);
+    void setLineColour(GuiColor::Ref lineColour);
 
     // 折れ線を差し替える。空を渡すと「データ無し」の表示になる。
     void setPoints(const std::vector<float>& points, bool bipolar = true);

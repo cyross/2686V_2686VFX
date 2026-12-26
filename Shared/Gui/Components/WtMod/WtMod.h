@@ -199,7 +199,7 @@ public:
     // categoryBg は見出しの背景色。WT / WT2 / WT+ チャンネル自身の機能なので、
     // そこでは HwBg、他チャンネルへ借りて置く場合は既定の SwBg を使う。
     void setupComponent(juce::Component& parent, const juce::String& code, int& tabOrder,
-        juce::Colour categoryBg = GuiColor::Category::SwPitchBg);
+        GuiColor::Ref categoryBg = GuiColor::Category::SwPitchBg);
     // 束縛先を丸ごと差し替える。TARGET で指し先を切り替えるときに使う。
     void rebind(const juce::String& code);
 

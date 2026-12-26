@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-void GuiWavePreviewGrid::setup(juce::Component& parent, juce::Colour lineColour, int slotCount, int columnCount)
+void GuiWavePreviewGrid::setup(juce::Component& parent, GuiColor::Ref lineColour, int slotCount, int columnCount)
 {
     parent.addAndMakeVisible(*this);
 

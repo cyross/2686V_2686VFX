@@ -122,6 +122,8 @@ namespace GuiColor {
 	// けれど setColour で JUCE 側の色 ID へ写している場所は、写した
 	// ときの値が残るので描き直しても変わらない。そういう場所は
 	// これを持たせて、色が変わったら写し直す。
+	//
+	// 色 ID へ写すだけなら、これを持たせるより下の bind を使う。
 	class Refresher : private juce::ChangeListener
 	{
 		std::function<void()> m_apply;
@@ -134,6 +136,41 @@ namespace GuiColor {
 			if (m_apply) m_apply();
 		}
 	};
+
+	// 部品が抱えておく色。
+	//
+	// juce::Colour で抱えると、抱えたときの値のまま残り、色を変えても古い色で描き続ける。
+	// こちらは「どの色か」を覚え、使うたびに今の色を返す。名前の無い色はそのまま持つ。
+	class Ref
+	{
+		const Entry* m_entry = nullptr;
+		juce::Colour m_colour;
+		float m_darker = 0.0f;
+	public:
+		Ref() = default;
+		Ref(const Entry& entry) : m_entry(&entry) {}
+		Ref(juce::Colour colour) : m_colour(colour) {}
+
+		juce::Colour get() const
+		{
+			const auto colour = m_entry != nullptr ? m_entry->get() : m_colour;
+
+			return m_darker > 0.0f ? colour.darker(m_darker) : colour;
+		}
+
+		operator juce::Colour() const { return get(); }
+
+		bool isTransparent() const { return get().isTransparent(); }
+
+		// 今の色をもとに暗くする
+		Ref darker(float amount) const { auto out = *this; out.m_darker = amount; return out; }
+
+		bool operator==(const Ref&) const = default;
+	};
+
+	// 部品の色 ID へ色を写し、色が変わるたびに写し直す。component.setColour の代わりに使う。
+	// 部品が消えれば忘れる
+	void bind(juce::Component& component, int colourId, const Ref& colour);
 
 	// 色に付いている名前を返す。名前の付いていない色は #RRGGBBAA で返す。
 	// 名前として扱うのは Palette 以下のものだけで、部品ごとの割り当ては含めない。

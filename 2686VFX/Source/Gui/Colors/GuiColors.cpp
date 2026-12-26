@@ -33,9 +33,9 @@ public:
 	// 色は部品へ写るので、行を差し替えるたびに写し直す
 	void applyColours()
 	{
-		button.setColour(juce::TextButton::textColourOffId, GuiColor::TextButton::Text);
-		button.setColour(juce::TextButton::textColourOnId, GuiColor::TextButton::TextOn);
-		button.setColour(juce::TextButton::buttonColourId, GuiColor::TextButton::Bg);
+		GuiColor::bind(button, juce::TextButton::textColourOffId, GuiColor::TextButton::Text);
+		GuiColor::bind(button, juce::TextButton::textColourOnId, GuiColor::TextButton::TextOn);
+		GuiColor::bind(button, juce::TextButton::buttonColourId, GuiColor::TextButton::Bg);
 	}
 
 	void resized() override

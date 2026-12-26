@@ -238,7 +238,7 @@ void FdsTableEditor::paintOverChildren(juce::Graphics& g)
 }
 
 void GuiComponentWtMod::setupComponent(juce::Component& parent, const juce::String& code, int& tabOrder,
-    juce::Colour categoryBg)
+    GuiColor::Ref categoryBg)
 {
     // 変調波形はプロセッサが持っているので、引き当ての鍵だけ覚えておく
     m_code = code;

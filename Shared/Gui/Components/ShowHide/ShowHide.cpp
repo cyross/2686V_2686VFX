@@ -37,12 +37,12 @@ void GuiShowHideButton::applyLook()
 {
     setButtonText((shown ? "HIDE " : "SHOW ") + partsName);
 
-    const juce::Colour text = shown ? GuiColor::ShowHide::HideText : GuiColor::ShowHide::ShowText;
-    const juce::Colour bg = shown ? GuiColor::ShowHide::HideBg : GuiColor::ShowHide::ShowBg;
+    const GuiColor::Ref text = shown ? GuiColor::ShowHide::HideText : GuiColor::ShowHide::ShowText;
+    const GuiColor::Ref bg = shown ? GuiColor::ShowHide::HideBg : GuiColor::ShowHide::ShowBg;
 
-    setColour(juce::TextButton::textColourOffId, text);
-    setColour(juce::TextButton::textColourOnId, text);
-    setColour(juce::TextButton::buttonColourId, bg);
+    GuiColor::bind(*this, juce::TextButton::textColourOffId, text);
+    GuiColor::bind(*this, juce::TextButton::textColourOnId, text);
+    GuiColor::bind(*this, juce::TextButton::buttonColourId, bg);
 
     repaint();
 }

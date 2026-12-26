@@ -20,9 +20,9 @@ void GuiLoading::show(juce::Component& parent, const juce::String& message,
     m_onCancel = std::move(onCancel);
 
     m_cancelBtn.setButtonText(EditorGuiText::Loading::cancel);
-    m_cancelBtn.setColour(juce::TextButton::buttonColourId, GuiColor::Loading::CancelBg);
-    m_cancelBtn.setColour(juce::TextButton::textColourOffId, GuiColor::Loading::CancelText);
-    m_cancelBtn.setColour(juce::TextButton::textColourOnId, GuiColor::Loading::CancelText);
+    GuiColor::bind(m_cancelBtn, juce::TextButton::buttonColourId, GuiColor::Loading::CancelBg);
+    GuiColor::bind(m_cancelBtn, juce::TextButton::textColourOffId, GuiColor::Loading::CancelText);
+    GuiColor::bind(m_cancelBtn, juce::TextButton::textColourOnId, GuiColor::Loading::CancelText);
     m_cancelBtn.onClick = [this] {
         // 押せるのは 1 度だけ。止まるまでの間に何度も呼ばせない。
         m_cancelBtn.setEnabled(false);

@@ -118,7 +118,7 @@ void GuiLabelRow::setupEdit(const NameLabel::Group& group, const juce::String& p
 
 	// 欄が低いので、オペレーターなどのラベルの欄より小さい字にする
 	editor.applyFontToAllText(juce::Font(juce::FontOptions(CoreGuiValue::LabelRow::fontSize)));
-	editor.setTextToShowWhenEmpty(placeholder, GuiColor::TextEditor::Text.get().withAlpha(0.4f));
+	m_edit.setPlaceholder(placeholder);
 }
 
 void GuiLabelRow::setup(const NameLabel::Group& group, const juce::String& placeholder, int& tabOrder)
