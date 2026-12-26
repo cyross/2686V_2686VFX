@@ -86,9 +86,11 @@ docs/public/ui/fx/fx_key_assign.png	2686VFX/FX/2686VFX_FX_key-assign-custom.png	
 # 画面の部品
 docs/public/ui/parts/tab_area.png	2686V/OPNA/2686V_OPNA_whole.png	0,31,1780,889
 docs/public/ui/parts/tabs.png	2686V/2686V.png	0,0,1326,30
-docs/public/ui/parts/buttons.png	2686V/2686V.png	1325,0,455,31
+docs/public/ui/parts/buttons.png	2686V/2686V.png	1400,0,380,31
 docs/public/ui/parts/preview_buttons.png	2686V/2686V.png	0,887,182,27
-docs/public/ui/parts/on_off.png	2686V/WT/2686V_WT_whole.png	10,246,292,20
+docs/public/ui/parts/on_off.png	Common/FX/エフェクト/トレモロ/Common_FX_エフェクト_トレモロ_open_enabled.png + Common/FX/エフェクト/トレモロ/Common_FX_エフェクト_トレモロ_open_disabled.png	4,22,150,22
+docs/public/ui/parts/lamp_buttons.png	2686V/WT/2686V_WT_whole.png	10,246,292,20
+docs/public/ui/parts/text_buttons.png	2686V/OPNA/MASK-MML/EDIT/2686V_OPNA_MASK-MML_EDIT_open.png
 docs/public/ui/parts/file_labels.png	2686VFX/FX/メイン/2686VFX_FX_メイン.png	0,0,281,130
 docs/public/ui/parts/settings.png	2686V/SETTINGS/2686V_SETTINGS.png	0,35,1380,386
 docs/public/ui/parts/fx_pane.png	Common/FX/Common_FX.png	0,0,400,268

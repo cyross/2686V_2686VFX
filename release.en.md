@@ -1,4 +1,4 @@
-﻿# Release Histories
+# Release Histories
 
 ## v4.5.0
 
