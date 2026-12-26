@@ -143,7 +143,7 @@ void GuiFx::setup()
 {
     const juce::String code = FxPrKey::prefix;
     int tabOrder = 1;
-    const juce::Colour groupBgColour = GuiColor::FxTab::GroupBg;
+    const GuiColor::Ref groupBgColour = GuiColor::FxTab::GroupBg;
 
     // 「エフェクト」の枠 (4.5.0)。部品は *this へ作ってから、最後に中身へ移す
     fxGroup.setup(*this, FxGuiText::Group::effectGroup);

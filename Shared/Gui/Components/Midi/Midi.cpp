@@ -85,7 +85,7 @@ void GuiComponentMidi::setupFileButtons(juce::Component& parent, int& tabOrder)
     fileSeparator.setupComponent(parent);
 
     const auto setupButton = [&](GuiTextButton& button, const juce::String& title,
-        juce::Colour text, juce::Colour bg, juce::Colour border, std::function<void()> onClick)
+        GuiColor::Ref text, GuiColor::Ref bg, GuiColor::Ref border, std::function<void()> onClick)
     {
         button.setup(GuiTextButton::Config{
             .parent = parent,

@@ -156,7 +156,7 @@ void GuiComponentTapSeq::setupComponent(juce::Component& parent, const juce::Str
     // S.TARGET の段を補正しない段にする。立っているあいだはボタンを赤くして ON と出す
     skipLabel.setup({ .parent = parent, .title = "SKIP", .bgColor = GuiColor::Label::RowBg });
     skip.setup({ .parent = parent, .title = "OFF", .isReset = false });
-    skip.setColour(juce::TextButton::buttonOnColourId, GuiColor::StepValues::Skip.get());
+    GuiColor::bind(skip, juce::TextButton::buttonOnColourId, GuiColor::StepValues::Skip);
     skip.setWantsKeyboardFocus(true);
     skip.setExplicitFocusOrder(++tabOrder);
     skip.onClick = [this] { toggleSkip(); };

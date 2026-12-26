@@ -28,7 +28,7 @@ public:
 		juce::String title;
 		Action action;
 		double value;
-		juce::Colour colour;
+		GuiColor::Ref colour;
 	};
 
 	using Rows = std::vector<std::vector<Spec>>;

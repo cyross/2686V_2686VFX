@@ -106,7 +106,7 @@ GuiCopyHistory::GuiCopyHistory(const GuiContext& context) :
 
 	list.setModel(this);
 	list.setRowHeight(rowHeight);
-	list.setColour(juce::ListBox::backgroundColourId, GuiColor::Edit::DialogBg);
+	GuiColor::bind(list, juce::ListBox::backgroundColourId, GuiColor::Edit::DialogBg);
 	addAndMakeVisible(list);
 
 	closeBtn.setup({ .parent = *this, .title = Text::close() });

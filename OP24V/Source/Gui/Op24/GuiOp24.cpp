@@ -3194,7 +3194,7 @@ void GuiOp24::updateOpGraph(int opIndex)
         const float peak = alInUse ? juce::jlimit(0.0f, 1.0f, GuiGraphValues::value(apvts, code + CPK::Fm::al)) : 1.0f;
 
         std::vector<GuiEnvelopeGraph::PhaseDef> phases;
-        juce::Colour color = GuiColor::FmEnvGraph::Fill;
+        GuiColor::Ref color = GuiColor::FmEnvGraph::Fill;
         int targetIdx = (int)CurveParams::Target::AmpEnv; // または RegValue
 
         float currentTotalWidth = 0.0f;
@@ -3295,7 +3295,7 @@ void GuiOp24::updateOpGraph(int opIndex)
                 .widthPx = rateToWidth(rrVal, rrMax),
                 .startLevel = releaseStartLevel * tlScale,
                 .endLevel = 0.0f,
-                .color = d2rVal > 0.0f ? GuiColor::FmEnvGraph::Release.get() : color,
+                .color = d2rVal > 0.0f ? GuiColor::Ref(GuiColor::FmEnvGraph::Release) : color,
                 .curveFunc = getCurveFunc(posIdx, targetIdx, (int)CurveParams::TargetAmpEnv::Rr),
                 .moveToStart = true,
                 .startXOffsetPx = noteOffPositionX,

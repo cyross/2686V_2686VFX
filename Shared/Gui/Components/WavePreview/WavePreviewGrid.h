@@ -24,7 +24,7 @@ class GuiWavePreviewGrid : public juce::Component, public GuiBaseComponent, publ
     std::vector<std::vector<float>> m_mins;
     std::vector<std::vector<float>> m_maxs;
 
-    juce::Colour m_lineColour = GuiColor::WavePreview::WaveMemory;
+    GuiColor::Ref m_lineColour = GuiColor::WavePreview::WaveMemory;
 
     int m_selected = -1;
 
@@ -61,7 +61,7 @@ public:
     // 1 つぶんの高さ。GuiWavePreview と同じ。
     static inline constexpr int cellHeight = GuiWavePreview::defaultHeight;
 
-    void setup(juce::Component& parent, juce::Colour lineColour, int slotCount, int columnCount = 3);
+    void setup(juce::Component& parent, GuiColor::Ref lineColour, int slotCount, int columnCount = 3);
 
     // 1 つぶんの波形を差し替える。空を渡すと「データ無し」になる。
     void setPoints(int slot, const std::vector<float>& points);

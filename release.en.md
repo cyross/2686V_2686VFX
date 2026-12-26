@@ -56,6 +56,8 @@
   - `red`, `blue`, `green`, `yellow`, `pink` and `purple`, each with a vivid version such as `vivid_red`
   - `high_contrast`, `monochrome`, and `mono`, which has stronger light and dark than `monochrome`
   - Files you have edited are never overwritten. Untouched ones are remade when a new version changes the colours (so is `init_colors`)
+- **Changing colours now also updates the tabs you have already opened**
+  - When colour setting files were loaded one after another, the buttons, category titles, frames and so on of tabs opened earlier kept the colours they were opened with. Every plugin
 - **Added an Alpha (opacity) slider to the colour editor**. Colours written without alpha (6 digits) are read as opaque (`FF`). Every plugin
 - **Toggles are now ON/OFF switches instead of check boxes**. The knob is on the left for ON and on the right for OFF. The colours are `ToggleButton.Track`, `ToggleButton.Knob` and `ToggleButton.Edge` (the rim) in COLORS. Every plugin
   - Buttons that pick one of several, such as the graph buttons (AMP, PITCH and so on) and ROUTING / FEEDBACK in the algorithm matrix, are now square buttons that light up as a whole

@@ -120,6 +120,11 @@ class GuiNameLabelEdit : public juce::Component, private juce::ChangeListener
 	// 欄に焦点があるか。あるあいだだけ、画面のどこかが押されるのを見張る
 	bool m_editing = false;
 
+	// 空のときに薄く出す字。色は欄の側へ写るので、色が変わったら写し直す
+	juce::String m_placeholder;
+	void applyPlaceholder();
+	GuiColor::Refresher m_colourRefresher{ [this] { applyPlaceholder(); } };
+
 	void focusChanged(bool gained);
 	bool clickedOutside() const;
 
@@ -144,6 +149,8 @@ public:
 	void refresh();
 
 	juce::TextEditor& editor() { return m_editor; }
+
+	void setPlaceholder(const juce::String& text);
 
 	void resized() override;
 

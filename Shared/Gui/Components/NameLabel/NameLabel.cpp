@@ -220,6 +220,18 @@ GuiNameLabelEdit::~GuiNameLabelEdit()
 	ctx.audioProcessor.nameLabels.removeChangeListener(this);
 }
 
+void GuiNameLabelEdit::applyPlaceholder()
+{
+	m_editor.setTextToShowWhenEmpty(m_placeholder, GuiColor::TextEditor::Text.get().withAlpha(0.4f));
+	m_editor.repaint();
+}
+
+void GuiNameLabelEdit::setPlaceholder(const juce::String& text)
+{
+	m_placeholder = text;
+	applyPlaceholder();
+}
+
 void GuiNameLabelEdit::setup(juce::Component& parent, const NameLabel::Group& group, bool showNumber, int& tabOrder)
 {
 	parent.addAndMakeVisible(*this);
@@ -237,7 +249,7 @@ void GuiNameLabelEdit::setup(juce::Component& parent, const NameLabel::Group& gr
 	m_editor.setJustification(juce::Justification::centredLeft);
 	m_editor.setInputRestrictions(NameLabel::maxLength);
 	m_editor.setSelectAllWhenFocused(true);
-	m_editor.setTextToShowWhenEmpty(I18n::pick(u8"ラベル", u8"Label"), GuiColor::TextEditor::Text.get().withAlpha(0.4f));
+	setPlaceholder(I18n::pick(u8"ラベル", u8"Label"));
 	m_editor.setWantsKeyboardFocus(true);
 	m_editor.setExplicitFocusOrder(++tabOrder);
 

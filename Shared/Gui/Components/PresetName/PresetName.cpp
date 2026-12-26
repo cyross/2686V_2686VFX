@@ -12,7 +12,7 @@ void GuiComponentPresetName::setupComponent(juce::Component& parent, int& tabOrd
     presetNameLabel.setFont(
         juce::Font(juce::FontOptions(18.0f))
     );
-    presetNameLabel.setColour(juce::Label::backgroundColourId, GuiColor::PresetName::Bg);
+    GuiColor::bind(presetNameLabel, juce::Label::backgroundColourId, GuiColor::PresetName::Bg);
 
     parent.addAndMakeVisible(channelLabel);
     channelLabel.setup(NameLabel::channel(code), I18n::pick(u8"チャンネルラベル", u8"Channel label"), tabOrder);

@@ -257,7 +257,7 @@ void GuiAdpcm::setup()
 
     samplePreview.setup(mainGroup.contentCanvas, GuiColor::WavePreview::AudioFile);
     fileNameLabel.setJustificationType(juce::Justification::centredLeft);
-    fileNameLabel.setColour(juce::Label::outlineColourId, GuiColor::FileLabel::Outline);
+    GuiColor::bind(fileNameLabel, juce::Label::outlineColourId, GuiColor::FileLabel::Outline);
 
     // 音声ファイルのアンロード
     clearButton.setup({ .parent = mainGroup.contentCanvas, .title = AdpcmGuiText::File::clear, .textColor = GuiColor::Button::ClearText, .bgColor = GuiColor::Button::ClearBg, .isReset = false });

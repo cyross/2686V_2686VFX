@@ -2,6 +2,9 @@
 
 #include "./GuiColorJuceNames.h"
 
+#include <algorithm>
+#include <unordered_map>
+
 namespace GuiColor
 {
 	std::map<juce::String, Entry*>& registry()
@@ -65,6 +68,71 @@ namespace GuiColor
 		for (auto& kv : registry()) kv.second->reset();
 
 		changeBroadcaster().sendChangeMessage();
+	}
+
+	namespace
+	{
+		// bind で写した色の控え
+		class Bindings : private juce::ChangeListener, private juce::ComponentListener
+		{
+			std::unordered_map<juce::Component*, std::vector<std::pair<int, Ref>>> m_table;
+
+			static void write(juce::Component& component, int colourId, juce::Colour colour)
+			{
+				component.setColour(colourId, colour);
+
+				// 入力済みの文字は、打ったときの色を文字の側が持っている
+				if (auto* editor = dynamic_cast<juce::TextEditor*>(&component); editor != nullptr && colourId == juce::TextEditor::textColourId)
+					editor->applyColourToAllText(colour, false);
+			}
+
+			void changeListenerCallback(juce::ChangeBroadcaster*) override
+			{
+				std::vector<juce::Component*> components;
+				components.reserve(m_table.size());
+
+				for (const auto& kv : m_table) components.push_back(kv.first);
+
+				// 写した先で部品が作り直されることがあるので、表を直に回さず、まだ居るかを毎回見る
+				for (auto* component : components)
+				{
+					const auto it = m_table.find(component);
+
+					if (it == m_table.end()) continue;
+
+					const auto colours = it->second;
+
+					for (const auto& [id, colour] : colours) write(*component, id, colour);
+				}
+			}
+
+			void componentBeingDeleted(juce::Component& component) override { m_table.erase(&component); }
+		public:
+			Bindings() { changeBroadcaster().addChangeListener(this); }
+			~Bindings() override { changeBroadcaster().removeChangeListener(this); }
+
+			void set(juce::Component& component, int colourId, const Ref& colour)
+			{
+				auto [it, added] = m_table.try_emplace(&component);
+
+				if (added) component.addComponentListener(this);
+
+				auto& colours = it->second;
+				const auto held = std::find_if(colours.begin(), colours.end(), [colourId](const auto& c) { return c.first == colourId; });
+
+				if (held != colours.end()) held->second = colour;
+				else colours.push_back({ colourId, colour });
+
+				write(component, colourId, colour);
+			}
+		};
+	}
+
+	void bind(juce::Component& component, int colourId, const Ref& colour)
+	{
+		static Bindings bindings;
+
+		bindings.set(component, colourId, colour);
 	}
 
 	Refresher::Refresher(std::function<void()> apply) : m_apply(std::move(apply))

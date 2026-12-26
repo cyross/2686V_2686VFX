@@ -20,7 +20,7 @@ namespace
         {
             title.setText(EditorGuiText::GenWave::frame, juce::dontSendNotification);
             title.setJustificationType(juce::Justification::centredRight);
-            title.setColour(juce::Label::textColourId, GuiColor::GenWave::SeekText);
+            GuiColor::bind(title, juce::Label::textColourId, GuiColor::GenWave::SeekText);
             addAndMakeVisible(title);
 
             editor.setText(juce::String(current), juce::dontSendNotification);
@@ -32,7 +32,7 @@ namespace
             addAndMakeVisible(editor);
 
             total.setText("/ " + juce::String(count), juce::dontSendNotification);
-            total.setColour(juce::Label::textColourId, GuiColor::GenWave::SeekText);
+            GuiColor::bind(total, juce::Label::textColourId, GuiColor::GenWave::SeekText);
             addAndMakeVisible(total);
 
             setSize(titleWidth + editorWidth + totalWidth + gap * 2, rowHeight);

@@ -1879,7 +1879,7 @@ void GuiOpl::updateOpGraph(int opIndex)
         float tlScale = 1.0f - (tlVal / tlMax); // TL=127で無音
 
         std::vector<GuiEnvelopeGraph::PhaseDef> phases;
-        juce::Colour color = GuiColor::FmEnvGraph::Fill;
+        GuiColor::Ref color = GuiColor::FmEnvGraph::Fill;
         int targetIdx = (int)CurveParams::Target::AmpEnv; // または RegValue
 
         float currentTotalWidth = 0.0f;
