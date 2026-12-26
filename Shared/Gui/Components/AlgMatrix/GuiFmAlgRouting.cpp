@@ -512,7 +512,7 @@ GuiFmAlgMatrix::GuiFmAlgMatrix(const GuiContext& context, int ops)
     for (auto* sw : { &routingSw, &feedbackSw })
     {
         sw->setup({ .parent = *this, .title = (sw == &routingSw) ? "ROUTING" : "FEEDBACK",
-            .font = juce::Font(juce::FontOptions(11.0f)) });
+            .font = juce::Font(juce::FontOptions(11.0f)), .isRadio = true });
         sw->setRadioGroupId(1, juce::dontSendNotification);
         sw->onClick = [this] { repaint(); };
     }

@@ -29,8 +29,6 @@ file(GLOB_RECURSE ALL_SOURCES CONFIGURE_DEPENDS
 )
 
 set(CONST_FILES
-    "Source/Core/Const/ConstMmlKeys.h"
-    "Source/Core/Const/ConstMmlValues.h"
 )
 
 set(SYNTH_FILES
@@ -58,8 +56,6 @@ set(PROCESSOR_FILES
 )
 
 set(EDITOR_FILES
-    "Source/Core/Editor/EditorGuiText.h"
-    "Source/Core/Editor/EditorGuiValues.h"
     "Source/Core/Editor/PluginEditor.h"
     "Source/Core/Editor/PluginEditor.cpp"
 )
@@ -95,16 +91,11 @@ set(FX_PROCESSOR_FILES
 )
 
 set(OPNA_GUI_FILES
-    "Source/Gui/Opna/GuiOpnaText.h"
-    "Source/Gui/Opna/GuiOpnaValues.h"
     "Source/Gui/Opna/GuiOpna.h"
     "Source/Gui/Opna/GuiOpna.cpp"
-    "Source/Gui/Opna/ProcessorOpnValues.h"
 )
 
 set(SSG_GUI_FILES
-    "Source/Gui/Ssg/GuiSsgText.h"
-    "Source/Gui/Ssg/GuiSsgValues.h"
     "Source/Gui/Ssg/GuiSsg.h"
     "Source/Gui/Ssg/GuiSsg.cpp"
 )
@@ -112,8 +103,6 @@ set(SSG_GUI_FILES
 set(RHYTHM_GUI_FILES
     "Source/Gui/Rhythm/GuiRhythmHelpers.h"
     "Source/Gui/Rhythm/GuiRhythmHelpers.cpp"
-    "Source/Gui/Rhythm/GuiRhythmText.h"
-    "Source/Gui/Rhythm/GuiRhythmValues.h"
     "Source/Gui/Rhythm/GuiRhythm.h"
     "Source/Gui/Rhythm/GuiRhythm.cpp"
 )
@@ -121,22 +110,16 @@ set(RHYTHM_GUI_FILES
 set(ADPCM_GUI_FILES
     "Source/Gui/Adpcm/GuiAdpcmHelpers.h"
     "Source/Gui/Adpcm/GuiAdpcmHelpers.cpp"
-    "Source/Gui/Adpcm/GuiAdpcmText.h"
-    "Source/Gui/Adpcm/GuiAdpcmValues.h"
     "Source/Gui/Adpcm/GuiAdpcm.h"
     "Source/Gui/Adpcm/GuiAdpcm.cpp"
 )
 
 set(FX_GUI_FILES
-    "Source/Gui/Fx/GuiFxText.h"
-    "Source/Gui/Fx/GuiFxValues.h"
     "Source/Gui/Fx/GuiFx.h"
     "Source/Gui/Fx/GuiFx.cpp"
 )
 
 set(PRESET_GUI_FILES
-    "Source/Gui/Preset/GuiPresetText.h"
-    "Source/Gui/Preset/GuiPresetValues.h"
     "Source/Gui/Preset/PresetKeys.h"
     "Source/Gui/Preset/PresetValues.h"
     "Source/Gui/Preset/GuiPreset.h"
@@ -146,8 +129,6 @@ set(PRESET_GUI_FILES
 set(SETTINGS_GUI_FILES
     "Source/Gui/Settings/GuiSettingsHelpers.h"
     "Source/Gui/Settings/GuiSettingsHelpers.cpp"
-    "Source/Gui/Settings/GuiSettingsText.h"
-    "Source/Gui/Settings/GuiSettingsValues.h"
     "Source/Gui/Settings/SettingsKeys.h"
     "Source/Gui/Settings/SettingsValues.h"
     "Source/Gui/Settings/GuiSettings.h"
@@ -157,15 +138,9 @@ set(SETTINGS_GUI_FILES
 set(COLORS_GUI_FILES
     "Source/Gui/Colors/GuiColors.h"
     "Source/Gui/Colors/GuiColors.cpp"
-    "Source/Gui/Colors/GuiColorsText.h"
-    "Source/Gui/Colors/GuiColorsValues.h"
-    "Source/Gui/Colors/RetroPalette.h"
-    "Source/Gui/Colors/RetroPalette.cpp"
 )
 
 set(ABOUT_GUI_FILES
-    "Source/Gui/About/GuiAboutText.h"
-    "Source/Gui/About/GuiAboutValues.h"
     "Source/Gui/About/GuiAbout.h"
     "Source/Gui/About/GuiAbout.cpp"
 )

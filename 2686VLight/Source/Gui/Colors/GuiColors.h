@@ -9,8 +9,8 @@
 #include "Shared/Core/Gui/GuiContext.h"
 #include "Shared/Core/Gui/GuiColor.h"
 
-#include "./GuiColorsText.h"
-#include "./GuiColorsValues.h"
+#include "Shared/Gui/Const/GuiColorsText.h"
+#include "Shared/Gui/Const/GuiColorsValues.h"
 
 // ============================================================================
 // COLORS タブ

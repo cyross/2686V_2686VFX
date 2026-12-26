@@ -3,7 +3,7 @@
 #include <JuceHeader.h>
 #include <vector>
 #include "Shared/Core/Gui/GuiValues.h"
-#include "./GuiRhythmValues.h"
+#include "Shared/Gui/Const/GuiRhythmValues.h"
 
 struct RowConfigRhythmPadPcmFile {
     juce::Rectangle<int>& rect;

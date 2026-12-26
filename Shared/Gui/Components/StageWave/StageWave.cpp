@@ -326,24 +326,6 @@ void GuiStageWave::applyColours()
 		label->setColour(juce::Label::textColourId, RowText);
 	}
 
-	for (auto* box : { &fpsBox, &drawStyleBox, &tempoPresetBox, &beatNoteBox, &barsBox, &intervalControls.division, &lengthControls.division })
-	{
-		box->setColour(juce::ComboBox::backgroundColourId, WindowControlBg);
-		box->setColour(juce::ComboBox::textColourId, WindowControlText);
-		box->setColour(juce::ComboBox::outlineColourId, WindowControlOutline);
-		box->setColour(juce::ComboBox::arrowColourId, WindowControlText);
-	}
-
-	for (auto* slider : { &keySlider, &tempoSlider, &beatCountSlider })
-	{
-		slider->setColour(juce::Slider::textBoxBackgroundColourId, WindowControlBg);
-		slider->setColour(juce::Slider::textBoxTextColourId, WindowControlText);
-		slider->setColour(juce::Slider::textBoxOutlineColourId, WindowControlOutline);
-		slider->setColour(juce::Slider::backgroundColourId, WindowControlBg);
-		slider->setColour(juce::Slider::trackColourId, WindowControlAccent);
-		slider->setColour(juce::Slider::thumbColourId, WindowControlAccent);
-	}
-
 	std::vector<juce::ToggleButton*> toggles{ &followDawToggle, &releaseTailToggle,
 		&intervalControls.triplet, &intervalControls.dotted, &lengthControls.triplet, &lengthControls.dotted };
 

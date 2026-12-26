@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "Shared/Core/Gui/GuiGroupFolds.h"
-#include "../../Core/Editor/EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "./GuiSettings.h"
 
 #include "../../Core/Editor/PluginEditor.h"
@@ -16,8 +16,8 @@
 
 #include "Shared/Core/Gui/GuiI18n.h"
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiSettingsValues.h"
-#include "./GuiSettingsText.h"
+#include "Shared/Gui/Const/GuiSettingsValues.h"
+#include "Shared/Gui/Const/GuiSettingsText.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "./GuiSettingsHelpers.h"
 #include "../../Core/Gui/GuiPluginContext.h"

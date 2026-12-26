@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "Shared/Core/Gui/GuiGroupFolds.h"
-#include "../../Core/Editor/EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "Shared/Gui/Components/GenWave/GenWaveRender.h"
 #include "./GuiSettings.h"
 
@@ -17,8 +17,8 @@
 
 #include "Shared/Core/Gui/GuiI18n.h"
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiSettingsValues.h"
-#include "./GuiSettingsText.h"
+#include "Shared/Gui/Const/GuiSettingsValues.h"
+#include "Shared/Gui/Const/GuiSettingsText.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "./GuiSettingsHelpers.h"
 #include "../../Core/Gui/GuiPluginContext.h"
@@ -817,7 +817,7 @@ void GuiSettings::setup()
     // FM のレート (RR 0・1 と実効レート 60 以上) と DT / DT1 を実機の値にする (4.5.0)。
     // 鳴りが変わるので既定は切。次に鍵を押したときから効く
     fmHwToggle.setup({ .parent = mainGroup.contentCanvas, .title = SettingsGuiText::fmHwValues, .font = toggleFont, .isReset = false });
-    fmHwToggle.setTooltip(SettingsGuiText::fmHwValuesTooltip);
+    fmHwToggle.setTooltip(SettingsGuiText::fmHwValuesTooltipOp24);
     fmHwToggle.setToggleState(pluginOf(ctx).fmHwValues, juce::dontSendNotification);
     fmHwToggle.setWantsKeyboardFocus(true);
     fmHwToggle.setExplicitFocusOrder(++tabOrder);

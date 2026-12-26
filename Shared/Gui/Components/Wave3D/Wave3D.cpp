@@ -229,15 +229,7 @@ void GuiWave3D::updateButtons()
 
 	sourceBox.setSelectedId((int)m_source + 1, juce::dontSendNotification);
 	sourceBox.setVisible(m_mode == Mode::wavetable);
-	modeBox.setColour(juce::ComboBox::backgroundColourId, GuiColor::GenWave::WindowControlBg);
-	modeBox.setColour(juce::ComboBox::textColourId, GuiColor::GenWave::WindowControlText);
-	modeBox.setColour(juce::ComboBox::outlineColourId, GuiColor::GenWave::WindowControlOutline);
-	modeBox.setColour(juce::ComboBox::arrowColourId, GuiColor::GenWave::WindowControlText);
 
-	sourceBox.setColour(juce::ComboBox::backgroundColourId, GuiColor::GenWave::WindowControlBg);
-	sourceBox.setColour(juce::ComboBox::textColourId, GuiColor::GenWave::WindowControlText);
-	sourceBox.setColour(juce::ComboBox::outlineColourId, GuiColor::GenWave::WindowControlOutline);
-	sourceBox.setColour(juce::ComboBox::arrowColourId, GuiColor::GenWave::WindowControlText);
 
 	pauseBtn.setButtonText(m_paused ? EditorGuiText::Wave3D::resume : EditorGuiText::Wave3D::pause);
 	pauseBtn.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);

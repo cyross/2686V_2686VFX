@@ -2,7 +2,7 @@
 
 #include <JuceHeader.h>
 #include <vector>
-#include "./GuiSettingsValues.h"
+#include "Shared/Gui/Const/GuiSettingsValues.h"
 
 struct RowConfigSettingsIo {
     juce::Rectangle<int>& rect;

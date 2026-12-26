@@ -4,6 +4,7 @@
 
 #include "Shared/Core/Editor/EditorGenWaveText.h"
 #include "Shared/Core/Gui/GuiColor.h"
+#include "Shared/Core/Gui/GuiMenu.h"
 
 namespace
 {
@@ -439,28 +440,15 @@ void GenWavePlayer::draw(juce::Graphics& g, juce::Rectangle<int> area,
 
 void GenWavePlayer::drawZoom(juce::Graphics& g, juce::Rectangle<int> box) const
 {
-    g.setColour(GuiColor::GenWave::CycleBg);
-    g.fillRect(box);
-    g.setColour(GuiColor::GenWave::Border);
-    g.drawRect(box, 1);
+    // 部品は置いていないが、ほかのコンボボックスと同じ絵にする
+    GuiComboLF::drawFace(g, box.toFloat(), GuiColor::ComboBox::Bg, GuiColor::ComboBox::Border, GuiColor::ComboBox::Arrow);
 
-    // x1 以外なら目立たせる
-    g.setColour(GuiZoom::nearestIndex(m_zoom) != GuiZoom::nearestIndex(GuiZoom::initial) ? GuiColor::GenWave::Progress.get()
-                                                                                         : GuiColor::GenWave::ControlIcon.get());
-    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-    g.drawText(GuiZoom::label(m_zoom),
-        box.withTrimmedRight(10), juce::Justification::centred, false);
+    // x1 以外なら太字で目立たせる
+    const bool changed = GuiZoom::nearestIndex(m_zoom) != GuiZoom::nearestIndex(GuiZoom::initial);
 
-    // 選択肢があることを示す小さな ▼
-    const auto mark = box.withTrimmedLeft(box.getWidth() - 12).toFloat().withSizeKeepingCentre(6.0f, 4.0f);
-
-    juce::Path down;
-
-    down.addTriangle(mark.getX(), mark.getY(), mark.getRight(), mark.getY(),
-        mark.getCentreX(), mark.getBottom());
-
-    g.setColour(GuiColor::GenWave::ControlIcon);
-    g.fillPath(down);
+    g.setColour(GuiColor::ComboBox::Text);
+    g.setFont(juce::FontOptions(11.0f, changed ? juce::Font::bold : juce::Font::plain));
+    g.drawText(GuiZoom::label(m_zoom), box.withTrimmedRight(12), juce::Justification::centred, false);
 }
 
 // ----------------------------------------------------------------------------
@@ -578,7 +566,10 @@ void GenWavePlayer::showZoomMenu(juce::Component& owner, juce::Rectangle<int> ar
 void GenWavePlayer::showZoomMenuAt(juce::Component& owner, juce::Rectangle<int> box,
     float current, std::function<void(float)> apply)
 {
+    juce::SharedResourcePointer<GuiComboLF> look;
     juce::PopupMenu menu;
+
+    menu.setLookAndFeel(&look.getObject());
 
     // 項目の番号は選択肢の番号 + 1 (0 は「選ばずに閉じた」)
     const int currentIndex = GuiZoom::nearestIndex(current);

@@ -262,7 +262,9 @@ private:
 
     juce::TextEditor keyword;
     juce::ComboBox categoryFilter;
+    GuiComboSkin categoryFilterSkin{ categoryFilter };
     juce::ComboBox formatFilter;
+    GuiComboSkin formatFilterSkin{ formatFilter };
     juce::TextButton folderBtn;
     juce::TextButton newFolderBtn;
     juce::TextButton deleteFolderBtn;
@@ -281,15 +283,18 @@ private:
     // ---- 作り方・見せ方の行 (4.4.1)。値はプロセッサ (browserBpm など) が持つ
     juce::Label tempoLabel;
     juce::Slider tempoSlider;
+    GuiSliderSkin tempoSliderSkin{ tempoSlider };
     GuiSwitchToggle followDawToggle;
 
     juce::Label barsLabel;
     juce::ComboBox barsBox;
+    GuiComboSkin barsBoxSkin{ barsBox };
 
     struct NoteControls
     {
         juce::Label label;
         juce::ComboBox division;
+        GuiComboSkin divisionSkin{ division };
         GuiSwitchToggle triplet;
         GuiSwitchToggle dotted;
     };
@@ -299,24 +304,31 @@ private:
 
     juce::Label keyLabel;
     juce::Slider keySlider;
+    GuiSliderSkin keySliderSkin{ keySlider };
 
     juce::Label cyclesLabel;
     juce::ComboBox cyclesBox;
+    GuiComboSkin cyclesBoxSkin{ cyclesBox };
 
     juce::Label zoomLabel;
     juce::ComboBox zoomBox;
+    GuiComboSkin zoomBoxSkin{ zoomBox };
 
     juce::Label fpsLabel;
     juce::ComboBox fpsBox;
+    GuiComboSkin fpsBoxSkin{ fpsBox };
 
     // 描画 (2D / ウォーターフォール / 3D オシロ。4.5.0)
     juce::Label drawStyleLabel;
     juce::ComboBox drawStyleBox;
+    GuiComboSkin drawStyleBoxSkin{ drawStyleBox };
 
     // 行の高さ (4.5.0)。選択肢と、数値の入力
     juce::Label rowHeightLabel;
     juce::ComboBox rowHeightBox;
+    GuiComboSkin rowHeightBoxSkin{ rowHeightBox };
     juce::Slider rowHeightSlider;
+    GuiSliderSkin rowHeightSliderSkin{ rowHeightSlider };
 
     // 3D の段を作る道具 (行で使い回す)
     Wave3DRowMaker m_rowMaker;

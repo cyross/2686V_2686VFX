@@ -2,9 +2,9 @@
 #include "../../Core/Const/ConstPlugin.h"
 
 #include "Shared/Core/Const/ConstGlobal.h"
-#include "./GuiAboutValues.h"
-#include "./GuiAboutText.h"
-#include "../../Core/Editor/EditorGuiValues.h"
+#include "Shared/Gui/Const/GuiAboutValues.h"
+#include "Shared/Gui/Const/GuiAboutText.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 
 void GuiAbout::setup()
 {

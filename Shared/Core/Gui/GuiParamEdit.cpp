@@ -1137,7 +1137,10 @@ namespace ParamEdit
 			const bool canCopyDialog = has && unitHead(target.unit) == GuiOpCopyDialog::head
 				&& GuiOpCopyDialog::available(ctx, target.channel);
 
+			juce::SharedResourcePointer<GuiMenuLF> look;
 			juce::PopupMenu menu;
+
+			menu.setLookAndFeel(&look.getObject());
 
 			menu.addItem(1, Text::cut(), has);
 			menu.addItem(2, Text::copy(), has);

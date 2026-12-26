@@ -1,4 +1,4 @@
-﻿#include "../../Core/Editor/EditorGuiValues.h"
+﻿#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "./GuiAdpcmPlus.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -25,8 +25,8 @@ namespace
 #include "Shared/Processor/AdpcmPlus/ProcessorAdpcmPlusValues.h"
 
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiAdpcmPlusValues.h"
-#include "./GuiAdpcmPlusText.h"
+#include "Shared/Gui/Const/GuiAdpcmPlusValues.h"
+#include "Shared/Gui/Const/GuiAdpcmPlusText.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "../Adpcm/GuiAdpcmHelpers.h"
 #include "../../Core/Gui/GuiPluginContext.h"
@@ -979,22 +979,22 @@ void GuiAdpcmPlus::setupGraph()
     // 4.0.0: 横方向の拡大 (x1〜x32、ホイール、右ボタンで送る)
     graph.setZoomable(true);
 
-    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false });
+    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnAmp.setToggleState(true, juce::dontSendNotification); // デフォルトON
     graphBtnAmp.onClick = [this] { setGraphMode(GraphMode::Amp); };
 
-    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false });
+    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnPitch.onClick = [this] { setGraphMode(GraphMode::Pitch); };
 
 
-    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false });
+    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsg256.onClick = [this] { setGraphMode(GraphMode::SsgSw256); };
 
-    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false });
+    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsgP256.onClick = [this] { setGraphMode(GraphMode::SsgSwP256); };
 
     // PARAM ENV[256] (4.3.0)。鳴っている位置も出す
-    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false });
+    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnParam.onClick = [this] { setGraphMode(GraphMode::ParamEnv256); };
 
     auto repaintGraph = [this]() {

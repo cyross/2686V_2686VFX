@@ -29,6 +29,9 @@ public:
 
     // value を step の刻みへそろえ、[lo, hi] へ収める。step が 0 か範囲より粗ければそのまま
     static double align(double value, double step, double lo, double hi);
+
+private:
+    GuiSliderSkin skin{ *this };
 };
 
 class GuiEnvelopeGraph : public juce::Component, public juce::SettableTooltipClient, private juce::ScrollBar::Listener, private juce::Timer
@@ -301,6 +304,7 @@ private:
     GuiZoomSlider zoomSlider;
     // 選択肢 (GuiZoom::choices)。つまみで選択肢に無い値にしたときは、その値を字で出す
     juce::ComboBox zoomBox;
+    GuiComboSkin zoomBoxSkin{ zoomBox };
 
     // 絵を描く場所 (拡大のつまみの分を除いたもの)
     juce::Rectangle<int> graphBounds() const;

@@ -24,7 +24,7 @@
 #include "Shared/Gui/Components/Quality/QualityPcm.h"
 #include "Shared/Gui/Components/Quality/QualityDac.h"
 #include "Shared/Core/Gui/GuiContext.h"
-#include "./GuiFxText.h"
+#include "./GuiFxModText.h"
 #include "../../Effect/Fx/Fx.h"
 #include "Shared/Gui/Components/FileLabel/FileLabel.h"
 #include "Shared/Gui/Components/Separator/NormalSeparator.h"

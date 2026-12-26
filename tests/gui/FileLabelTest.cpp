@@ -17,6 +17,7 @@
 #include "Core/Editor/PluginEditor.h"
 #include "Gui/Fx/GuiFx.h"
 #include "Shared/Core/Gui/GuiColorFile.h"
+#include "Shared/Core/Gui/GuiColorTheme.h"
 #include "Shared/Core/Io/IoFxOrder.h"
 #include "Shared/Gui/Components/FileLabel/FileLabel.h"
 #include "./EditorTestAccess.h"
@@ -453,8 +454,9 @@ TEST_CASE("起動時の色: 無ければ作り、あれば読む。環境設定�
 
 	// テストや道具から作ったときは、ユーザーのフォルダーへ触らない
 	file.deleteFile();
-	GuiColorFile::applyOnce(juce::AudioProcessor::wrapperType_Undefined, env.dir, settings);
+	GuiColorFile::applyOnce(juce::AudioProcessor::wrapperType_Undefined, env.dir, settings, env.dir.getFullPathName());
 	CHECK_FALSE(file.existsAsFile());
+	CHECK(env.dir.findChildFiles(juce::File::findFiles, false, "*.ccolor.json").isEmpty());
 }
 
 TEST_CASE("ボタン・タブ・区分名の地はパステル調で、オフブラックの文字が読める")
@@ -516,5 +518,252 @@ TEST_CASE("ON/OFF ボタンの文字は、どこでも「...」に省かれな�
 		const float room = (float)toggle->getWidth() - GuiToggleSwitch::width - 4.0f - 4.0f; // 左の余白と、文字との隙間
 
 		CHECK(toggle->getTextWidth() * 0.7f <= room);
+	}
+}
+
+TEST_CASE("色の値: Alpha の無い 6 桁は不透明 (0xFF)、8 桁は Alpha ごと読む")
+{
+	CHECK(GuiColorFile::parseColour("112233") == juce::Colour(0xff112233));
+	CHECK(GuiColorFile::parseColour("80112233") == juce::Colour(0x80112233));
+	CHECK(GuiColorFile::parseColour("00000000").isTransparent());
+	CHECK(GuiColor::Palette::OffBlack.defaultColour() == juce::Colour(0xff010405));
+	CHECK(GuiColor::GenWave::StageOpenBg.defaultColour() == juce::Colour(0xffa8a8ff));
+}
+
+TEST_CASE("色のひな形: 21 種を書き、手を付けたファイルは残し、付けていないものだけ書き直す")
+{
+	const auto dir = juce::File::createTempFile("themes");
+
+	dir.createDirectory();
+	GuiColorFile::writeThemes(dir);
+
+	for (const auto* name : { "default_colors", "vivid", "win95_sys", "win11_sys", "mac_sys", "web", "red", "blue", "green", "yellow", "pink", "purple",
+		"vivid_red", "vivid_blue", "vivid_green", "vivid_yellow", "vivid_pink", "vivid_purple", "high_contrast", "monochrome", "mono" })
+	{
+		INFO(name);
+		CHECK(GuiColorFile::isUntouched(dir.getChildFile(juce::String(name) + ".ccolor.json")));
+	}
+
+	CHECK(dir.getNumberOfChildFiles(juce::File::findFiles) == 21);
+
+	// 当てて戻すと既定の色。元になる色を変えても、ほかの色の既定値は変わらない
+	const auto before = GuiColor::TextButton::Text.defaultColour();
+
+	CHECK(GuiColorFile::apply(dir.getChildFile("vivid_red.ccolor.json")));
+	CHECK(GuiColor::Tab::Fm.get() != GuiColor::Tab::Fm.defaultColour());
+	GuiColor::setColour("Palette.OffBlack", juce::Colours::red);
+	CHECK(GuiColor::TextButton::Text.defaultColour() == before);
+	CHECK(GuiColorFile::apply(dir.getChildFile("default_colors.ccolor.json")));
+	for (const auto& [id, entry] : GuiColor::registry()) CHECK(entry->get() == entry->defaultColour());
+	GuiColor::resetAllColours();
+
+	// 直したファイルは残す
+	const auto red = dir.getChildFile("red.ccolor.json");
+	const auto edited = red.loadFileAsString().replace("\"Tab.Fm\": \"", "\"Tab.Fm\": \"ff112233\", \"Old\": \"");
+
+	REQUIRE(edited != red.loadFileAsString());
+	red.replaceWithText(edited);
+
+	// 前の版が書いたままのファイルは、今の色で書き直す
+	const auto blue = dir.getChildFile("blue.ccolor.json");
+
+	GuiColorFile::saveAll(blue, [](const juce::String&, juce::Colour) { return juce::Colours::green; });
+	GuiColorFile::writeThemes(dir);
+	CHECK(red.loadFileAsString() == edited);
+	CHECK(GuiColorFile::parseColour(Io::readValueFrom(blue)["colors"]["Tab.Fm"].toString()) != juce::Colours::green);
+
+	dir.deleteRecursively();
+}
+
+TEST_CASE("色のひな形: 文字と地の対比は、既定より大きく下がらない")
+{
+	const auto ratio = [](juce::Colour text, juce::Colour face, juce::Colour back) {
+		face = back.overlaidWith(face);
+
+		const float a = GuiColorTheme::luminance(face.overlaidWith(text)), b = GuiColorTheme::luminance(face);
+
+		return (juce::jmax(a, b) + 0.05f) / (juce::jmin(a, b) + 0.05f);
+	};
+
+	// 同じ名前で始まる「〜Text」と「〜Bg」の組。無いものは名指し
+	std::vector<std::pair<juce::String, juce::String>> pairs{
+		{ "Label.Text", "Editor.defaultBg" }, { "Label.Text", "Group.Bg" }, { "Label.CategoryText", "Editor.defaultBg" }, { "Slider.Value.Text", "Group.Bg" }, { "ToggleButton.Fg", "Group.Bg" },
+		{ "Group.TitleText", "Group.TitleBgIdle" }, { "Group.TitleText", "Group.TitleBgFoldedHover" }, { "ParamBrowser.Text", "ParamBrowser.PanelBg" }, { "ParamBrowser.LabelText", "ParamBrowser.PanelBg" },
+		{ "ComboBox.Text", "ComboBox.PopupBg" }, { "ComboBox.Arrow", "ComboBox.Bg" }, { "TextButton.Text", "TextButton.BgDown" }, { "PopupMenu.TextDisabled", "PopupMenu.Bg" } };
+
+	for (const auto& [id, entry] : GuiColor::registry())
+	{
+		if (id.endsWith("Bg") && GuiColor::registry().count(id.dropLastCharacters(2) + "Text") > 0) pairs.push_back({ id.dropLastCharacters(2) + "Text", id });
+		if (id.startsWith("Tab.")) pairs.push_back({ "TabBar.TextFront", id });
+		if (id.startsWith("Category.") && id.endsWith("Bg") && !id.contains("Content")) pairs.push_back({ "Category.Text", id });
+		if (id.startsWith("FileButton.") && id.endsWith("Bg")) pairs.push_back({ "FileButton.Text", id });
+	}
+
+	auto& table = GuiColor::registry();
+
+	for (const auto& theme : GuiColorTheme::all())
+	{
+		const auto of = [&](const juce::String& id) { return GuiColorTheme::colourFor(theme, id, table.at(id)->defaultColour()); };
+
+		for (const auto& [text, face] : pairs)
+		{
+			INFO((theme.name + ": " + text + " / " + face).toStdString());
+
+			const float normal = ratio(table.at(text)->defaultColour(), table.at(face)->defaultColour(), GuiColor::Editor::defaultBg.defaultColour());
+
+			CHECK(ratio(of(text), of(face), of("Editor.defaultBg")) >= juce::jmin(4.5f, normal * 0.9f));
+		}
+	}
+}
+
+TEST_CASE("1 つを選ぶボタンは、点くと全面が明るく、消えると全面が暗い")
+{
+	Env env;
+	int count = 0;
+
+	for (auto* toggle : all<GuiToggleButton>(*env.editor))
+	{
+		if (!toggle->isRadio()) continue;
+
+		++count;
+		CHECK(toggle->getButtonText().isNotEmpty());
+	}
+
+	// 2686VFX には、グラフの切り替えもアルゴリズムも無い
+	if (juce::String(JucePlugin_Name) != "2686VFX") CHECK(count > 0);
+
+	for (const bool on : { true, false })
+	{
+		juce::Image image(juce::Image::ARGB, 13, 14, true, juce::SoftwareImageType());
+
+		{
+			juce::Graphics g(image);
+
+			GuiToggleSwitch::drawRadio(g, { 0.0f, 0.0f, 13.0f, 14.0f }, on, 1.0f, false);
+		}
+
+		const auto face = (on ? GuiColor::ToggleButton::Knob : GuiColor::ToggleButton::Track).get();
+
+		CHECK(image.getPixelAt(3, 6) == face);
+		CHECK(image.getPixelAt(9, 6) == face);
+		CHECK(image.getPixelAt(1, 6) == GuiColor::ToggleButton::Edge.get());
+	}
+}
+
+TEST_CASE("標準のテキストボタン: 隣どうしはつながって黒い線で仕切られ、押すと地が暗くなる")
+{
+	Env env;
+	juce::Component parent;
+	GuiContext context(*env.processor, *dynamic_cast<GuiEditorHost*>(env.editor.get()), env.processor->apvts);
+	GuiTextButton a(context), b(context), far(context), coloured(context);
+
+	parent.setSize(400, 40);
+	parent.setVisible(true); // 隠れた親からは、隣の部品を引けない
+	a.setup({ .parent = parent });
+	b.setup({ .parent = parent });
+	far.setup({ .parent = parent });
+	coloured.setup({ .parent = parent, .bgColor = GuiColor::Button::CopyBg });
+
+	CHECK(a.standardFace);
+	CHECK_FALSE(coloured.standardFace);
+
+	// a と b のあいだは 1px、far とは離れている
+	a.setBounds(0, 0, 50, 15);
+	b.setBounds(51, 0, 50, 15);
+	far.setBounds(110, 0, 50, 15);
+	coloured.setBounds(161, 0, 50, 15);
+
+	juce::Image image(juce::Image::ARGB, 400, 40, true, juce::SoftwareImageType());
+
+	const auto paint = [&] {
+		image.clear(image.getBounds());
+		juce::Graphics g(image);
+		parent.paintEntireComponent(g, false);
+	};
+	const auto at = [&](int x, int y) { return image.getPixelAt(x, y).toString().toStdString(); };
+	const auto of = [](juce::Colour c) { return c.toString().toStdString(); };
+
+	paint();
+	CHECK(at(10, 3) == of(GuiColor::TextButton::Bg));
+	CHECK(at(10, 14) == of(GuiColor::TextButton::Border));
+	CHECK(at(50, 7) == of(GuiColor::TextButton::Separator));
+	CHECK(at(49, 0) == of(GuiColor::TextButton::Bg));  // つながった側は丸めない
+	CHECK(image.getPixelAt(0, 0).getAlpha() < 255);    // 端は丸める
+	CHECK(image.getPixelAt(110, 0).getAlpha() < 255);
+	CHECK(image.getPixelAt(159, 0).getAlpha() < 255);  // 色付きのボタンとはつながらない
+
+	a.setToggleState(true, juce::dontSendNotification);
+	paint();
+	CHECK(at(10, 3) == of(GuiColor::TextButton::BgDown));
+}
+
+TEST_CASE("コンボボックスとメニュー: 色の設定どおりに、影を付けずに描く")
+{
+	const auto pixels = [](int w, int h, const std::function<void(juce::Graphics&)>& draw) {
+		juce::Image image(juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
+		{ juce::Graphics g(image); draw(g); }
+		return image;
+	};
+	const auto same = [](juce::Colour a, juce::Colour b) { return a.toString() == b.toString(); };
+
+	juce::ComboBox box;
+	GuiComboSkin skin(box);
+
+	box.setSize(190, 15);
+
+	const auto closed = pixels(190, 15, [&](juce::Graphics& g) { box.getLookAndFeel().drawComboBox(g, 190, 15, false, 0, 0, 0, 0, box); });
+
+	CHECK(same(closed.getPixelAt(90, 7), GuiColor::ComboBox::Bg));
+	CHECK(same(closed.getPixelAt(90, 0), GuiColor::ComboBox::Border));
+	CHECK(same(closed.getPixelAt(90, 14), GuiColor::ComboBox::Border));
+	CHECK(same(closed.getPixelAt(181, 6), GuiColor::ComboBox::Arrow));
+
+	GuiMenuLF menu;
+	const auto opened = pixels(170, 80, [&](juce::Graphics& g) {
+		menu.drawPopupMenuBackground(g, 170, 80);
+		menu.drawPopupMenuItem(g, { 0, 2, 170, 22 }, false, true, true, false, false, {}, {}, nullptr, nullptr);
+		menu.drawPopupMenuItem(g, { 0, 24, 170, 22 }, false, false, true, false, false, {}, {}, nullptr, nullptr);
+		menu.drawPopupMenuItem(g, { 0, 46, 170, 10 }, true, false, false, false, false, {}, {}, nullptr, nullptr);
+	});
+
+	CHECK(same(opened.getPixelAt(80, 0), GuiColor::PopupMenu::Border));
+	CHECK(same(opened.getPixelAt(80, 12), GuiColor::PopupMenu::SelectedBg));
+	CHECK(same(opened.getPixelAt(80, 34), GuiColor::PopupMenu::Bg));  // 選べない項目は明るくしない
+	CHECK(same(opened.getPixelAt(80, 50), GuiColor::PopupMenu::Separator));
+	CHECK(same(opened.getPixelAt(80, 70), GuiColor::PopupMenu::Bg));
+
+	// 目で見たいときは、書き出す先を環境変数で渡す
+	if (const auto path = juce::SystemStats::getEnvironmentVariable("CY_MENU_PNG", {}); path.isNotEmpty())
+	{
+		const auto sample = pixels(400, 180, [&](juce::Graphics& g) {
+			g.fillAll(juce::Colour(0xff39423f));
+			menu.drawPopupMenuBackground(g, 171, 124);
+
+			const char* names[] = { "CUT", "COPY", "PASTE", "CLEAR", "", "IMPORT" };
+			int y = 2;
+
+			for (int i = 0; i < 6; ++i)
+			{
+				const bool separator = i == 4;
+				const int h = separator ? 10 : 22;
+
+				menu.drawPopupMenuItem(g, { 0, y, 171, h }, separator, i != 2 && i != 5, i == 1, i == 0, false, names[i], {}, nullptr, nullptr);
+				y += h;
+			}
+		});
+		juce::FileOutputStream out{ juce::File(path) };
+
+		juce::PNGImageFormat().writeImageToStream(sample, out);
+	}
+
+	// 窓を透けさせるための色 (角の外が黒く残らないように)
+	CHECK_FALSE(menu.findColour(juce::PopupMenu::backgroundColourId).isOpaque());
+
+	for (const bool separator : { true, false })
+	{
+		int w = 0, h = 0;
+
+		menu.getIdealPopupMenuItemSize("a", separator, 0, w, h);
+		CHECK(h == (separator ? 10 : 22));
 	}
 }

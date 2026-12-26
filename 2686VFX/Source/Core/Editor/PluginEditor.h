@@ -10,8 +10,8 @@
 #include "Shared/Core/Gui/GuiLF.h"
 #include "Shared/Core/Gui/GuiTooltipWindow.h"
 #include "Shared/Core/Gui/GuiStepTableUndo.h"
-#include "./EditorGuiText.h"
-#include "./EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiText.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 
 #include "../../Gui/Fx/GuiFx.h"
 #include "../../Gui/Settings/GuiSettings.h"
@@ -31,7 +31,7 @@ class AudioPlugin2686V;
 class SystemButtonLF : public juce::LookAndFeel_V4
 {
 public:
-    juce::Font buttonFont = juce::Font(juce::FontOptions(20.0f, 1));
+    juce::Font buttonFont = juce::Font(juce::FontOptions(12.0f, 1));
 
     juce::Font getTextButtonFont(juce::TextButton&, int buttonHeight) override
     {

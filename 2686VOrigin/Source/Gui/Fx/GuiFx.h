@@ -8,7 +8,7 @@
 #include "Shared/Core/Gui/GuiComponents.h"
 #include "Shared/Core/Gui/GuiBase.h"
 #include "Shared/Core/Gui/GuiContext.h"
-#include "./GuiFxText.h"
+#include "Shared/Gui/Const/GuiFxText.h"
 #include "../../Effect/Fx/Fx.h"
 #include "Shared/Gui/Components/FileLabel/FileLabel.h"
 #include "Shared/Gui/Components/Separator/NormalSeparator.h"

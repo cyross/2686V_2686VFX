@@ -259,6 +259,9 @@ TEST_CASE("MIDI 区分: インポート・エクスポート・標準設定の�
 	constexpr int expectedDialogs = 0; // メッセージを流す手段が無いので数えない
 #endif
 
+	// 設定のファイルが無いフォルダーで最初に立ち上げると、初期設定を尋ねる画面が出る。数えないよう先に閉じる
+	closeDialogs();
+
 	const auto keptDir = processor->defaultMidiParamDir;
 
 	CHECK(juce::File(keptDir).isDirectory());

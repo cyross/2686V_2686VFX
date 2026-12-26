@@ -1,5 +1,5 @@
-﻿#include "../../Core/Editor/EditorGuiValues.h"
-#include "../../Core/Editor/EditorGuiText.h"
+﻿#include "Shared/Core/Editor/EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiText.h"
 #include "./GuiWtPlus.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -21,8 +21,8 @@ namespace
 #include "Shared/Processor/WtPlus/ProcessorWtPlusKeys.h"
 
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiWtPlusValues.h"
-#include "./GuiWtPlusText.h"
+#include "Shared/Gui/Const/GuiWtPlusValues.h"
+#include "Shared/Gui/Const/GuiWtPlusText.h"
 #include "../../Core/Gui/GuiPluginContext.h"
 
 // MODULATION の変調波形。実機 FDS は 32 段の階段状。
@@ -587,22 +587,22 @@ void GuiWtPlus::setupGraph()
     // 4.0.0: 横方向の拡大 (x1〜x32、ホイール、右ボタンで送る)
     graph.setZoomable(true);
 
-    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false });
+    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnAmp.setToggleState(true, juce::dontSendNotification);
     graphBtnAmp.onClick = [this] { setGraphMode(GraphMode::Amp); };
 
-    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false });
+    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnPitch.onClick = [this] { setGraphMode(GraphMode::Pitch); };
 
 
-    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false });
+    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsg256.onClick = [this] { setGraphMode(GraphMode::SsgSw256); };
 
-    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false });
+    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsgP256.onClick = [this] { setGraphMode(GraphMode::SsgSwP256); };
 
     // PARAM ENV[256] (4.3.0)。鳴っている位置も出す
-    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false });
+    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnParam.onClick = [this] { setGraphMode(GraphMode::ParamEnv256); };
 
     auto repaintGraph = [this]() {

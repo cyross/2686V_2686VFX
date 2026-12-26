@@ -182,7 +182,7 @@ AudioPlugin2686V::AudioPlugin2686V()
     loadStartupSettings();
 
     // 起動時の色 (4.5.0)
-    GuiColorFile::applyOnce(wrapperType, getPluginDirectory(), getStartupSettingsFile());
+    GuiColorFile::applyOnce(wrapperType, getPluginDirectory(), getStartupSettingsFile(), defaultColorSettingDir);
 
     // PCM の音色モードの表を先に作っておく (4.5.0)
     m_tonePrebuild.add([this](PcmTonePrebuild& tone) { prOpzx7.prebuildTone(tone, opzx7PcmBuffers, getSampleRate()); });

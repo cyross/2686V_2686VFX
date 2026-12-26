@@ -1,7 +1,7 @@
 ﻿#include <vector>
 #include "../../Processor/Rhythm/ProcessorRhythmPads.h"
 
-#include "../../Core/Editor/EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "./GuiRhythm.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -29,8 +29,8 @@ namespace
 #include "Shared/Processor/Rhythm/ProcessorRhythmValues.h"
 #include "Shared/Core/Const/ConstFileValues.h"
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiRhythmValues.h"
-#include "./GuiRhythmText.h"
+#include "Shared/Gui/Const/GuiRhythmValues.h"
+#include "Shared/Gui/Const/GuiRhythmText.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "./GuiRhythmHelpers.h"
 #include "Shared/Core/Gui/GuiGraphValues.h"
@@ -143,7 +143,7 @@ void RhythmPadGui::setup(juce::Component &parent, int& tabOrder)
     // どのエンベロープを映すかの切り替え。TARGET のすぐ右へ置く。
     auto setupModeBtn = [this, &tabOrder](GuiToggleButton& btn, const juce::String& text,
         GuiEnvGraphMode mode) {
-        btn.setup({ .parent = *this, .title = text, .isReset = false, .isResized = false });
+        btn.setup({ .parent = *this, .title = text, .isReset = false, .isResized = false, .isRadio = true });
         btn.setWantsKeyboardFocus(true);
         btn.setExplicitFocusOrder(++tabOrder);
         btn.onClick = [this, mode] { this->setGraphMode(mode); };
@@ -400,11 +400,11 @@ void RhythmPadGui::layout(juce::Rectangle<int> content)
     {
         auto row = area.removeFromTop(20);
         const auto rowAll = row;
-        auto slot = row.removeFromLeft(RhythmGuiValue::Pad::Col::width);
+        auto slot = row.removeFromLeft(RhythmGuiValue::Pad::Col::targetWidth);
 
         layoutMain({ .mainRect = slot, .label = &padTarget.label, .component = &padTarget });
 
-        row.removeFromLeft(RhythmGuiValue::Pad::Col::gap);
+        row.removeFromLeft(RhythmGuiValue::Pad::Col::targetGap);
 
         // TARGET のすぐ右が、いま指しているものの名前。
         padNameLabel.setBounds(row.removeFromLeft(RhythmGuiValue::Pad::Col::nameWidth).withHeight(18));

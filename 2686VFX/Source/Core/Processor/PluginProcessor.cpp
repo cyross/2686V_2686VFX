@@ -80,7 +80,7 @@ AudioPlugin2686V::AudioPlugin2686V()
     loadStartupSettings();
 
     // 起動時の色 (4.5.0)
-    GuiColorFile::applyOnce(wrapperType, getPluginDirectory(), getStartupSettingsFile());
+    GuiColorFile::applyOnce(wrapperType, getPluginDirectory(), getStartupSettingsFile(), defaultColorSettingDir);
 }
 
 // ============================================================================

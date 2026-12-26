@@ -9,6 +9,7 @@
 #include <set>
 
 #include "./GuiToggleAlign.h"
+#include "./GuiMenu.h"
 #include "./GuiLiveGraph.h"
 #include "./GuiParamTouch.h"
 #include "../Synth/WtModWave.h"
@@ -412,6 +413,10 @@ class GuiEditorHost
 {
 public:
     virtual ~GuiEditorHost() = default;
+
+    // 右クリックのメニューの絵。メニューは開いたあとも借りたままなので、画面が開いているあいだ残す
+    juce::SharedResourcePointer<GuiMenuLF> menuLookAndFeel;
+    juce::SharedResourcePointer<GuiComboLF> comboLookAndFeel;
 
     // 並べ直す。juce::Component の同じ名前の関数が実装を兼ねる。
     virtual void resized() = 0;

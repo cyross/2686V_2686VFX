@@ -15,7 +15,7 @@
 
 #include "../Fm/FmRegisterConverter.h"
 
-#include "./EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "Shared/Core/Gui/GuiColor.h"
 #include "Shared/Core/Gui/GuiContext.h"
 
@@ -632,10 +632,10 @@ void AudioPlugin2686VEditor::resized()
         int height = getHeight();
 
         int sx = width - EditorGuiValue::MiniPreview::paddingRight - EditorGuiValue::SystemBtns::miniButtonWidth;
-        panicButton.setBounds(sx, EditorGuiValue::MiniPreview::paddingTop, EditorGuiValue::SystemBtns::miniButtonWidth, EditorGuiValue::SystemBtns::buttonHeight);
+        panicButton.setBounds(sx, EditorGuiValue::MiniPreview::paddingTop + EditorGuiValue::SystemBtns::miniOffsetY, EditorGuiValue::SystemBtns::miniButtonWidth, EditorGuiValue::SystemBtns::buttonHeight);
 
         sx -= EditorGuiValue::SystemBtns::paddingInnerX + EditorGuiValue::SystemBtns::miniButtonWidth;
-        toggleMiniBtn.setBounds(sx, EditorGuiValue::MiniPreview::paddingTop, EditorGuiValue::SystemBtns::miniButtonWidth, EditorGuiValue::SystemBtns::buttonHeight);
+        toggleMiniBtn.setBounds(sx, EditorGuiValue::MiniPreview::paddingTop + EditorGuiValue::SystemBtns::miniOffsetY, EditorGuiValue::SystemBtns::miniButtonWidth, EditorGuiValue::SystemBtns::buttonHeight);
 
         if (isMini) {
             int lbx = EditorGuiValue::MiniPreview::paddingLeft;
@@ -735,7 +735,10 @@ void AudioPlugin2686VEditor::resized()
         realtimePreviewR.setBounds(x, y, EditorGuiValue::Preview::drawWidth, EditorGuiValue::Preview::drawHeight);
     }
 
-    int x = getWidth() - ((isPreviewVisible ? EditorGuiValue::Preview::drawWidth : 0) + EditorGuiValue::SystemBtns::paddingRight + EditorGuiValue::SystemBtns::buttonWidth);
+    // 右から詰める。波形プレビューを開いているときの「閉じる」ボタンだけは、プレビュー欄の左端に置く
+    int x = getWidth() - (isPreviewVisible
+        ? EditorGuiValue::Preview::extraWidth - EditorGuiValue::SystemBtns::previewToggleLeft
+        : EditorGuiValue::SystemBtns::paddingRight + EditorGuiValue::SystemBtns::buttonWidth);
     togglePreviewBtn.setBounds(x, EditorGuiValue::SystemBtns::paddingTop, EditorGuiValue::SystemBtns::buttonWidth, EditorGuiValue::SystemBtns::buttonHeight);
 
     x -= EditorGuiValue::SystemBtns::paddingInnerX + EditorGuiValue::SystemBtns::miniButtonWidth;
