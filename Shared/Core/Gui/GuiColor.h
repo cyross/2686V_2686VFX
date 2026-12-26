@@ -560,7 +560,7 @@ namespace GuiColor {
 		// 窓を開け閉めするボタン (4.5.0)。3D 波形表示は淡い緑、生成過程プレビューは淡い赤。
 		// MIDI ランプの右に置いた写し (3DV・過程) も同じ色
 		inline Entry Wave3DOpenBg{ "GenWave.Wave3DOpenBg", []() -> juce::Colour { return pastel(juce::Colour(0xff1e4a2c)); } };
-		inline Entry StageOpenBg{ "GenWave.StageOpenBg", []() -> juce::Colour { return pastel(juce::Colour(0xff5a1f24)); } };
+		inline Entry StageOpenBg{ "GenWave.StageOpenBg", []() -> juce::Colour { return pastel(juce::Colour(0xa8a8ff)); } };
 
 		// 削除。作り直せるとはいえ捨てる操作なので赤。
 		inline Entry DeleteBg{ "GenWave.DeleteBg", []() -> juce::Colour { return pastel(juce::Colours::red.darker(0.2f)); } };
@@ -1097,24 +1097,24 @@ namespace GuiColor {
 	};
 	// チャンネルラベルの欄 (プリセット名の下)。地は暗い黄色 (#808000)
 	namespace ChannelLabel {
-		inline Entry Bg{ "ChannelLabel.Bg", []() -> juce::Colour { return juce::Colour(0xff808000).darker(0.2f); } };
+		inline Entry Bg{ "ChannelLabel.Bg", []() -> juce::Colour { return juce::Colour(0xfffff3).withAlpha(0.5f); } };
 	}
 
 	// ファイルの名前を持つラベルの欄の地 (4.5.0)
 	namespace WaveMemoryLabel {
-		inline Entry Bg{ "WaveMemoryLabel.Bg", []() -> juce::Colour { return juce::Colour(0xff808000).darker(0.2f); } };
+		inline Entry Bg{ "WaveMemoryLabel.Bg", []() -> juce::Colour { return juce::Colour(0xfffff3).withAlpha(0.5f); } };
 	}
 
 	namespace EffectLabel {
-		inline Entry Bg{ "EffectLabel.Bg", []() -> juce::Colour { return juce::Colour(0xff808000).darker(0.2f); } };
+		inline Entry Bg{ "EffectLabel.Bg", []() -> juce::Colour { return juce::Colour(0xfffff3).withAlpha(0.5f); } };
 	}
 
 	namespace FxOrderLabel {
-		inline Entry Bg{ "FxOrderLabel.Bg", []() -> juce::Colour { return juce::Colour(0xff808000).darker(0.2f); } };
+		inline Entry Bg{ "FxOrderLabel.Bg", []() -> juce::Colour { return juce::Colour(0xfffff3).withAlpha(0.5f); } };
 	}
 
 	namespace CategoryLabel {
-		inline Entry Bg{ "CategoryLabel.Bg", []() -> juce::Colour { return juce::Colour(0xff808000).darker(0.2f); } };
+		inline Entry Bg{ "CategoryLabel.Bg", []() -> juce::Colour { return juce::Colour(0xfffff3).withAlpha(0.5f); } };
 	};
 	// WT MOD / WT AMP MOD の FDS のプリセットのボタン
 	namespace WtModButtons {
