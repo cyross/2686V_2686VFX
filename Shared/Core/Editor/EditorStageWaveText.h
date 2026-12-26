@@ -11,7 +11,7 @@ namespace EditorGuiText
 {
 	namespace StageWave
 	{
-		static inline const I18n::Text windowTitle{ u8"生成過程プレビュー", u8"Build process preview" };
+		static inline const I18n::Text windowTitle{ u8"各種プレビュー表示", u8"Process preview" };
 
 		// エディタに置く、窓を開くボタン
 		static inline const I18n::Text open{ u8"生成過程をプレビュー", u8"Preview build process" };
