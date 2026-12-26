@@ -19,7 +19,7 @@
 
 #include "../Fm/FmRegisterConverter.h"
 
-#include "./EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "Shared/Core/Gui/GuiColor.h"
 #include "Shared/Core/Gui/GuiContext.h"
 
@@ -666,10 +666,10 @@ void AudioPlugin2686VEditor::resized()
         int height = getHeight();
 
         int sx = width - EditorGuiValue::MiniPreview::paddingRight - EditorGuiValue::SystemBtns::miniButtonWidth;
-        panicButton.setBounds(sx, EditorGuiValue::MiniPreview::paddingTop, EditorGuiValue::SystemBtns::miniButtonWidth, EditorGuiValue::SystemBtns::buttonHeight);
+        panicButton.setBounds(sx, EditorGuiValue::MiniPreview::paddingTop + EditorGuiValue::SystemBtns::miniOffsetY, EditorGuiValue::SystemBtns::miniButtonWidth, EditorGuiValue::SystemBtns::buttonHeight);
 
         sx -= EditorGuiValue::SystemBtns::paddingInnerX + EditorGuiValue::SystemBtns::miniButtonWidth;
-        toggleMiniBtn.setBounds(sx, EditorGuiValue::MiniPreview::paddingTop, EditorGuiValue::SystemBtns::miniButtonWidth, EditorGuiValue::SystemBtns::buttonHeight);
+        toggleMiniBtn.setBounds(sx, EditorGuiValue::MiniPreview::paddingTop + EditorGuiValue::SystemBtns::miniOffsetY, EditorGuiValue::SystemBtns::miniButtonWidth, EditorGuiValue::SystemBtns::buttonHeight);
 
         if (isMini) {
             int lbx = EditorGuiValue::MiniPreview::paddingLeft;
@@ -776,7 +776,10 @@ void AudioPlugin2686VEditor::resized()
         genWaveGui->layout(x, y, EditorGuiValue::Preview::drawWidth);
     }
 
-    int x = getWidth() - ((isPreviewVisible ? EditorGuiValue::Preview::drawWidth : 0) + EditorGuiValue::SystemBtns::paddingRight + EditorGuiValue::SystemBtns::buttonWidth);
+    // 右から詰める。波形プレビューを開いているときの「閉じる」ボタンだけは、プレビュー欄の左端に置く
+    int x = getWidth() - (isPreviewVisible
+        ? EditorGuiValue::Preview::extraWidth - EditorGuiValue::SystemBtns::previewToggleLeft
+        : EditorGuiValue::SystemBtns::paddingRight + EditorGuiValue::SystemBtns::buttonWidth);
     togglePreviewBtn.setBounds(x, EditorGuiValue::SystemBtns::paddingTop, EditorGuiValue::SystemBtns::buttonWidth, EditorGuiValue::SystemBtns::buttonHeight);
 
     x -= EditorGuiValue::SystemBtns::paddingInnerX + EditorGuiValue::SystemBtns::miniButtonWidth;
@@ -957,7 +960,7 @@ void AudioPlugin2686VEditor::setupTabs(juce::TabbedComponent& tabs)
     tabs.addTab(EditorGuiText::Tab::opna, juce::Colours::transparentBlack, &tabHosts[tabOpna], false);
     tabs.addTab(EditorGuiText::Tab::ssg, juce::Colours::transparentBlack, &tabHosts[tabSsg], false);
     tabs.addTab(EditorGuiText::Tab::rhythm, juce::Colours::transparentBlack, &tabHosts[tabRhythm], false);
-    tabs.addTab(EditorGuiText::Tab::adpcm, juce::Colours::transparentBlack, &tabHosts[tabAdpcm], false);
+    tabs.addTab(EditorGuiText::Tab::pcm, juce::Colours::transparentBlack, &tabHosts[tabAdpcm], false);
     // 画面は unique_ptr が持っているので、タブ側へは所有権を渡さない。
     // true にすると閉じるときに二重で消してしまう。
     tabs.addTab(EditorGuiText::Tab::preset, juce::Colours::transparentBlack, presetGui.get(), false);

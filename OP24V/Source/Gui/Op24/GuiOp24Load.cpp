@@ -4,7 +4,7 @@
 
 #include "../../Core/Gui/GuiPluginContext.h"
 #include "../../Core/Processor/PluginProcessor.h"
-#include "../Settings/GuiSettingsValues.h"
+#include "Shared/Gui/Const/GuiSettingsValues.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "Shared/Core/Gui/GuiHelpers.h"
 

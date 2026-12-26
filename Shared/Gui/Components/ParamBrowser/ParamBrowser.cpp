@@ -439,24 +439,6 @@ void GuiParamBrowser::applyCustomColours()
     for (auto* label : { &tempoLabel, &barsLabel, &intervalControls.label, &lengthControls.label, &keyLabel, &cyclesLabel, &zoomLabel, &fpsLabel, &drawStyleLabel, &rowHeightLabel })
         label->setColour(juce::Label::textColourId, GuiColor::ParamBrowser::LabelText);
 
-    for (auto* box : { &barsBox, &intervalControls.division, &lengthControls.division, &cyclesBox, &zoomBox, &fpsBox, &drawStyleBox, &rowHeightBox })
-    {
-        box->setColour(juce::ComboBox::backgroundColourId, GuiColor::ParamBrowser::FieldBg);
-        box->setColour(juce::ComboBox::textColourId, GuiColor::ParamBrowser::Text);
-        box->setColour(juce::ComboBox::outlineColourId, GuiColor::ParamBrowser::Border);
-        box->setColour(juce::ComboBox::arrowColourId, GuiColor::ParamBrowser::Text);
-    }
-
-    for (auto* slider : { &tempoSlider, &keySlider, &rowHeightSlider })
-    {
-        slider->setColour(juce::Slider::textBoxBackgroundColourId, GuiColor::ParamBrowser::FieldBg);
-        slider->setColour(juce::Slider::textBoxTextColourId, GuiColor::ParamBrowser::Text);
-        slider->setColour(juce::Slider::textBoxOutlineColourId, GuiColor::ParamBrowser::Border);
-        slider->setColour(juce::Slider::backgroundColourId, GuiColor::ParamBrowser::FieldBg);
-        slider->setColour(juce::Slider::trackColourId, GuiColor::GenWave::WindowControlAccent);
-        slider->setColour(juce::Slider::thumbColourId, GuiColor::GenWave::WindowControlAccent);
-    }
-
     for (auto* t : { &followDawToggle, &intervalControls.triplet, &intervalControls.dotted, &lengthControls.triplet, &lengthControls.dotted })
     {
         t->setColour(juce::ToggleButton::textColourId, GuiColor::ParamBrowser::Text);

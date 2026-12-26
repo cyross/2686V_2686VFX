@@ -29,8 +29,6 @@ file(GLOB_RECURSE ALL_SOURCES CONFIGURE_DEPENDS
 )
 
 set(CONST_FILES
-    "Source/Core/Const/ConstMmlKeys.h"
-    "Source/Core/Const/ConstMmlValues.h"
 )
 
 set(SYNTH_FILES
@@ -54,8 +52,6 @@ set(PROCESSOR_FILES
 )
 
 set(EDITOR_FILES
-    "Source/Core/Editor/EditorGuiText.h"
-    "Source/Core/Editor/EditorGuiValues.h"
     "Source/Core/Editor/PluginEditor.h"
     "Source/Core/Editor/PluginEditor.cpp"
 )
@@ -79,8 +75,6 @@ set(FX_PROCESSOR_FILES
 set(OP24_GUI_FILES
     "Source/Gui/Op24/GuiOp24Helpers.h"
     "Source/Gui/Op24/GuiOp24Helpers.cpp"
-    "Source/Gui/Op24/GuiOp24Text.h"
-    "Source/Gui/Op24/GuiOp24Values.h"
     "Source/Gui/Op24/GuiOp24.h"
     "Source/Gui/Op24/GuiOp24.cpp"
     "Source/Gui/Op24/GuiOp24Load.h"
@@ -88,15 +82,11 @@ set(OP24_GUI_FILES
 )
 
 set(FX_GUI_FILES
-    "Source/Gui/Fx/GuiFxText.h"
-    "Source/Gui/Fx/GuiFxValues.h"
     "Source/Gui/Fx/GuiFx.h"
     "Source/Gui/Fx/GuiFx.cpp"
 )
 
 set(PRESET_GUI_FILES
-    "Source/Gui/Preset/GuiPresetText.h"
-    "Source/Gui/Preset/GuiPresetValues.h"
     "Source/Gui/Preset/PresetKeys.h"
     "Source/Gui/Preset/PresetValues.h"
     "Source/Gui/Preset/GuiPreset.h"
@@ -106,8 +96,6 @@ set(PRESET_GUI_FILES
 set(SETTINGS_GUI_FILES
     "Source/Gui/Settings/GuiSettingsHelpers.h"
     "Source/Gui/Settings/GuiSettingsHelpers.cpp"
-    "Source/Gui/Settings/GuiSettingsText.h"
-    "Source/Gui/Settings/GuiSettingsValues.h"
     "Source/Gui/Settings/SettingsKeys.h"
     "Source/Gui/Settings/SettingsValues.h"
     "Source/Gui/Settings/GuiSettings.h"
@@ -117,22 +105,14 @@ set(SETTINGS_GUI_FILES
 set(COLORS_GUI_FILES
     "Source/Gui/Colors/GuiColors.h"
     "Source/Gui/Colors/GuiColors.cpp"
-    "Source/Gui/Colors/GuiColorsText.h"
-    "Source/Gui/Colors/GuiColorsValues.h"
-    "Source/Gui/Colors/RetroPalette.h"
-    "Source/Gui/Colors/RetroPalette.cpp"
 )
 
 set(ABOUT_GUI_FILES
-    "Source/Gui/About/GuiAboutText.h"
-    "Source/Gui/About/GuiAboutValues.h"
     "Source/Gui/About/GuiAbout.h"
     "Source/Gui/About/GuiAbout.cpp"
 )
 
 set(CURVE_GUI_FILES
-    "Source/Gui/Curve/GuiCurveText.h"
-    "Source/Gui/Curve/GuiCurveValues.h"
     "Source/Gui/Curve/GuiCurveGraph.h"
     "Source/Gui/Curve/GuiCurveGraph.cpp"
     "Source/Gui/Curve/GuiCurve.h"

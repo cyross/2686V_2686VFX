@@ -1,4 +1,4 @@
-﻿#include "../../Core/Editor/EditorGuiValues.h"
+﻿#include "Shared/Core/Editor/EditorGuiValues.h"
 
 #include "Shared/Core/Io/IoFxOrder.h"
 #include <algorithm>
@@ -13,7 +13,7 @@
 #include "Shared/Core/Const/ConstGlobal.h"
 
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiFxValues.h"
+#include "Shared/Gui/Const/GuiFxValues.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "Shared/Core/Gui/GuiRefresh.h"
 #include "Shared/Core/Io/ParamFile.h"
@@ -146,11 +146,11 @@ void GuiFx::setup()
     const juce::Colour groupBgColour = GuiColor::FxTab::GroupBg;
 
     // 「エフェクト」の枠 (4.5.0)。部品は *this へ作ってから、最後に中身へ移す
-    fxGroup.setup(*this, FxGuiText::Group::mainGroup);
+    fxGroup.setup(*this, FxGuiText::Group::effectGroup);
     fxGroup.setBackgroundColor(groupBgColour);
 
     // メイン (全体の設定)
-    mainCat.setupFxCategory({ .parent = *this, .title = FxGuiText::Group::mainCategory, .detailVisible = false, .enableChangeDetailVisible = true });
+    mainCat.setupFxCategory({ .parent = *this, .title = FxGuiText::Group::mainGroup, .detailVisible = false, .enableChangeDetailVisible = true });
 
     // ファイルの名前を持つラベル (4.5.0)
     addAndMakeVisible(effectLabel);

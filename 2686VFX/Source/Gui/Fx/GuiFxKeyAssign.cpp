@@ -3,7 +3,7 @@
 #include "Shared/Core/Gui/GuiHelpers.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "../../Processor/Mod/ProcessorModValues.h"
-#include "./GuiFxText.h"
+#include "./GuiFxModText.h"
 #include "./GuiFxValues.h"
 
 namespace

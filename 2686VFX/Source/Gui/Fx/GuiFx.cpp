@@ -1,7 +1,7 @@
 ﻿#include "Shared/Core/Gui/GuiI18n.h"
 
 #include "Shared/Core/Io/IoFxOrder.h"
-#include "../../Core/Editor/EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "../../Processor/Mod/ProcessorModKeys.h"
 #include <algorithm>
 #include "./GuiFx.h"

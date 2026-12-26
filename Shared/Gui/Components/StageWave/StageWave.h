@@ -208,31 +208,40 @@ private:
 
 	juce::Label keyLabel;
 	juce::Slider keySlider;
+	GuiSliderSkin keySliderSkin{ keySlider };
 
 	juce::Label fpsLabel;
 	juce::ComboBox fpsBox;
+	GuiComboSkin fpsBoxSkin{ fpsBox };
 
 	// 描画 (2D / ウォーターフォール / 3D オシロ。4.5.0)
 	juce::Label drawStyleLabel;
 	juce::ComboBox drawStyleBox;
+	GuiComboSkin drawStyleBoxSkin{ drawStyleBox };
 
 	juce::Label tempoLabel;
 	juce::Slider tempoSlider;
+	GuiSliderSkin tempoSliderSkin{ tempoSlider };
 	juce::ComboBox tempoPresetBox;
+	GuiComboSkin tempoPresetBoxSkin{ tempoPresetBox };
 	GuiSwitchToggle followDawToggle;
 
 	// 1 小節の拍 (音符と数)。テンポと小節のあいだに置く
 	juce::Label beatLabel;
 	juce::ComboBox beatNoteBox;
+	GuiComboSkin beatNoteBoxSkin{ beatNoteBox };
 	juce::Slider beatCountSlider;
+	GuiSliderSkin beatCountSliderSkin{ beatCountSlider };
 
 	juce::Label barsLabel;
 	juce::ComboBox barsBox;
+	GuiComboSkin barsBoxSkin{ barsBox };
 
 	struct NoteControls
 	{
 		juce::Label label;
 		juce::ComboBox division;
+		GuiComboSkin divisionSkin{ division };
 		GuiSwitchToggle triplet;
 		GuiSwitchToggle dotted;
 	};

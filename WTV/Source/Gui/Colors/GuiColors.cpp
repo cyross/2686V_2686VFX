@@ -1,9 +1,10 @@
 ﻿#include "./GuiColors.h"
-#include "../../Core/Editor/EditorGuiText.h"
+#include "Shared/Core/Editor/EditorGuiText.h"
 
-#include "./RetroPalette.h"
+#include "Shared/Gui/Components/RetroPalette/RetroPalette.h"
 
 #include "Shared/Core/Const/ConstFileValues.h"
+#include "Shared/Core/Gui/GuiColorFile.h"
 
 #include <optional>
 
@@ -75,7 +76,7 @@ public:
 //
 // 見本の色は名前から引く。引けない名前 (見出しなど) では何も足さず、
 // そのまま JUCE に描かせる。
-class ColourNameLF : public juce::LookAndFeel_V4
+class ColourNameLF : public GuiComboLF
 {
 public:
 	std::function<std::optional<juce::Colour>(const juce::String&)> lookup;
@@ -88,7 +89,7 @@ public:
 		auto colour = lookup ? lookup(text) : std::nullopt;
 
 		if (!colour.has_value()) {
-			juce::LookAndFeel_V4::drawPopupMenuItem(g, area, isSeparator, isActive, isHighlighted,
+			GuiComboLF::drawPopupMenuItem(g, area, isSeparator, isActive, isHighlighted,
 				isTicked, hasSubMenu, text, shortcutKeyText, icon, textColour);
 
 			return;
@@ -101,10 +102,10 @@ public:
 		// 色が抜けて見えるので、先に全体を塗っておく。
 		if (isHighlighted && isActive) {
 			g.setColour(findColour(juce::PopupMenu::highlightedBackgroundColourId));
-			g.fillRect(area);
+			g.fillRect(area.reduced(1));
 		}
 
-		juce::LookAndFeel_V4::drawPopupMenuItem(g, rest, isSeparator, isActive, isHighlighted,
+		GuiComboLF::drawPopupMenuItem(g, rest, isSeparator, isActive, isHighlighted,
 			isTicked, hasSubMenu, text, shortcutKeyText, icon, textColour);
 
 		drawSwatch(g, gutter, *colour);
@@ -114,7 +115,7 @@ public:
 	void getIdealPopupMenuItemSize(const juce::String& text, bool isSeparator,
 		int standardMenuItemHeight, int& idealWidth, int& idealHeight) override
 	{
-		juce::LookAndFeel_V4::getIdealPopupMenuItemSize(text, isSeparator, standardMenuItemHeight,
+		GuiComboLF::getIdealPopupMenuItemSize(text, isSeparator, standardMenuItemHeight,
 			idealWidth, idealHeight);
 
 		idealWidth += ColorsGuiValue::Editor::swatchWidth;
@@ -123,7 +124,7 @@ public:
 	void drawComboBox(juce::Graphics& g, int width, int height, bool isButtonDown,
 		int buttonX, int buttonY, int buttonW, int buttonH, juce::ComboBox& box) override
 	{
-		juce::LookAndFeel_V4::drawComboBox(g, width, height, isButtonDown,
+		GuiComboLF::drawComboBox(g, width, height, isButtonDown,
 			buttonX, buttonY, buttonW, buttonH, box);
 
 		auto colour = lookup ? lookup(box.getText()) : std::nullopt;
@@ -140,7 +141,7 @@ public:
 	// 寄せていないと、あとから見本と名前が重なる。
 	void positionComboBoxText(juce::ComboBox& box, juce::Label& label) override
 	{
-		juce::LookAndFeel_V4::positionComboBoxText(box, label);
+		GuiComboLF::positionComboBoxText(box, label);
 
 		label.setBounds(label.getBounds().withTrimmedLeft(ColorsGuiValue::Editor::swatchWidth));
 	}
@@ -164,20 +165,23 @@ private:
 //
 //   1. 色名から選ぶ    … 名前の付いた色をそのまま当てる
 //   2. 実機のパレット  … 当時の機種が出せた色から選ぶ
-//   3. ColourSelector … RGB と色空間で好きに作る
+//   3. ColourSelector … RGB・Alpha と色空間で好きに作る
 //
 // どれで選んでも行き先は ColourSelector なので、最後は必ずそこの色が
 // 採用される。上の 2 つは入口を増やしているだけ。
 class ColorEditorPanel : public juce::Component
 {
 	juce::ColourSelector selector;
+	std::vector<std::unique_ptr<GuiSliderSkin>> sliderSkins;
 
 	juce::Label nameLabel;
 	juce::ComboBox nameBox;
 	ColourNameLF nameBoxLF;
+	GuiHoverWatch nameBoxHover{ nameBox };
 
 	juce::Label paletteLabel;
 	juce::ComboBox paletteBox;
+	GuiComboSkin paletteBoxSkin{ paletteBox };
 
 	juce::Viewport paletteView;
 	RetroPalette palette;
@@ -188,10 +192,15 @@ public:
 	ColorEditorPanel(juce::Colour initial) :
 		selector(juce::ColourSelector::showColourAtTop
 			| juce::ColourSelector::showSliders
+			| juce::ColourSelector::showAlphaChannel
 			| juce::ColourSelector::showColourspace)
 	{
 		addAndMakeVisible(selector);
 		selector.setCurrentColour(initial);
+
+		// RGB と Alpha のつまみも、パラメーターのスライダーと同じ見た目にする
+		for (auto* child : selector.getChildren())
+			if (auto* slider = dynamic_cast<juce::Slider*>(child)) sliderSkins.push_back(std::make_unique<GuiSliderSkin>(*slider));
 
 		// ---- 色名から選ぶ ----
 		addAndMakeVisible(nameLabel);
@@ -779,7 +788,7 @@ void GuiColors::loadFromFile()
 				const auto value = colors->getProperty(kv.first);
 
 				if (value.isVoid()) GuiColor::resetColour(kv.first);
-				else GuiColor::setColour(kv.first, juce::Colour::fromString(value.toString()));
+				else GuiColor::setColour(kv.first, GuiColorFile::parseColour(value.toString()));
 			}
 
 			table.updateContent();

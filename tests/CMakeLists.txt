@@ -268,6 +268,7 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
         "${CMAKE_CURRENT_SOURCE_DIR}/gui/AlgMatrixDialogTest.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/gui/AlgFbFileTest.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/gui/FileLabelTest.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/gui/ColourDialogTest.cpp"
     )
 
     target_include_directories(${CY_GUI_TEST} PRIVATE

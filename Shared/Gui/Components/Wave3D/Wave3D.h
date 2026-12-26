@@ -148,9 +148,11 @@ private:
 
 	juce::Label modeLabel;
 	juce::ComboBox modeBox;
+	GuiComboSkin modeBoxSkin{ modeBox };
 
 	// ウェーブテーブルを選んでいるあいだだけ出す「対象」(4.5.0)
 	juce::ComboBox sourceBox;
+	GuiComboSkin sourceBoxSkin{ sourceBox };
 
 	GuiWave3DTable m_table;
 	Wave3DTable::Source m_source = Wave3DTable::Source::wtPlus;

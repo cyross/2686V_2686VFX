@@ -1,7 +1,7 @@
 ﻿#include <vector>
 
-#include "../../Core/Editor/EditorGuiValues.h"
-#include "../../Core/Editor/EditorGuiText.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiText.h"
 #include "./GuiCurve.h"
 
 #include "../../Core/Processor/PluginProcessor.h"
@@ -10,8 +10,8 @@
 #include "Shared/Processor/Curve/ProcessorCurveKeys.h"
 #include "Shared/Processor/Curve/ProcessorCurveValues.h"
 
-#include "./GuiCurveValues.h"
-#include "./GuiCurveText.h"
+#include "Shared/Gui/Const/GuiCurveValues.h"
+#include "Shared/Gui/Const/GuiCurveText.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "Shared/Core/Io/ParamFile.h"
 #include "Shared/Core/Gui/GuiRefresh.h"

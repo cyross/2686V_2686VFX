@@ -12,8 +12,8 @@
 #include "Shared/Core/Gui/GuiContext.h"
 #include "Shared/Core/Gui/GuiStepTableUndo.h"
 #include "Shared/Gui/Components/Edit/CopyHistory.h"
-#include "./EditorGuiText.h"
-#include "./EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiText.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 
 #include "../../Gui/Ssg/GuiSsg.h"
 #include "../../Gui/Beep/GuiBeep.h"
@@ -36,7 +36,7 @@
 class SystemButtonLF : public juce::LookAndFeel_V4
 {
 public:
-    juce::Font buttonFont = juce::Font(juce::FontOptions(20.0f, 1));
+    juce::Font buttonFont = juce::Font(juce::FontOptions(12.0f, 1));
 
     juce::Font getTextButtonFont(juce::TextButton&, int buttonHeight) override
     {

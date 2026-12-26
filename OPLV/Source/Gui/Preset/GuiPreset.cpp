@@ -1,4 +1,4 @@
-﻿#include "../../Core/Editor/EditorGuiValues.h"
+﻿#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "./GuiPreset.h"
 
 #include "../../Core/Processor/PluginProcessor.h"
@@ -10,10 +10,10 @@
 #include "./PresetKeys.h"
 #include "./PresetValues.h"
 
-#include "./GuiPresetValues.h"
-#include "./GuiPresetText.h"
+#include "Shared/Gui/Const/GuiPresetValues.h"
+#include "Shared/Gui/Const/GuiPresetText.h"
 #include "Shared/Core/Gui/GuiStructs.h"
-#include "../../Core/Editor/EditorGuiText.h"
+#include "Shared/Core/Editor/EditorGuiText.h"
 
 #include <algorithm>
 #include "../../Core/Gui/GuiPluginContext.h"

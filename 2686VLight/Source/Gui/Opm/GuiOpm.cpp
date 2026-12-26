@@ -1,6 +1,6 @@
 ﻿#include <vector>
 
-#include "../../Core/Editor/EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "./GuiOpm.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -26,8 +26,8 @@ namespace
 #include "Shared/Processor/Opm/ProcessorOpmKeys.h"
 #include "Shared/Processor/Opm/ProcessorOpmValues.h"
 #include "Shared/Effect/Envelope/Amp/FmRgAdddr/EnvFmRgAdddrParams.h"
-#include "../../Core/Const/ConstMmlKeys.h"
-#include "../../Core/Const/ConstMmlValues.h"
+#include "Shared/Core/Const/ConstMmlKeys.h"
+#include "Shared/Core/Const/ConstMmlValues.h"
 #include "Shared/Core/Const/ConstGlobal.h"
 
 #include "../../Core/Fm/FmRegisterConverter.h"
@@ -35,8 +35,8 @@ namespace
 
 #include "Shared/Core/Gui/GuiGraphValues.h"
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiOpmValues.h"
-#include "./GuiOpmText.h"
+#include "Shared/Gui/Const/GuiOpmValues.h"
+#include "Shared/Gui/Const/GuiOpmText.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "../../Core/Gui/GuiPluginContext.h"
 
@@ -542,7 +542,7 @@ void GuiOpm::setup()
     // どのエンベロープを映すかの切り替え。TARGET のすぐ右へ置く。
     auto setupModeBtn = [this, &tabOrder](GuiToggleButton& btn, const juce::String& text,
         GuiEnvGraphMode mode) {
-        btn.setup({ .parent = *this, .title = text, .isReset = false, .isResized = false });
+        btn.setup({ .parent = *this, .title = text, .isReset = false, .isResized = false, .isRadio = true });
         btn.setWantsKeyboardFocus(true);
         btn.setExplicitFocusOrder(++tabOrder);
         btn.onClick = [this, mode] { this->setGraphMode(mode); };
@@ -1437,11 +1437,11 @@ void GuiOpm::layoutOpPanel(juce::Rectangle<int> area)
     {
         auto row = area.removeFromTop(20);
         const auto rowAll = row;
-        auto slot = row.removeFromLeft(OpmGuiValue::Fm::Op::Col::width);
+        auto slot = row.removeFromLeft(OpmGuiValue::Fm::Op::Col::targetWidth);
 
         layoutMain({ .mainRect = slot, .label = &targerOpSlider.label, .component = &targerOpSlider });
 
-        row.removeFromLeft(OpmGuiValue::Fm::Op::Col::gap);
+        row.removeFromLeft(OpmGuiValue::Fm::Op::Col::targetGap);
 
         // TARGET のすぐ右が、いま指しているものの名前。
         opNameLabel.setBounds(row.removeFromLeft(OpmGuiValue::Fm::Op::Col::nameWidth).withHeight(18));
@@ -1964,18 +1964,18 @@ void GuiOpm::setupGlobalGraph()
     // 4.0.0: 横方向の拡大 (x1〜x32、ホイール、右ボタンで送る)
     gGraph.setZoomable(true);
 
-    gGraphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false });
+    gGraphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false, .isRadio = true });
     gGraphBtnAmp.setToggleState(true, juce::dontSendNotification);
     gGraphBtnAmp.onClick = [this] { setGlobalGraphMode(GlobalGraphMode::Amp); };
 
-    gGraphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false });
+    gGraphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false, .isRadio = true });
     gGraphBtnSsg256.onClick = [this] { setGlobalGraphMode(GlobalGraphMode::SsgSw256); };
 
-    gGraphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false });
+    gGraphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false, .isRadio = true });
     gGraphBtnSsgP256.onClick = [this] { setGlobalGraphMode(GlobalGraphMode::SsgSwP256); };
 
     // PARAM ENV[256] (4.3.0)。鳴っている位置も出す
-    gGraphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false });
+    gGraphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false, .isRadio = true });
     gGraphBtnParam.onClick = [this] { setGlobalGraphMode(GlobalGraphMode::ParamEnv256); };
 
     auto repaintGraph = [this]() {

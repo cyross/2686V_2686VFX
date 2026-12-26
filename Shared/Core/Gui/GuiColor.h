@@ -27,7 +27,8 @@ namespace GuiColor {
 			return 0.2126f * linear(x.getFloatRed()) + 0.7152f * linear(x.getFloatGreen()) + 0.0722f * linear(x.getFloatBlue());
 		};
 
-		// オフブラック (Palette::OffBlack の既定) の上で読める、いちばん暗い地
+		// 文字の色との対比が 4.6 になる、いちばん暗い地。オフブラックを #010405 へ濃くする前の
+		// #39423F で決めた明るさのまま。淡さを変えないため (今の文字ではさらに読みやすい)
 		const float darkest = 4.6f * (luminance(juce::Colour::fromRGB(0x39, 0x42, 0x3F)) + 0.05f) - 0.05f;
 
 		saturation = juce::jmin(saturation, 0.38f);
@@ -109,6 +110,10 @@ namespace GuiColor {
 	// 名前で引いて差し替える。無い名前は何もしない。
 	void setColour(const juce::String& id, juce::Colour colour);
 	void resetColour(const juce::String& id);
+
+	// すべての色の既定値を、いまのうちに作っておく。既定値はほかの色を写して作るものがあり、
+	// 元の色を変えたあとに作ると、変えた色が既定値になってしまう。setColour の前に必ず通る
+	void ensureDefaults();
 	void resetAllColours();
 
 	// 色を部品へ焼き付けている場所のための道具。
@@ -151,7 +156,7 @@ namespace GuiColor {
 	namespace Palette {
 		// 真っ白・真っ黒は画面が硬くなるので、少し濁らせた白黒を使う。
 		inline Entry OffWhite{ "Palette.OffWhite", []() -> juce::Colour { return juce::Colour::fromRGB(0xF5, 0xF5, 0xF5); } };
-		inline Entry OffBlack{ "Palette.OffBlack", []() -> juce::Colour { return juce::Colour::fromRGB(0x39, 0x42, 0x3F); } };
+		inline Entry OffBlack{ "Palette.OffBlack", []() -> juce::Colour { return juce::Colour::fromRGB(0x01, 0x04, 0x05); } };
 
 		// 初音ミクの髪留めやイヤホンを参照した差し色と、それに合わせる黒。
 		// カテゴリの開閉スイッチで使う。
@@ -560,7 +565,7 @@ namespace GuiColor {
 		// 窓を開け閉めするボタン (4.5.0)。3D 波形表示は淡い緑、生成過程プレビューは淡い赤。
 		// MIDI ランプの右に置いた写し (3DV・過程) も同じ色
 		inline Entry Wave3DOpenBg{ "GenWave.Wave3DOpenBg", []() -> juce::Colour { return pastel(juce::Colour(0xff1e4a2c)); } };
-		inline Entry StageOpenBg{ "GenWave.StageOpenBg", []() -> juce::Colour { return pastel(juce::Colour(0xa8a8ff)); } };
+		inline Entry StageOpenBg{ "GenWave.StageOpenBg", []() -> juce::Colour { return juce::Colour(0xffa8a8ff); } };
 
 		// 削除。作り直せるとはいえ捨てる操作なので赤。
 		inline Entry DeleteBg{ "GenWave.DeleteBg", []() -> juce::Colour { return pastel(juce::Colours::red.darker(0.2f)); } };
@@ -588,9 +593,7 @@ namespace GuiColor {
 		inline Entry RowText{ "GenWave.RowText", []() -> juce::Colour { return Palette::OffWhite; } };
 		inline Entry OffText{ "GenWave.OffText", []() -> juce::Colour { return juce::Colours::white.withAlpha(0.35f); } };
 		// 窓の中の操作 (選択肢・数値の欄・チェック)。地・文字・縁・チェックの印とスライダーの差し色
-		inline Entry WindowControlBg{ "GenWave.WindowControlBg", []() -> juce::Colour { return juce::Colour(0xff26262f); } };
 		inline Entry WindowControlText{ "GenWave.WindowControlText", []() -> juce::Colour { return Palette::OffWhite; } };
-		inline Entry WindowControlOutline{ "GenWave.WindowControlOutline", []() -> juce::Colour { return Palette::BorderGray; } };
 		inline Entry WindowControlAccent{ "GenWave.WindowControlAccent", []() -> juce::Colour { return Palette::MikuPink; } };
 	};
 
@@ -766,26 +769,42 @@ namespace GuiColor {
 	namespace ComboBox {
 		inline Entry Text{ "ComboBox.Text", []() -> juce::Colour { return Palette::OffBlack; } };
 		inline Entry Bg{ "ComboBox.Bg", []() -> juce::Colour { return Palette::OffWhite; } };
-		inline Entry Arrow{ "ComboBox.Arrow", []() -> juce::Colour { return juce::Colours::grey; } };
+		inline Entry Arrow{ "ComboBox.Arrow", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry Border{ "ComboBox.Border", []() -> juce::Colour { return juce::Colour(0xffd2d2d2); } };
 
 		// ドロップダウン。選んでいる行だけ地色を上げて、
 		// それ以外は一段落とすことで、どこにいるかが分かるようにする。
 		inline Entry PopupSelectedBg{ "ComboBox.PopupSelectedBg", []() -> juce::Colour { return Palette::OffWhite; } };
+		inline Entry PopupSelectedText{ "ComboBox.PopupSelectedText", []() -> juce::Colour { return Palette::OffBlack; } };
 		inline Entry PopupBg{ "ComboBox.PopupBg", []() -> juce::Colour { return Palette::OffWhite.get().darker(0.2f); } };
+		inline Entry PopupBorder{ "ComboBox.PopupBorder", []() -> juce::Colour { return juce::Colour(0xff747a78); } };
 	};
+
+	// 右クリックなどで開くメニュー。選べない項目の字と区切り線は、コンボボックスの一覧もここの色を使う
+	namespace PopupMenu {
+		inline Entry Text{ "PopupMenu.Text", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry TextDisabled{ "PopupMenu.TextDisabled", []() -> juce::Colour { return juce::Colour(0xff6f787c); } };
+		inline Entry Bg{ "PopupMenu.Bg", []() -> juce::Colour { return Palette::OffWhite.get().darker(0.2f); } };
+		inline Entry SelectedText{ "PopupMenu.SelectedText", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry SelectedBg{ "PopupMenu.SelectedBg", []() -> juce::Colour { return Palette::OffWhite; } };
+		inline Entry Border{ "PopupMenu.Border", []() -> juce::Colour { return juce::Colour(0xffadb2b4); } };
+		inline Entry Separator{ "PopupMenu.Separator", []() -> juce::Colour { return juce::Colour(0xff6f787c); } };
+	}
 	namespace ToggleButton {
 		inline Entry Fg{ "ToggleButton.Fg", []() -> juce::Colour { return defaultFgColor; } };
 
 		// 四角の枠は常に同じ色で、中のランプだけが状態で入れ替わる。
 		inline Entry Box{ "ToggleButton.Box", []() -> juce::Colour { return Palette::OffWhite; } };
 
-		// ON/OFF ボタン (4.5.0)。外枠は Box、その中の溝と、左 (ON)・右 (OFF) へ動くつまみ
-		inline Entry Track{ "ToggleButton.Track", []() -> juce::Colour { return juce::Colour(0xff5f5f77); } };
-		inline Entry Knob{ "ToggleButton.Knob", []() -> juce::Colour { return juce::Colour(0xffcbcbff); } };
+		// ON/OFF ボタン (4.5.0)。外枠は Box、そのすぐ内側の縁、中の溝と、左 (ON)・右 (OFF) へ動くつまみ。
+		// 1 つを選ぶボタンは、点いているとつまみの色、消えていると溝の色
+		inline Entry Edge{ "ToggleButton.Edge", []() -> juce::Colour { return Palette::OffBlack; } };
+		inline Entry Track{ "ToggleButton.Track", []() -> juce::Colour { return juce::Colour(0xff4c4c4c); } };
+		inline Entry Knob{ "ToggleButton.Knob", []() -> juce::Colour { return Palette::OffWhite; } };
 
 		// アルゴリズムマトリックスのマス目 (つながっている / いない)
 		inline Entry LampOn{ "ToggleButton.LampOn", []() -> juce::Colour { return Palette::OffWhite; } };
-		inline Entry LampOff{ "ToggleButton.LampOff", []() -> juce::Colour { return Palette::OffBlack.get().brighter(0.3f); } };
+		inline Entry LampOff{ "ToggleButton.LampOff", []() -> juce::Colour { return juce::Colour(0xff666d6b); } };
 	};
 
 	// 段ごとの値を並べて描く帯 (SSG SW エンベロープなど)。
@@ -815,7 +834,11 @@ namespace GuiColor {
 		inline Entry Text{ "TextButton.Text", []() -> juce::Colour { return Palette::OffBlack; } };
 		inline Entry TextOn{ "TextButton.TextOn", []() -> juce::Colour { return Palette::OffBlack; } };
 		inline Entry Bg{ "TextButton.Bg", []() -> juce::Colour { return Palette::OffWhite; } };
-		inline Entry Border{ "TextButton.Border", []() -> juce::Colour { return Palette::BorderGray; } };
+
+		// 標準のボタンだけが使う。押しているあいだの地、下端の線、隣とつながったときの仕切り
+		inline Entry BgDown{ "TextButton.BgDown", []() -> juce::Colour { return juce::Colour(0xffcccccc); } };
+		inline Entry Border{ "TextButton.Border", []() -> juce::Colour { return juce::Colour(0xffd2d2d2); } };
+		inline Entry Separator{ "TextButton.Separator", []() -> juce::Colour { return Palette::OffBlack; } };
 	};
 	// EDIT 区分
 	namespace Edit {

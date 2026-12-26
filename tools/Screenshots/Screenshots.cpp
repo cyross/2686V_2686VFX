@@ -55,6 +55,8 @@
 
 #include "Core/Processor/PluginProcessor.h"
 #include "Core/Editor/PluginEditor.h"
+#include "Shared/Core/Gui/GuiColorFile.h"
+#include "Shared/Core/Gui/GuiColorTheme.h"
 #include "Shared/Core/Gui/GuiComponents.h"
 #include "Shared/Core/Gui/GuiI18n.h"
 
@@ -2041,7 +2043,7 @@ namespace
     {
         std::printf(
             "使い方: Screenshots_<プラグイン> --out <出力先> [--lang ja|en] [--fx-name <名前>]\n"
-            "        [--no-params] [--no-groups] [--no-windows] [--no-preview] [--tab <タブ名>]... [--dedupe] [--shard <何組目> <組の数>]\n");
+            "        [--no-params] [--no-groups] [--no-windows] [--no-preview] [--tab <タブ名>]... [--dedupe] [--colors <色設定ファイル | ひな形の名前>] [--shard <何組目> <組の数>]\n");
     }
 }
 
@@ -2066,6 +2068,23 @@ int main(int argc, char** argv)
         else if (a == "--tab") opt.onlyTabs.add(next());
         else if (a == "--shard") { opt.shard = next().getIntValue(); opt.shards = juce::jmax(1, next().getIntValue()); }
         else if (a == "--dedupe") opt.dedupe = true;
+        else if (a == "--colors")
+        {
+            // 色設定ファイル、または配色のひな形の名前 (vivid など)
+            const auto name = next();
+            bool found = false;
+
+            for (const auto& theme : GuiColorTheme::all())
+            {
+                if (theme.name != name) continue;
+
+                GuiColor::ensureDefaults();
+                for (const auto& kv : GuiColor::registry()) GuiColor::setColour(kv.first, GuiColorTheme::colourFor(theme, kv.first, kv.second->defaultColour()));
+                found = true;
+            }
+
+            if (!found && !GuiColorFile::apply(juce::File::getCurrentWorkingDirectory().getChildFile(name))) { usage(); return 2; }
+        }
         else if (a == "--verbose") opt.verbose = true;
         else if (a == "--help" || a == "-h") { usage(); return 0; }
         else { usage(); return 2; }

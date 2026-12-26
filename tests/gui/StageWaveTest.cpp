@@ -28,7 +28,7 @@
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
 #include "Shared/Core/Gui/GuiBase.h"
 #include "Shared/Core/Gui/GuiComponents.h"
-#include "Gui/Settings/GuiSettingsText.h"
+#include "Shared/Gui/Const/GuiSettingsText.h"
 
 #include "./EditorTestAccess.h"
 #include "./GuiTestChips.h"

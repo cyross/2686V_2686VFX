@@ -2,7 +2,7 @@
 
 #include <JuceHeader.h>
 #include <vector>
-#include "./GuiOpzx7Values.h"
+#include "Shared/Gui/Const/GuiOpzx7Values.h"
 
 struct RowConfigOpzx7File {
     juce::Rectangle<int>& rect;

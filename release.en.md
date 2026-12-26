@@ -1,4 +1,4 @@
-# Release Histories
+﻿# Release Histories
 
 ## v4.5.0
 
@@ -47,9 +47,26 @@
 - **Importing an FX order can also pick `.2fx`, `.2fx.json` and `.2fx.yaml`**. If the file does not hold an order, you are told so and nothing changes
 - **Buttons, tabs and category titles now use pastel colours**
   - Hues are unchanged and the text is off-black throughout. Saved colour settings still work. Every plugin
+  - Off-black is now a deeper `#010405`, and the "Preview build process" button is a pastel blue (`#a8a8ff`)
 - **Colours are loaded automatically at startup**
   - `init_colors.ccolor.json`, directly under the `2686V` folder, is read at every start and created from the current colours if missing. Colours in the settings file take priority. Every plugin
-- **Toggles are now ON/OFF switches instead of check boxes**. The knob is on the left for ON and on the right for OFF. The colours are `ToggleButton.Track` and `ToggleButton.Knob` in COLORS. Every plugin
+- **Added 21 ready-made colour files**
+  - They are created directly under the colour settings folder at startup, only where missing. Pick one with "Import" in COLORS. Every plugin
+  - The defaults `default_colors`, `vivid`, OS colours `win95_sys`, `win11_sys` and `mac_sys`, and the standard web colours `web`
+  - `red`, `blue`, `green`, `yellow`, `pink` and `purple`, each with a vivid version such as `vivid_red`
+  - `high_contrast`, `monochrome`, and `mono`, which has stronger light and dark than `monochrome`
+  - Files you have edited are never overwritten. Untouched ones are remade when a new version changes the colours (so is `init_colors`)
+- **Added an Alpha (opacity) slider to the colour editor**. Colours written without alpha (6 digits) are read as opaque (`FF`). Every plugin
+- **Toggles are now ON/OFF switches instead of check boxes**. The knob is on the left for ON and on the right for OFF. The colours are `ToggleButton.Track`, `ToggleButton.Knob` and `ToggleButton.Edge` (the rim) in COLORS. Every plugin
+  - Buttons that pick one of several, such as the graph buttons (AMP, PITCH and so on) and ROUTING / FEEDBACK in the algorithm matrix, are now square buttons that light up as a whole
+- **Sliders share one look**
+  - The zoom sliders of the graphs, the waveform preview and the 3D waveform view, the key and similar sliders of the build process preview and the file browser, and the RGB and Alpha sliders now match the parameter sliders. Every plugin
+- **Combo boxes, popup menus and standard text buttons share one look**. The shadow and the black outline are gone, and the corner radius is 4 px. Every plugin
+  - The combo boxes in the graphs, the waveform windows, the file browser and the colour dialog have the same shape and colours
+  - Standard buttons placed side by side (such as Dry, 50% and Wet in FX) are joined and divided by a black line. Coloured buttons are unchanged
+  - The colours are `ComboBox.`, `PopupMenu.` and `TextButton.` in COLORS, and all 21 colour templates include them
+- **The buttons at the top right are smaller** (by 8 px each way). They are packed to the right, except that the button that closes the waveform preview sits at the preview's left edge. Every plugin
+- **Closed up the gap between TARGET and the name of an operator or pad**
 - **Several build process preview windows can be open at once**
   - Every press of "Preview build process" or "Stages" opens another window. Each window has its own Draw setting, so amplitude and frequency can be compared side by side. Tempo, key and the other settings stay the same in all windows
   - Added "Close all previews" and "Close" to close them all. Every plugin except 2686VFX

@@ -25,8 +25,21 @@ namespace GuiColor
 		registry()[juce::String(id)] = this;
 	}
 
+	void ensureDefaults()
+	{
+		static const bool done = [] {
+			for (const auto& kv : registry()) juce::ignoreUnused(kv.second->defaultColour());
+
+			return true;
+		}();
+
+		juce::ignoreUnused(done);
+	}
+
 	void setColour(const juce::String& id, juce::Colour colour)
 	{
+		ensureDefaults();
+
 		auto it = registry().find(id);
 
 		if (it == registry().end()) return;
