@@ -33,8 +33,31 @@
 #include "./EditorTestAccess.h"
 #include "./GuiTestChips.h"
 
+#if JUCE_WINDOWS
+ #define NOMINMAX
+ #define WIN32_LEAN_AND_MEAN
+ #include <windows.h>
+#endif
+
 namespace
 {
+	// 窓は後から閉じる (callAsync) ので、溜まっているメッセージを流す
+	void pumpMessages()
+	{
+#if JUCE_WINDOWS
+		const auto until = juce::Time::getMillisecondCounter() + 200;
+
+		while (juce::Time::getMillisecondCounter() < until)
+		{
+			MSG message;
+
+			while (PeekMessage(&message, nullptr, 0, 0, PM_REMOVE)) DispatchMessage(&message);
+
+			juce::Thread::sleep(5);
+		}
+#endif
+	}
+
 	float peakOf(const std::vector<float>& v)
 	{
 		float peak = 0.0f;
@@ -1339,8 +1362,10 @@ TEST_CASE("生成過程プレビュー: 窓をいくつも開き、描き方だ�
 
 	CHECK(a.getTopLevelComponent()->getPosition() != b.getTopLevelComponent()->getPosition());
 
-	// 窓のタイトルは、エディタの枠の見出しとは別の文言
-	CHECK(a.getTopLevelComponent()->getName() == juce::String(u8"生成過程プレビュー"));
+	// 窓のタイトルは、エディタの枠の見出しとは別の文言。後ろに開いた順の通し番号が付く
+	CHECK(launcher->windowTitle(0) == juce::String(u8"生成過程プレビュー [1]"));
+	CHECK(launcher->windowTitle(1) == juce::String(u8"生成過程プレビュー [2]"));
+	CHECK(launcher->windowTitle(2) == juce::String(u8"生成過程プレビュー [3]"));
 	CHECK(findAll<juce::Label>(*launcher, [](juce::Label& l) { return l.getText() == juce::String(u8"各種プレビュー表示"); }).size() == 1);
 
 	const auto styleBox = [](GuiStageWave& s) {
@@ -1364,9 +1389,23 @@ TEST_CASE("生成過程プレビュー: 窓をいくつも開き、描き方だ�
 	toggle(a)->setToggleState(false, juce::sendNotificationSync);
 	CHECK_FALSE(toggle(b)->getToggleState());
 
+	// 途中の窓を閉じても残りの番号は変わらず、次の窓は最後の番号の続きになる
+	dynamic_cast<GuiStageWaveWindow*>(b.getTopLevelComponent())->closeButtonPressed();
+	pumpMessages();
+	REQUIRE(launcher->windowCount() == 2);
+	CHECK(launcher->windowTitle(1) == juce::String(u8"生成過程プレビュー [3]"));
+
+	launcher->openAnotherWindow();
+	CHECK(launcher->windowTitle(2) == juce::String(u8"生成過程プレビュー [4]"));
+
 	launcher->setWindowOpen(false);
 	CHECK(launcher->windowCount() == 0);
 	CHECK_FALSE(launcher->isWindowOpen());
+
+	// 全部閉じたら 1 へ戻る
+	launcher->openAnotherWindow();
+	CHECK(launcher->windowTitle(0) == juce::String(u8"生成過程プレビュー [1]"));
+	launcher->setWindowOpen(false);
 
 	editor.reset();
 }

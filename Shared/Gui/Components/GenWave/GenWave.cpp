@@ -125,7 +125,10 @@ void GuiGenWave::openAnotherWindow()
 {
     juce::Component::SafePointer<GuiGenWave> safe(this);
 
-    auto window = std::make_unique<GuiStageWaveWindow>(ctx, std::function<void()>{});
+    // タイトルの通し番号。開いているあいだは変えず、全部閉じたら 1 へ戻る
+    const int number = m_windows.empty() ? 1 : m_windows.back()->number() + 1;
+
+    auto window = std::make_unique<GuiStageWaveWindow>(ctx, number, std::function<void()>{});
     auto* opened = window.get();
 
     // 閉じるボタンからは、窓を捨てる前に呼び出し元を抜けるよう、後で閉じる

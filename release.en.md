@@ -71,6 +71,7 @@
 - **Closed up the gap between TARGET and the name of an operator or pad**
 - **Several build process preview windows can be open at once**
   - Every press of "Preview build process" or "Stages" opens another window. Each window has its own Draw setting, so amplitude and frequency can be compared side by side. Tempo, key and the other settings stay the same in all windows
+  - Window titles carry a number in the order they were opened: "[1]", "[2]" and so on. It goes back to 1 once all of them are closed
   - Added "Close all previews" and "Close" to close them all. Every plugin except 2686VFX
 - **AMP ENV now has "AL", the level the attack climbs to** (only while "USE AL" is on)
   - The AMP ENV of channels and RHYTHM pads, and of OPZX7 and OP24 operators

@@ -393,12 +393,15 @@ private:
 class GuiStageWaveWindow : public juce::DocumentWindow
 {
 public:
-	GuiStageWaveWindow(const GuiContext& context, std::function<void()> closed);
+	// number はタイトルに「[n]」と付ける通し番号 (4.5.0)
+	GuiStageWaveWindow(const GuiContext& context, int number, std::function<void()> closed);
 
 	// 閉じるボタンを押されたとき
 	std::function<void()> onClose;
 
 	GuiStageWave& content() { return *m_content; }
+
+	int number() const { return m_number; }
 
 	void closeButtonPressed() override { if (onClose) onClose(); }
 
@@ -408,6 +411,7 @@ public:
 
 private:
 	GuiStageWave* m_content = nullptr;
+	int m_number = 1;
 
 	// 窓の地も COLORS の変更に付いていく
 	GuiColor::Refresher m_colourRefresher{ [this] { setBackgroundColour(GuiColor::GenWave::WindowBg); } };
