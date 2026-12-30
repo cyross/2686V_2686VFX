@@ -76,6 +76,7 @@ target_compile_definitions(ParamDump PRIVATE
     # 名前と版は出力にそのまま載せる
     CY_HAS_CURVE=1
 
+    CY_PLUGIN_GROUP="Multi"
     JucePlugin_Name="2686V"
     JucePlugin_VersionString="${PROJECT_VERSION}"
 )
@@ -131,6 +132,7 @@ target_compile_definitions(ParamDumpFx PRIVATE
 
     CY_HAS_CURVE=0
 
+    CY_PLUGIN_GROUP="Fx"
     JucePlugin_Name="2686VFX"
     JucePlugin_VersionString="${PROJECT_VERSION}"
 )
@@ -187,6 +189,7 @@ target_compile_definitions(ParamDumpOp24 PRIVATE
 
     CY_HAS_CURVE=1
 
+    CY_PLUGIN_GROUP="Modern"
     JucePlugin_Name="OP24V"
     JucePlugin_VersionString="${PROJECT_VERSION}"
 )
