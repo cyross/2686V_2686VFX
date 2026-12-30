@@ -183,58 +183,78 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
 - Windows
   - x86-64
     - VST3
-      - 2686V.vst3 : シンセプラグイン「2686V」
-      - 2686VLight.vst3 : シンセプラグイン「2686VLight」
-      - 26V.vst3 : シンセプラグイン「26V」
-      - 86V.vst3 : シンセプラグイン「86V」
-      - OPNV.vst3 : シンセプラグイン「OPNV」
-      - OPLV.vst3 : シンセプラグイン「OPLV」
-      - OPMV.vst3 : シンセプラグイン「OPMV」
-      - OPZX7SV.vst3 : シンセプラグイン「OPZX7SV」
-      - PULSEV.vst3 : シンセプラグイン「PULSEV」
-      - WTV.vst3 : シンセプラグイン「WTV」
-      - PCMV.vst3 : シンセプラグイン「PCMV」
-      - 2686VFX.vst3 : エフェクトプラグイン「2686VFX」
+      - Multi : マルチプラグインフォルダ
+          - 2686V.vst3 : シンセプラグイン「2686V」
+          - 2686VLight.vst3 : シンセプラグイン「2686VLight」
+          - 26V.vst3 : シンセプラグイン「26V」
+          - 86V.vst3 : シンセプラグイン「86V」
+      - Legacy: レガシープラグインフォルダ
+          - OPNV.vst3 : シンセプラグイン「OPNV」
+          - OPLV.vst3 : シンセプラグイン「OPLV」
+          - OPMV.vst3 : シンセプラグイン「OPMV」
+          - PULSEV.vst3 : シンセプラグイン「PULSEV」
+          - WTV.vst3 : シンセプラグイン「WTV」
+          - PCMV.vst3 : シンセプラグイン「PCMV」
+      - Modern: モダンプラグインフォルダ
+          - OPZX7SV.vst3 : シンセプラグイン「OPZX7SV」
+          - OP24V.vst3 : シンセプラグイン「OP24V」
+      - Fx: エフェクトプラグインフォルダ
+          - 2686VFX.vst3 : エフェクトプラグイン「2686VFX」
     - Standalone
-      - 2686V.exe : 2686V のスタンドアロンプログラム
-      - 2686VLight.exe : 2686VLight のスタンドアロンプログラム
-      - 26V.exe : 26V のスタンドアロンプログラム
-      - 86V.exe : 86V のスタンドアロンプログラム
-      - OPNV.exe : OPNV のスタンドアロンプログラム
-      - OPLV.exe : OPLV のスタンドアロンプログラム
-      - OPMV.exe : OPMV のスタンドアロンプログラム
-      - OPZX7SV.exe : OPZX7SV のスタンドアロンプログラム
-      - PULSEV.exe : PULSEV のスタンドアロンプログラム
-      - WTV.exe : WTV のスタンドアロンプログラム
-      - PCMV.exe : PCMV のスタンドアロンプログラム
-      - 2686VFX.exe : 2686VFX のスタンドアロンプログラム
+      - Multi : マルチプラグインフォルダ
+          - 2686V.exe : 2686V のスタンドアロンプログラム
+          - 2686VLight.exe : 2686VLight のスタンドアロンプログラム
+          - 26V.exe : 26V のスタンドアロンプログラム
+          - 86V.exe : 86V のスタンドアロンプログラム
+      - Legacy: レガシープラグインフォルダ
+          - OPNV.exe : OPNV のスタンドアロンプログラム
+          - OPLV.exe : OPLV のスタンドアロンプログラム
+          - OPMV.exe : OPMV のスタンドアロンプログラム
+          - PULSEV.exe : PULSEV のスタンドアロンプログラム
+          - WTV.exe : WTV のスタンドアロンプログラム
+          - PCMV.exe : PCMV のスタンドアロンプログラム
+      - Modern: モダンプラグインフォルダ
+          - OPZX7SV.exe : OPZX7SV のスタンドアロンプログラム
+          - OP24V.exe : OP24V のスタンドアロンプログラム
+      - Fx: エフェクトプラグインフォルダ
+          - 2686VFX.exe : 2686VFX のスタンドアロンプログラム
   - ARM64
     - VST3
-      - 2686V.vst3 : シンセプラグイン「2686V」
-      - 2686VLight.vst3 : シンセプラグイン「2686VLight」
-      - 26V.vst3 : シンセプラグイン「26V」
-      - 86V.vst3 : シンセプラグイン「86V」
-      - OPNV.vst3 : シンセプラグイン「OPNV」
-      - OPLV.vst3 : シンセプラグイン「OPLV」
-      - OPMV.vst3 : シンセプラグイン「OPMV」
-      - OPZX7SV.vst3 : シンセプラグイン「OPZX7SV」
-      - PULSEV.vst3 : シンセプラグイン「PULSEV」
-      - WTV.vst3 : シンセプラグイン「WTV」
-      - PCMV.vst3 : シンセプラグイン「PCMV」
-      - 2686VFX.vst3 : エフェクトプラグイン「2686VFX」
+      - Multi : マルチプラグインフォルダ
+          - 2686V.vst3 : シンセプラグイン「2686V」
+          - 2686VLight.vst3 : シンセプラグイン「2686VLight」
+          - 26V.vst3 : シンセプラグイン「26V」
+          - 86V.vst3 : シンセプラグイン「86V」
+      - Legacy: レガシープラグインフォルダ
+          - OPNV.vst3 : シンセプラグイン「OPNV」
+          - OPLV.vst3 : シンセプラグイン「OPLV」
+          - OPMV.vst3 : シンセプラグイン「OPMV」
+          - PULSEV.vst3 : シンセプラグイン「PULSEV」
+          - WTV.vst3 : シンセプラグイン「WTV」
+          - PCMV.vst3 : シンセプラグイン「PCMV」
+      - Modern: モダンプラグインフォルダ
+          - OPZX7SV.vst3 : シンセプラグイン「OPZX7SV」
+          - OP24V.vst3 : シンセプラグイン「OP24V」
+      - Fx: エフェクトプラグインフォルダ
+          - 2686VFX.vst3 : エフェクトプラグイン「2686VFX」
     - Standalone
-      - 2686V.exe : 2686V のスタンドアロンプログラム
-      - 2686VLight.exe : 2686VLight のスタンドアロンプログラム
-      - 26V.exe : 26V のスタンドアロンプログラム
-      - 86V.exe : 86V のスタンドアロンプログラム
-      - OPNV.exe : OPNV のスタンドアロンプログラム
-      - OPLV.exe : OPLV のスタンドアロンプログラム
-      - OPMV.exe : OPMV のスタンドアロンプログラム
-      - OPZX7SV.exe : OPZX7SV のスタンドアロンプログラム
-      - PULSEV.exe : PULSEV のスタンドアロンプログラム
-      - WTV.exe : WTV のスタンドアロンプログラム
-      - PCMV.exe : PCMV のスタンドアロンプログラム
-      - 2686VFX.exe : 2686VFX のスタンドアロンプログラム
+      - Multi : マルチプラグインフォルダ
+          - 2686V.exe : 2686V のスタンドアロンプログラム
+          - 2686VLight.exe : 2686VLight のスタンドアロンプログラム
+          - 26V.exe : 26V のスタンドアロンプログラム
+          - 86V.exe : 86V のスタンドアロンプログラム
+      - Legacy: レガシープラグインフォルダ
+          - OPNV.exe : OPNV のスタンドアロンプログラム
+          - OPLV.exe : OPLV のスタンドアロンプログラム
+          - OPMV.exe : OPMV のスタンドアロンプログラム
+          - PULSEV.exe : PULSEV のスタンドアロンプログラム
+          - WTV.exe : WTV のスタンドアロンプログラム
+          - PCMV.exe : PCMV のスタンドアロンプログラム
+      - Modern: モダンプラグインフォルダ
+          - OPZX7SV.exe : OPZX7SV のスタンドアロンプログラム
+          - OP24V.exe : OP24V のスタンドアロンプログラム
+      - Fx: エフェクトプラグインフォルダ
+          - 2686VFX.exe : 2686VFX のスタンドアロンプログラム
 - Readme.md : 簡易ドキュメント
 - Readme.en.md : 簡易ドキュメント(英語版)
 - COPYING.txt : GPLv3ライセンス条項
@@ -250,6 +270,7 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
     - [Dir]2686VLPresets           : 2686VLight用プリセットファイルフォルダ
     - [Dir]26VPresets              : 26V用プリセットファイルフォルダ
     - [Dir]2686VOPresets           : 86V用プリセットファイルフォルダ
+    - [Dir]OP24Presets             : OP24用プリセットファイルフォルダ
     - [Dir]OPZX7Presets            : OPZX7SV用プリセットファイルフォルダ
     - [Dir]OPNVPresets             : OPNV用プリセットファイルフォルダ
     - [Dir]OPLVPresets             : OPLV用プリセットファイルフォルダ

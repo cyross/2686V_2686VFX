@@ -183,58 +183,78 @@ Please refer to [features.en.md](features.en.md) in the same directory.
 - Windows
   - x86-64
     - VST3
-      - 2686V.vst3 : the "2686V" synth plugin
-      - 2686VLight.vst3 : the "2686VLight" synth plugin
-      - 26V.vst3 : the "26V" synth plugin
-      - 86V.vst3 : the "86V" synth plugin
-      - OPNV.vst3 : the "OPNV" synth plugin
-      - OPLV.vst3 : the "OPLV" synth plugin
-      - OPMV.vst3 : the "OPMV" synth plugin
-      - OPZX7SV.vst3 : the "OPZX7SV" synth plugin
-      - PULSEV.vst3 : the "PULSEV" synth plugin
-      - WTV.vst3 : the "WTV" synth plugin
-      - PCMV.vst3 : the "PCMV" synth plugin
-      - 2686VFX.vst3 : the "2686VFX" effect plugin
+      - Multi : Multi Channel Plugin Folder
+          - 2686V.vst3 : the "2686V" synth plugin
+          - 2686VLight.vst3 : the "2686VLight" synth plugin
+          - 26V.vst3 : the "26V" synth plugin
+          - 86V.vst3 : the "86V" synth plugin
+      - Legacy: Legacy Channel Plugin Folder
+          - OPNV.vst3 : the "OPNV" synth plugin
+          - OPLV.vst3 : the "OPLV" synth plugin
+          - OPMV.vst3 : the "OPMV" synth plugin
+          - PULSEV.vst3 : the "PULSEV" synth plugin
+          - WTV.vst3 : the "WTV" synth plugin
+          - PCMV.vst3 : the "PCMV" synth plugin
+      - Modern: Modern Channel Plugin Folder
+          - OPZX7SV.vst3 : the "OPZX7SV" synth plugin
+          - OP24V.vst3 : the "OP24V" synth plugin
+      - Fx: Effect Plugin Folder
+          - 2686VFX.vst3 : the "2686VFX" effect plugin
     - Standalone
-      - 2686V.exe : the standalone program for 2686V
-      - 2686VLight.exe : the standalone program for 2686VLight
-      - 26V.exe : the standalone program for 26V
-      - 86V.exe : the standalone program for 86V
-      - OPNV.exe : the standalone program for OPNV
-      - OPLV.exe : the standalone program for OPLV
-      - OPMV.exe : the standalone program for OPMV
-      - OPZX7SV.exe : the standalone program for OPZX7SV
-      - PULSEV.exe : the standalone program for PULSEV
-      - WTV.exe : the standalone program for WTV
-      - PCMV.exe : the standalone program for PCMV
-      - 2686VFX.exe : the standalone program for 2686VFX
+      - Multi : Multi Channel Plugin Folder
+          - 2686V.exe : the standalone program for 2686V
+          - 2686VLight.exe : the standalone program for 2686VLight
+          - 26V.exe : the standalone program for 26V
+          - 86V.exe : the standalone program for 86V
+      - Legacy: Legacy Channel Plugin Folder
+          - OPNV.exe : the standalone program for OPNV
+          - OPLV.exe : the standalone program for OPLV
+          - OPMV.exe : the standalone program for OPMV
+          - PULSEV.exe : the standalone program for PULSEV
+          - WTV.exe : the standalone program for WTV
+          - PCMV.exe : the standalone program for PCMV
+      - Modern: Modern Channel Plugin Folder
+          - OPZX7SV.exe : the standalone program for OPZX7SV
+          - OP24V.vst3 : the standalone program for OP24V
+      - Fx: Effect Plugin Folder
+          - 2686VFX.exe : the standalone program for 2686VFX
   - ARM64
     - VST3
-      - 2686V.vst3 : the "2686V" synth plugin
-      - 2686VLight.vst3 : the "2686VLight" synth plugin
-      - 26V.vst3 : the "26V" synth plugin
-      - 86V.vst3 : the "86V" synth plugin
-      - OPNV.vst3 : the "OPNV" synth plugin
-      - OPLV.vst3 : the "OPLV" synth plugin
-      - OPMV.vst3 : the "OPMV" synth plugin
-      - OPZX7SV.vst3 : the "OPZX7SV" synth plugin
-      - PULSEV.vst3 : the "PULSEV" synth plugin
-      - WTV.vst3 : the "WTV" synth plugin
-      - PCMV.vst3 : the "PCMV" synth plugin
-      - 2686VFX.vst3 : the "2686VFX" effect plugin
+      - Multi : Multi Channel Plugin Folder
+          - 2686V.vst3 : the "2686V" synth plugin
+          - 2686VLight.vst3 : the "2686VLight" synth plugin
+          - 26V.vst3 : the "26V" synth plugin
+          - 86V.vst3 : the "86V" synth plugin
+      - Legacy: Legacy Channel Plugin Folder
+          - OPNV.vst3 : the "OPNV" synth plugin
+          - OPLV.vst3 : the "OPLV" synth plugin
+          - OPMV.vst3 : the "OPMV" synth plugin
+          - PULSEV.vst3 : the "PULSEV" synth plugin
+          - WTV.vst3 : the "WTV" synth plugin
+          - PCMV.vst3 : the "PCMV" synth plugin
+      - Modern: Modern Channel Plugin Folder
+          - OPZX7SV.vst3 : the "OPZX7SV" synth plugin
+          - OP24V.vst3 : the "OP24V" synth plugin
+      - Fx: Effect Plugin Folder
+          - 2686VFX.vst3 : the "2686VFX" effect plugin
     - Standalone
-      - 2686V.exe : the standalone program for 2686V
-      - 2686VLight.exe : the standalone program for 2686VLight
-      - 26V.exe : the standalone program for 26V
-      - 86V.exe : the standalone program for 86V
-      - OPNV.exe : the standalone program for OPNV
-      - OPLV.exe : the standalone program for OPLV
-      - OPMV.exe : the standalone program for OPMV
-      - OPZX7SV.exe : the standalone program for OPZX7SV
-      - PULSEV.exe : the standalone program for PULSEV
-      - WTV.exe : the standalone program for WTV
-      - PCMV.exe : the standalone program for PCMV
-      - 2686VFX.exe : the standalone program for 2686VFX
+      - Multi : Multi Channel Plugin Folder
+          - 2686V.exe : the standalone program for 2686V
+          - 2686VLight.exe : the standalone program for 2686VLight
+          - 26V.exe : the standalone program for 26V
+          - 86V.exe : the standalone program for 86V
+      - Legacy: Legacy Channel Plugin Folder
+          - OPNV.exe : the standalone program for OPNV
+          - OPLV.exe : the standalone program for OPLV
+          - OPMV.exe : the standalone program for OPMV
+          - PULSEV.exe : the standalone program for PULSEV
+          - WTV.exe : the standalone program for WTV
+          - PCMV.exe : the standalone program for PCMV
+      - Modern: Modern Channel Plugin Folder
+          - OPZX7SV.exe : the standalone program for OPZX7SV
+          - OP24V.vst3 : the standalone program for OP24V
+      - Fx: Effect Plugin Folder
+          - 2686VFX.exe : the standalone program for 2686VFX
 - Readme.md : brief documentation
 - Readme.en.md : brief documentation (English)
 - COPYING.txt : the GPLv3 licence terms
@@ -251,6 +271,7 @@ Please refer to [features.en.md](features.en.md) in the same directory.
     - [Dir]26VPresets              : the preset file folder for 26V
     - [Dir]2686VOPresets           : the preset file folder for 86V
     - [Dir]OPZX7Presets            : the preset file folder for OPZX7S
+    - [Dir]OP24Presets             : the preset file folder for OP24
     - [Dir]OPNVPresets             : the preset file folder for OPNV
     - [Dir]OPLVPresets             : the preset file folder for OPLV
     - [Dir]OPMVPresets             : the preset file folder for OPMV
