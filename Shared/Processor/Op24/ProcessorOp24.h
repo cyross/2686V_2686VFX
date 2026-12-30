@@ -55,6 +55,12 @@ class Op24Processor : public PrBase, public ParamMod::Applier
     std::array<std::atomic<float>*, Op24PrValue::ops> pOpDelay = { nullptr };
 
     std::array<std::atomic<float>*, Op24PrValue::ops> pOpMask = { nullptr };
+
+    // オペレーター単位のステレオ化 (4.5.0)
+    std::atomic<float>* pOpStereo = nullptr;
+    std::array<std::atomic<float>*, Op24PrValue::ops> pOpStereoPan = { nullptr };
+    std::array<std::atomic<float>*, Op24PrValue::ops> pOpStereoDepth = { nullptr };
+
     // TAP AMP / PITCH SEQUENCER
     TapSeq::Ptrs pTapAmp;
     TapSeq::Ptrs pTapPitch;

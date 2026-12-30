@@ -1527,7 +1527,7 @@ void GuiStageWave::paint(juce::Graphics& g)
 		// ① は FM だけ。それ以外は第 1 段に出している
 		const bool off = built ? !m_result.stageOn[(size_t)s] : (s == stageRaw && !fm);
 
-		drawView(g, viewArea(2, s), viewTitle(2, s), built ? &m_result.stages[(size_t)s] : nullptr, s >= stageUnison, off, m_rows3d[2][(size_t)s]);
+		drawView(g, viewArea(2, s), viewTitle(2, s), built ? &m_result.stages[(size_t)s] : nullptr, m_result.isStereo(s), off, m_rows3d[2][(size_t)s]);
 	}
 
 	m_player.draw(g, playerArea(), timeline(), juce::Time::getMillisecondCounterHiRes());

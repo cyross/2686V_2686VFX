@@ -211,6 +211,8 @@ namespace
         op.set("kor", env.kor);
         op.set("bypass", env.bypass);
         op.set("mask", env.mask);
+        op.set("stereoPan", CPV::OpStereo::Pan::initial);
+        op.set("stereoDepth", CPV::OpStereo::Depth::initial);
 
         // レジスタ側は OPZX7S の初期値のまま
         op.set("rgAr", CPV::Opzx7Rg::Ar::initial);
@@ -466,6 +468,8 @@ namespace
         op.set("kor", false);
         op.set("bypass", false);
         op.set("mask", false);
+        op.set("stereoPan", CPV::OpStereo::Pan::initial);
+        op.set("stereoDepth", CPV::OpStereo::Depth::initial);
 
         Notes ignored;
 
@@ -575,6 +579,9 @@ namespace
     // 元の音源のパン (-1: 左 / 0: 中央 / 1: 右)
     void writePan(Io::ParamWriter& root, int pan, Notes& notes)
     {
+        // オペレーター単位のステレオ化は元の音源に無いので、切にする
+        root.set("opStereo", false);
+
         // OPZX7S のパンは 0〜31 の 32 段で、端でも反対側がわずかに鳴る
         if (pan == 0) {
             root.set("panpotEnable", false);

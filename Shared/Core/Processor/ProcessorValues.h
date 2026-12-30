@@ -1015,6 +1015,29 @@ namespace CPV
 		inline constexpr bool initial = false;
 	}
 
+	// オペレーター単位のステレオ化 (4.5.0)
+	namespace OpStereo
+	{
+		namespace Enable
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace Pan
+		{
+			inline constexpr float min = -1.0f;
+			inline constexpr float max = 1.0f;
+			inline constexpr float initial = 0.0f;
+		}
+
+		namespace Depth
+		{
+			inline constexpr float min = 0.0f;
+			inline constexpr float max = 1.0f;
+			inline constexpr float initial = 0.0f;
+		}
+	}
+
 	namespace OplRg
 	{
 		namespace En

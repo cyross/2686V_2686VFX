@@ -398,6 +398,12 @@ struct CopyPanpot {
 	int panpot;
 };
 
+// オペレーター単位のステレオ化 (4.5.0)
+struct CopyOpStereo {
+	float pan;
+	float depth;
+};
+
 struct CopyPcm {
 	juce::String finename;
 	float pcmOffset;
@@ -549,6 +555,7 @@ struct CopyOpnaOpnOpmOp {
 struct CopyOpzx7 {
 	CopyOpzx7Base fmBase;
 	CopyPanpot panpot;
+	bool opStereo;
 	CopyLfoOpzx7 lfo;
 	CopyQuality quality;
 	CopyUnison unison;
@@ -557,6 +564,7 @@ struct CopyOpzx7 {
 struct CopyOp24 {
 	CopyOp24Base fmBase;
 	CopyPanpot panpot;
+	bool opStereo;
 	CopyLfoOp24 lfo;
 	CopyQuality quality;
 	CopyUnison unison;
@@ -573,6 +581,7 @@ struct CopyOpzx7Op {
 	CopyLfoOpzx7 lfo;
 	CopyEnvPitchAdsr pAdsr;
 	CopyMask mask;
+	CopyOpStereo stereo;
 
 	int waveSelect;
 };
@@ -588,6 +597,7 @@ struct CopyOp24Op {
 	CopyLfoOp24 lfo;
 	CopyEnvPitchAdsr pAdsr;
 	CopyMask mask;
+	CopyOpStereo stereo;
 
 	int waveSelect;
 };

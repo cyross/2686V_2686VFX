@@ -141,8 +141,12 @@ namespace StageWaveRender
 		std::array<GenWaveRender::Wave, StageProbe::maxOps> row1;
 		std::array<GenWaveRender::Wave, StageProbe::maxOps> row2;
 
-		// 第 3 段。① ② は真ん中だけ、③ から L / R を持つ
+		// 第 3 段。③ から L / R を持つ。① ② は OP STEREO が入っているとき (coreStereo) だけ L / R を持つ
 		std::array<GenWaveRender::Wave, stageCount> stages;
+		bool coreStereo = false;
+
+		// 段が L / R を持つか
+		bool isStereo(int stage) const { return stage >= stageUnison || coreStereo; }
 
 		// 段を使ったか (使わない段は枠を残して OFF と出す)
 		std::array<bool, stageCount> stageOn{};

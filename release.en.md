@@ -24,6 +24,11 @@
 - **Added "73 ★★ PSG/SSG" to the operator waveform (WAVE SHAPE)**
   - FM operators can use the same waveforms as the SSG channel (pulse / triangle-saw plus noise)
   - OPZX7 (2686V, 2686VLight, OPZX7SV) and OP24V
+- **Added "OP STEREO", which places operators left to right and near to far**
+  - Each operator has PAN (left to right) and DEPTH (the farther, the quieter and duller). They apply only where a carrier is output; modulation stays mono
+  - "STEREO PAN" and "STEREO DEPTH" were added to the TARGET list of PARAM ENV and TAP PARAM SEQUENCER
+  - While it is on, "1 Raw" and "2 After core" in the build process preview also show the L and R lines
+  - Works only while "OP STEREO" in PANPOT is on (off by default). OPZX7 (2686V, 2686VLight, OPZX7SV) and OP24V
 - **PCM: added "Fixed speed", "Tone mode" and "1 sec mode"**
   - Fixed speed: the sample plays at its own speed whichever key is pressed (OPZX7 and OP24 operators only)
   - Tone mode: the sample is treated as one cycle and repeated at the pitch of the key. "Fit" offers seven ways to fit a long sample into one cycle

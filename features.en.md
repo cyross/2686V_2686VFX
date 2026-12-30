@@ -84,6 +84,7 @@
       - Bypasses the amp envelope.
       - Used when you want the SSG software envelope to take priority.
   - As hardware features, a sound effect mode and an operator mask per operator.
+  - As a software feature, OP STEREO places the sound of each carrier operator left to right and near to far (OPZX7 and OP24 only, v4.5.0 and later).
   - As software features, envelopes per operator
     - SSG software amp envelope (6-tap / **11-tap**)
     - Pitch envelope (3-tap / **11-tap**)

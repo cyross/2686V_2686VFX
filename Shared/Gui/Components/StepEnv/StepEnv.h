@@ -146,6 +146,9 @@ public:
     void layoutComponentRow(juce::Rectangle<int>& rect);
     void setupGraph(std::function<void()> repaintGraph);
 
+    // 札 (Bypass / Enable) が切り替わったときに呼ぶものを足す
+    void watchFlag(std::function<void()> fn) { flag.watchToggle(std::move(fn)); }
+
     // Curve を持たないプラグインは graph だけを渡す。
     void updateGraph(GuiEnvelopeGraph& graph, CurveCore* p_curveCore = nullptr, bool isCurveMode = false, int posIdx = 0);
 

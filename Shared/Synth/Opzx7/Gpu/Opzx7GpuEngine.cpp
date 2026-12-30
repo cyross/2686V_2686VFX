@@ -392,6 +392,15 @@ namespace Opzx7Gpu
 		p.gainComp = c.m_unison.getGainComp();
 		p.coreAmp = ssgHwIdle(chip.ssgHwEnv) * wtAmpIdle(chip.wtAmpMod);
 		p.tapGain = tapGain;
+
+		// オペレーター単位のステレオ化
+		p.opStereo = c.m_stereo.enable ? 1 : 0;
+
+		for (int i = 0; i < ops; ++i) {
+			p.opGainL[i] = c.m_stereo.gainL[(size_t)i];
+			p.opGainR[i] = c.m_stereo.gainR[(size_t)i];
+			p.opLpfCoef[i] = c.m_stereo.lpfCoef[(size_t)i];
+		}
 	}
 
 	void Engine::fillInit(VoiceState& s, const Opzx7Core& c) const
@@ -421,7 +430,12 @@ namespace Opzx7Gpu
 
 		s.rateAcc = c.m_rateAccumulator;
 
-		for (int k = 0; k < 4; ++k) s.interp[k] = c.m_interp.s[k];
+		for (int k = 0; k < 4; ++k) {
+			s.interp[k] = c.m_interp.s[k];
+			s.interpR[k] = c.m_interpR.s[k];
+		}
+
+		for (int i = 0; i < ops; ++i) s.opLpf[i] = c.m_stereo.lpfState[(size_t)i];
 
 		s.lastSample = c.m_lastSample;
 		s.prevSample = c.m_prevSample;

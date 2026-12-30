@@ -21,6 +21,7 @@ namespace Opzx7GuiText
 		static inline const juce::String ssgEnv = u8"SSG HW ENV";
 		static inline const juce::String ks = u8"KEY SCALE";
 		static inline const juce::String mask = u8"MASK";
+		static inline const juce::String stereo = u8"STEREO";
 		static inline const juce::String panpot = u8"PANPOT";
 		static inline const juce::String optional = u8"OPTIONAL";
 		static inline const juce::String util = u8"UTILITY";
@@ -71,6 +72,7 @@ namespace Opzx7GuiText
 		static inline const juce::String amSmoothRatio = u8"SM.RATIO";
 		static inline const juce::String panpot = u8"PANPOT";
 		static inline const juce::String panpotEnable = u8"Enable";
+		static inline const juce::String opStereo = u8"OP STEREO";
 
 		namespace Pan
 		{
@@ -97,6 +99,8 @@ namespace Opzx7GuiText
 			static inline const juce::String Ksr = u8"KSR";
 			static inline const juce::String Ksl = u8"KSL";
 			static inline const juce::String Mask = u8"MASK";
+			static inline const juce::String StereoPan = u8"PAN";
+			static inline const juce::String StereoDepth = u8"DEPTH";
 			static inline const juce::String Fix = u8"Enable";
 			static inline const juce::String SEnv = u8"SSG.SHAPE";
 			static inline const juce::String SFreq = u8"FREQ";

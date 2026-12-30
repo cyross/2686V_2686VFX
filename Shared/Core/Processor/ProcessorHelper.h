@@ -3908,6 +3908,27 @@ namespace PrHelper {
 		); // OP Mask (Switch)
 	}
 
+	// オペレーター単位のステレオ化の入り切り (チャンネル, 4.5.0)
+	static inline void addOpStereoEnableParameter(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName) {
+		PrHelper::addBool(layout, prefix + CPK::Fm::opStereo, prefixName + CPN::Fm::opStereo, CPV::OpStereo::Enable::initial);
+	}
+
+	// オペレーターを置く位置 (4.5.0)
+	static inline void addOpStereoParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& namePrefix) {
+		PrHelper::addFloat(
+			layout,
+			prefix + CPK::Fm::stereoPan,
+			namePrefix + CPN::Fm::stereoPan,
+			CPV::OpStereo::Pan::min, CPV::OpStereo::Pan::max, CPV::OpStereo::Pan::initial
+		);
+		PrHelper::addFloat(
+			layout,
+			prefix + CPK::Fm::stereoDepth,
+			namePrefix + CPN::Fm::stereoDepth,
+			CPV::OpStereo::Depth::min, CPV::OpStereo::Depth::max, CPV::OpStereo::Depth::initial
+		);
+	}
+
 	static inline void addPcmParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName) {
 		PrHelper::addFloat(
 			layout, 

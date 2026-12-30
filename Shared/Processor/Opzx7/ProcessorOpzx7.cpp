@@ -24,6 +24,7 @@ void Opzx7Processor::createLayout(juce::AudioProcessorValueTreeState::ParameterL
     PrHelper::addOpzx7AlgFbParameters(layout, prefix, prefixName, Opzx7PrValue::Alg::max, Opzx7PrValue::Alg::initial);
     PrHelper::addQualityParameters(layout, prefix, prefixName);
     PrHelper::addOpzx7PanpotParameters(layout, prefix, prefixName);
+    PrHelper::addOpStereoEnableParameter(layout, prefix, prefixName);
     PrHelper::addUnisonParameters(layout, prefix, prefixName);
     PrHelper::addOpzx7LfoParameters(layout, prefix, prefixName);
     PrHelper::addSsgHwEnvParameters(layout, prefix, prefixName);
@@ -69,6 +70,7 @@ void Opzx7Processor::createLayout(juce::AudioProcessorValueTreeState::ParameterL
         PrHelper::addOpOpzx7LfoParameters(layout, opPrefix, opPrefixName);
         PrHelper::addDelayParameters(layout, opPrefix, opPrefixName);
         PrHelper::addOpMaskParameters(layout, opPrefix, opPrefixName);
+        PrHelper::addOpStereoParameters(layout, opPrefix, opPrefixName);
 
         // WS が PSG/SSG のときの鳴り方 (4.5.0)
         PrHelper::addOpSsgWaveParameters(layout, opPrefix, opPrefixName);
@@ -90,6 +92,7 @@ void Opzx7Processor::init(juce::AudioProcessorValueTreeState& apvts, WtModWaveSt
     PrHelper::setupQualityPtrs(apvts, prefix, pQuality);
     PrHelper::setupOpzx7AlgFbPtrs(apvts, prefix, pAlgFb);
     PrHelper::setupPanpot(apvts, prefix, pPanpot);
+    pOpStereo = apvts.getRawParameterValue(prefix + CPK::Fm::opStereo);
     PrHelper::setupOpzx7LfoPtrs(apvts, prefix, pOpzx7Lfo);
     PrHelper::setupSsgHwEnv(apvts, prefix, pSsgHwEnv);
     PrHelper::setupSsgHwPEnv(apvts, prefix, pSsgHwPEnv);
@@ -127,6 +130,8 @@ void Opzx7Processor::init(juce::AudioProcessorValueTreeState& apvts, WtModWaveSt
         PrHelper::setupWtMod(apvts, p, pOpWtMod[op], modWaves);
 
         pOpMask[op] = PrHelper::setupOpMaskPtr(apvts, p);
+        pOpStereoPan[op] = apvts.getRawParameterValue(p + CPK::Fm::stereoPan);
+        pOpStereoDepth[op] = apvts.getRawParameterValue(p + CPK::Fm::stereoDepth);
 
         PrHelper::setupOpSsgWavePtrs(apvts, p, pOpSsgWave[op]);
         ValueEnv::setupPtrs(apvts, p, ValueEnv::duty(), pOpSsgDutyEnv[op], stepTables);
@@ -171,6 +176,7 @@ void Opzx7Processor::applyChannel(Opzx7Params& p)
     PrHelper::applyOpzx7AlgFb(pAlgFb, p.algFb);
     PrHelper::applyOpzx7Lfo(pOpzx7Lfo, p.glLfo);
     PrHelper::applyPanpot(pPanpot, p.panpot);
+    p.opStereo = PrHelper::getBool(pOpStereo);
     PrHelper::applyUnison(pUnison, p.unison);
     PrHelper::applySsgHwEnv(pSsgHwEnv, p.ssgHwEnv);
     PrHelper::applySsgHwPEnv(pSsgHwPEnv, p.ssgHwPEnv);
@@ -215,6 +221,8 @@ void Opzx7Processor::applyOp(Opzx7Params& p, int op)
 
     p.op[op].waveSelect = PrHelper::getInt(pOpWs[op].waveSelect);
     p.op[op].mask = PrHelper::getBool(pOpMask[op]);
+    p.op[op].stereo.pan = PrHelper::getFloat(pOpStereoPan[op]);
+    p.op[op].stereo.depth = PrHelper::getFloat(pOpStereoDepth[op]);
     p.op[op].delay = PrHelper::getFloat(pOpDelay[op]);
 
     limitOp(p, op);

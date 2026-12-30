@@ -16,6 +16,8 @@
 //
 //   raw  : 音源の中の加工を通す前の音 (FM はオペレーターを足しただけの音)
 //   core : 音源の中の加工を通したあとの音 (コアが返す 1 ボイスぶん)
+//   rawR・coreR : raw と core の右。オペレーター単位のステレオ化 (OP STEREO) を
+//                 使うコアだけが書く。そのときの raw と core は左 (4.5.0)
 //   ops  : FM はオペレーターごとの音。RHYTHM はパッドごとの音
 //
 // ユニゾンで重なったボイスは 1 本目だけを拾う (ユニゾンの前の音を見せるため)。
@@ -33,6 +35,12 @@ struct StageProbe
 
 	std::vector<float> raw;
 	std::vector<float> core;
+
+	// 右。stereoSeen が false なら書いていない (左右とも raw・core)
+	std::vector<float> rawR;
+	std::vector<float> coreR;
+	bool stereoSeen = false;
+
 	std::array<std::vector<float>, maxOps> ops;
 
 	// ユニゾンが何本で鳴ったか (1 なら使っていない)
@@ -42,6 +50,8 @@ struct StageProbe
 	{
 		raw.assign((size_t)samples, 0.0f);
 		core.assign((size_t)samples, 0.0f);
+		rawR.assign((size_t)samples, 0.0f);
+		coreR.assign((size_t)samples, 0.0f);
 
 		for (auto& op : ops) op.assign((size_t)samples, 0.0f);
 
@@ -52,21 +62,25 @@ struct StageProbe
 	{
 		std::fill(raw.begin(), raw.end(), 0.0f);
 		std::fill(core.begin(), core.end(), 0.0f);
+		std::fill(rawR.begin(), rawR.end(), 0.0f);
+		std::fill(coreR.begin(), coreR.end(), 0.0f);
 
 		for (auto& op : ops) std::fill(op.begin(), op.end(), 0.0f);
 
 		cursor = 0;
 	}
 
-	// コアから 1 サンプルぶん書く。opValues は opCount 個
-	void write(float rawValue, float coreValue, const float* opValues, int opCount)
+	// コアから 1 サンプルぶん書く。opValues は opCount 個。左右が同じなら右にも同じ値を渡す
+	void write(float rawL, float rawRight, float coreL, float coreRight, const float* opValues, int opCount)
 	{
 		const int at = cursor++;
 
 		if (at < 0 || at >= (int)raw.size()) return;
 
-		raw[(size_t)at] += rawValue;
-		core[(size_t)at] += coreValue;
+		raw[(size_t)at] += rawL;
+		rawR[(size_t)at] += rawRight;
+		core[(size_t)at] += coreL;
+		coreR[(size_t)at] += coreRight;
 
 		for (int i = 0; i < std::min(opCount, maxOps); ++i) ops[(size_t)i][(size_t)at] += opValues[i];
 	}

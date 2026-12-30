@@ -101,6 +101,9 @@ class GuiOp24 : public GuiBase
     GuiTextButton panToCBtn;
     GuiTextButton panToRBtn;
 
+    // オペレーター単位のステレオ化の入り切り (4.5.0)。位置は STEREO の区分で決める
+    GuiToggleButton opStereoToggle;
+
     // SSG Hw Env
     // チップ全体へ掛かる AMP ENV
     GuiComponentAmpEnv ampEnvComponent;
@@ -217,6 +220,7 @@ class GuiOp24 : public GuiBase
     GuiScrollGroup colParamEnv;
     GuiScrollGroup colTapParam;
     GuiScrollGroup colLfo;
+    GuiScrollGroup colStereo;
     GuiScrollGroup colMask;
 
     // WAVE SHAPE の「PSG/SSG」(4.5.0) の区分。選んでいるときだけ WAVE SHAPE の右へ列で並べる
@@ -324,6 +328,14 @@ class GuiOp24 : public GuiBase
     GuiComponentSsgHwEnv ssgHwEnvOp;
     GuiComponentWtMod wtModOp;
 
+    // 左右と前後の位置 (4.5.0)。キャリアとして出力へ足すときだけ効く
+    GuiCategoryLabel catStereo;
+    GuiSlider stereoPan;
+    GuiSlider stereoDepth;
+
+    // OP STEREO が入っていて、OP がキャリアのときだけ動かせる
+    void updateStereoEnabled();
+
     GuiCategoryLabel catMask;
     GuiToggleButton mask; // Mask
     NormalSeparator mmlSeparator;
@@ -405,6 +417,9 @@ class GuiOp24 : public GuiBase
     // つまみは TARGET のぶんしか無くなったので、押せるかどうかで
     // 判じられない。鍵で番号を押したときの入り口で見る。
     std::array<bool, Op24PrValue::ops> opActive{};
+
+    // 出力へ直に音を足しているオペレーター (キャリア)
+    std::array<bool, Op24PrValue::ops> opCarrier{};
 
     // MML の窓へ出す案内。札からも鍵からも同じものを使う。
     static inline const juce::String mmlHint =

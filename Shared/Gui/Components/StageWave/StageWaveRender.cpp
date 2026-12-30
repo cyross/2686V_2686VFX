@@ -13,6 +13,12 @@ namespace
 	{
 		std::vector<float> raw;
 		std::vector<float> core;
+
+		// 右。OP STEREO が入っているときだけ使う (4.5.0)
+		std::vector<float> rawR;
+		std::vector<float> coreR;
+		bool stereoSeen = false;
+
 		std::array<std::vector<float>, StageProbe::maxOps> ops;
 
 		// 拾うオペレーター・パッドの数 (音源が持っている数。それより後ろは拾わない)
@@ -53,7 +59,7 @@ namespace
 
 		const size_t reserve = (size_t)(hardEnd / storeStep + 1);
 
-		for (auto* v : { &out.raw, &out.core, &out.unisonL, &out.unisonR, &out.dacL, &out.dacR, &out.fxL, &out.fxR }) v->reserve(reserve);
+		for (auto* v : { &out.raw, &out.core, &out.rawR, &out.coreR, &out.unisonL, &out.unisonR, &out.dacL, &out.dacR, &out.fxL, &out.fxR }) v->reserve(reserve);
 
 		size_t next = 0;
 		int pos = 0;
@@ -92,6 +98,7 @@ namespace
 			auto& probe = rig.probe();
 
 			out.unisonSeen = juce::jmax(out.unisonSeen, probe.unisonSeen);
+			out.stereoSeen = out.stereoSeen || probe.stereoSeen;
 
 			for (int i = 0; i < n; ++i)
 			{
@@ -109,6 +116,8 @@ namespace
 
 				out.raw.push_back(clip(probe.raw[(size_t)i]));
 				out.core.push_back(clip(probe.core[(size_t)i]));
+				out.rawR.push_back(clip(probe.rawR[(size_t)i]));
+				out.coreR.push_back(clip(probe.coreR[(size_t)i]));
 
 				for (int op = 0; op < out.opCount; ++op) {
 					if (!out.skipOp[(size_t)op]) out.ops[(size_t)op].push_back(clip(probe.ops[(size_t)op][(size_t)i]));
@@ -501,9 +510,12 @@ StageWaveRender::Result StageWaveRender::run(Job& job)
 	out.stageOn[stageDac] = info.chipDac;
 	out.stageOn[stageFx] = true;
 
-	if (out.stageOn[stageRaw]) out.stages[stageRaw] = makeMono(main.raw, noteHz);
+	// ①② は、OP STEREO が入っているときだけ L / R を持つ (4.5.0)
+	out.coreStereo = main.stereoSeen;
 
-	out.stages[stageCore] = makeMono(main.core, noteHz);
+	if (out.stageOn[stageRaw]) out.stages[stageRaw] = makeWave(main.raw, out.coreStereo ? main.rawR : main.raw, noteHz);
+
+	out.stages[stageCore] = makeWave(main.core, out.coreStereo ? main.coreR : main.core, noteHz);
 
 	if (out.stageOn[stageUnison]) out.stages[stageUnison] = makeWave(main.unisonL, main.unisonR, noteHz);
 	if (out.stageOn[stageDac]) out.stages[stageDac] = makeWave(main.dacL, main.dacR, noteHz);
