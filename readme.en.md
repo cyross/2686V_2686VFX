@@ -15,7 +15,7 @@ The "2686V" family is made up of the following plugins.
 - **OPNV**: the OPN-family channels lifted out of 2686V
 - **OPLV**: the OPL-family channels lifted out of 2686V
 - **OPMV**: the OPM-family channels lifted out of 2686V
-- **OPZX7S**: a plugin positioned as a modern FM synthesis operator
+- **OPZX7SV**: a plugin positioned as a modern FM synthesis operator
 - **OP24V**: a plugin for "OP24", our own FM synth with 24 operators (v4.5.0 onwards)
 - **PULSEV**: the pulse channels (SSG, BEEP) lifted out of 2686V
 - **WTV**: the wave memory channels (WT/WT2/WT+) lifted out of 2686V
@@ -67,7 +67,7 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - The OPM-family channels lifted out of 2686V.
   - Carries OPM.
   - Curve Edit Mode can be switched on and off.
-- **OPZX7S**:
+- **OPZX7SV**:
   - A plugin positioned as a modern FM synthesis operator.
   - The OPZX7S channel and Curve Edit Mode extracted from 2686V, with a lower load.
   - Curve Edit Mode applies by default (the traditional linear mode is omitted).
@@ -190,7 +190,7 @@ Please refer to [features.en.md](features.en.md) in the same directory.
       - OPNV.vst3 : the "OPNV" synth plugin
       - OPLV.vst3 : the "OPLV" synth plugin
       - OPMV.vst3 : the "OPMV" synth plugin
-      - OPZX7S.vst3 : the "OPZX7S" synth plugin
+      - OPZX7SV.vst3 : the "OPZX7SV" synth plugin
       - PULSEV.vst3 : the "PULSEV" synth plugin
       - WTV.vst3 : the "WTV" synth plugin
       - PCMV.vst3 : the "PCMV" synth plugin
@@ -203,7 +203,7 @@ Please refer to [features.en.md](features.en.md) in the same directory.
       - OPNV.exe : the standalone program for OPNV
       - OPLV.exe : the standalone program for OPLV
       - OPMV.exe : the standalone program for OPMV
-      - OPZX7S.exe : the standalone program for OPZX7S
+      - OPZX7SV.exe : the standalone program for OPZX7SV
       - PULSEV.exe : the standalone program for PULSEV
       - WTV.exe : the standalone program for WTV
       - PCMV.exe : the standalone program for PCMV
@@ -217,7 +217,7 @@ Please refer to [features.en.md](features.en.md) in the same directory.
       - OPNV.vst3 : the "OPNV" synth plugin
       - OPLV.vst3 : the "OPLV" synth plugin
       - OPMV.vst3 : the "OPMV" synth plugin
-      - OPZX7S.vst3 : the "OPZX7S" synth plugin
+      - OPZX7SV.vst3 : the "OPZX7SV" synth plugin
       - PULSEV.vst3 : the "PULSEV" synth plugin
       - WTV.vst3 : the "WTV" synth plugin
       - PCMV.vst3 : the "PCMV" synth plugin
@@ -230,7 +230,7 @@ Please refer to [features.en.md](features.en.md) in the same directory.
       - OPNV.exe : the standalone program for OPNV
       - OPLV.exe : the standalone program for OPLV
       - OPMV.exe : the standalone program for OPMV
-      - OPZX7S.exe : the standalone program for OPZX7S
+      - OPZX7SV.exe : the standalone program for OPZX7SV
       - PULSEV.exe : the standalone program for PULSEV
       - WTV.exe : the standalone program for WTV
       - PCMV.exe : the standalone program for PCMV

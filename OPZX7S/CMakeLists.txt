@@ -180,5 +180,5 @@ source_group("OPZX7S\\Gui\\Dialog\\Settings" FILES ${SETTINGS_GUI_FILES})
 source_group("OPZX7S\\Gui\\Dialog\\About" FILES ${ABOUT_GUI_FILES})
 source_group("OPZX7S\\Gui\\Tab\\Colors" FILES ${COLORS_GUI_FILES})
 
-create_cyross_plugin("OPZX7S" "ZX7S")
+create_cyross_plugin("OPZX7S" "ZX7S" "OPZX7SV")
 

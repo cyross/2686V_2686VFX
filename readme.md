@@ -15,7 +15,7 @@
 - **OPNV**: 2686V から OPN系チャンネルを抜き出したプラグイン
 - **OPLV**: 2686V から OPL系チャンネルを抜き出したプラグイン
 - **OPMV**: 2686V から OPM系チャンネルを抜き出したプラグイン
-- **OPZX7S**: モダンFM音源オペレータ的位置のプラグイン
+- **OPZX7SV**: モダンFM音源オペレータ的位置のプラグイン
 - **OP24V**: 24オペレータの独自FM音源「OP24」のプラグイン(v4.5.0～)
 - **PULSEV**: 2686Vから矩形系チャンネル(SSG,BEEP)を抜き出したプラグイン
 - **WTV**: 2686Vから波形メモリ系チャンネル(WT/WT2/WT+)を抜き出したプラグイン
@@ -67,12 +67,12 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
   - 2686V から OPM系チャンネルを抜き出したプラグイン
   - OPMを搭載
   - カーブ編集モードとの切り替え可能
-- **OPZX7S**:
+- **OPZX7SV**:
   - モダンFM音源オペレータ的位置のプラグイン
   - 2686VからOPZX7Sチャンネルとカーブ編集モードを抜き出した形で負荷を下げたもの
   - 標準でカーブ編集モード対応(従来の線形モードをオミット)
 - **OP24V**:
-  - OPZX7Sを元にした、24オペレータの独自FM音源「OP24」のプラグイン(v4.5.0～)
+  - OPZX7SVを元にした、24オペレータの独自FM音源「OP24」のプラグイン(v4.5.0～)
   - OP24を搭載
   - アルゴリズムは24×24のマトリックスで組む
   - ※非常に処理が重くなるため、できればNVIDIA系GPUとの併用を奨励いたします
@@ -190,7 +190,7 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
       - OPNV.vst3 : シンセプラグイン「OPNV」
       - OPLV.vst3 : シンセプラグイン「OPLV」
       - OPMV.vst3 : シンセプラグイン「OPMV」
-      - OPZX7S.vst3 : シンセプラグイン「OPZX7S」
+      - OPZX7SV.vst3 : シンセプラグイン「OPZX7SV」
       - PULSEV.vst3 : シンセプラグイン「PULSEV」
       - WTV.vst3 : シンセプラグイン「WTV」
       - PCMV.vst3 : シンセプラグイン「PCMV」
@@ -203,7 +203,7 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
       - OPNV.exe : OPNV のスタンドアロンプログラム
       - OPLV.exe : OPLV のスタンドアロンプログラム
       - OPMV.exe : OPMV のスタンドアロンプログラム
-      - OPZX7S.exe : OPZX7S のスタンドアロンプログラム
+      - OPZX7SV.exe : OPZX7SV のスタンドアロンプログラム
       - PULSEV.exe : PULSEV のスタンドアロンプログラム
       - WTV.exe : WTV のスタンドアロンプログラム
       - PCMV.exe : PCMV のスタンドアロンプログラム
@@ -217,7 +217,7 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
       - OPNV.vst3 : シンセプラグイン「OPNV」
       - OPLV.vst3 : シンセプラグイン「OPLV」
       - OPMV.vst3 : シンセプラグイン「OPMV」
-      - OPZX7S.vst3 : シンセプラグイン「OPZX7S」
+      - OPZX7SV.vst3 : シンセプラグイン「OPZX7SV」
       - PULSEV.vst3 : シンセプラグイン「PULSEV」
       - WTV.vst3 : シンセプラグイン「WTV」
       - PCMV.vst3 : シンセプラグイン「PCMV」
@@ -230,7 +230,7 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
       - OPNV.exe : OPNV のスタンドアロンプログラム
       - OPLV.exe : OPLV のスタンドアロンプログラム
       - OPMV.exe : OPMV のスタンドアロンプログラム
-      - OPZX7S.exe : OPZX7S のスタンドアロンプログラム
+      - OPZX7SV.exe : OPZX7SV のスタンドアロンプログラム
       - PULSEV.exe : PULSEV のスタンドアロンプログラム
       - WTV.exe : WTV のスタンドアロンプログラム
       - PCMV.exe : PCMV のスタンドアロンプログラム
@@ -262,7 +262,7 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
       - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
       - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
       - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
-    - [Dir]OPZX7Presets            : OPZX7S用プリセットファイルフォルダ
+    - [Dir]OPZX7Presets            : OPZX7SV用プリセットファイルフォルダ
       - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
       - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
       - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)

@@ -906,7 +906,7 @@ bool AudioPlugin2686V::isPresetForThisPlugin(const juce::XmlElement* xmlState, c
 
     const juce::String owner = xmlState->getStringAttribute(PresetKey::plugin);
 
-    if (owner.isEmpty() || owner == JucePlugin_Name) return true;
+    if (owner.isEmpty() || owner == JucePlugin_Name || owner == "OPZX7S") return true;
 
     juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
         I18n::pick(u8"別のプラグインのプリセット", u8"A preset for another plugin"),

@@ -4,6 +4,8 @@
 
 - **Added OP24V, an FM synth with 24 operators**
   - A plugin that carries only OP24, our own chip based on OPZX7. It has 24 operators, and its algorithm is built with a 24 × 24 matrix
+- **Changed plugin names**
+  - For the sake of naming convention consistency, "OPZX7S" was changed to "OPZX7SV"
 - **Added the 3D waveform view**
   - A separate window shows the wavetable (the row of slots), a waterfall (the level per frequency) or a 3D scope (the shape of one cycle) in 3D. It has vertical zoom, pause, peak values, a wallpaper and keyboard control
   - Every plugin except 2686VFX
