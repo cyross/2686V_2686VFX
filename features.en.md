@@ -292,7 +292,7 @@
   - Setting the number of loops with CNT
   - Delaying the start with DELAY (per channel, operator and pad)
   - Envelope KEEP (holding each stage) and ENDL (the level after release)
-- Extended settings and Curve Edit Mode (2686V/OPZX7S)
+- Extended settings and Curve Edit Mode (2686V/OPZX7SV)
   - A mode that gives you flexible control over how register values and envelope levels change
     - A switch returns you to the traditional mode.
     - OPZX7 uses Curve Edit Mode as standard (it cannot be switched back).

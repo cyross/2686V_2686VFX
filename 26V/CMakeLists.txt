@@ -172,5 +172,7 @@ source_group("26V\\Gui\\Dialog\\Settings" FILES ${SETTINGS_GUI_FILES})
 source_group("26V\\Gui\\Dialog\\About" FILES ${ABOUT_GUI_FILES})
 source_group("2686VLight\\Gui\\Tab\\Colors" FILES ${COLORS_GUI_FILES})
 
+set(CY_PLUGIN_GROUP Multi)
+
 create_cyross_plugin("26V" "26VO")
 

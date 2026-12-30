@@ -1261,6 +1261,7 @@ namespace GuiColor {
 	};
 	// ABOUT タブの板とリンク
 	namespace AboutTab {
+		inline Entry Family{ "AboutTab.Family", []() -> juce::Colour { return juce::Colours::white; } };
 		inline Entry Board{ "AboutTab.Board", []() -> juce::Colour { return juce::Colours::black.withAlpha(0.6f); } };
 		inline Entry Link{ "AboutTab.Link", []() -> juce::Colour { return juce::Colours::lightblue; } };
 	};

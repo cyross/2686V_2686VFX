@@ -6,6 +6,10 @@
   - A plugin that carries only OP24, our own chip based on OPZX7. It has 24 operators, and its algorithm is built with a 24 × 24 matrix
 - **Changed plugin names**
   - For the sake of naming convention consistency, "OPZX7S" was changed to "OPZX7SV"
+- **Set the plugin categories shown in DAWs**
+  - PCMV is Sampler; 2686V, 2686VLight and 86V are Synth and Sampler; 2686VFX is Modulation; the rest are Synth
+- **The ABOUT tab shows which group the plugin belongs to**
+  - A line such as "2686V Family [Multi]" appears above the plugin name. The groups are Multi / Legacy / Modern / Fx
 - **Added the 3D waveform view**
   - A separate window shows the wavetable (the row of slots), a waterfall (the level per frequency) or a 3D scope (the shape of one cycle) in 3D. It has vertical zoom, pause, peak values, a wallpaper and keyboard control
   - Every plugin except 2686VFX
@@ -19,7 +23,7 @@
 - **The file browser's row height can be chosen** (five sizes, or a number from 49 to 400px). File and folder names are also larger
 - **Added "73 ★★ PSG/SSG" to the operator waveform (WAVE SHAPE)**
   - FM operators can use the same waveforms as the SSG channel (pulse / triangle-saw plus noise)
-  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24V
+  - OPZX7 (2686V, 2686VLight, OPZX7SV) and OP24V
 - **PCM: added "Fixed speed", "Tone mode" and "1 sec mode"**
   - Fixed speed: the sample plays at its own speed whichever key is pressed (OPZX7 and OP24 operators only)
   - Tone mode: the sample is treated as one cycle and repeated at the pitch of the key. "Fit" offers seven ways to fit a long sample into one cycle
@@ -80,7 +84,7 @@
 - **The algorithm matrix is edited in a dialog**
   - It has buttons that set or clear checks in bulk. The OP graph in the main group sizes itself to the routing (or drag it)
   - The routing and FB amounts can be saved to and loaded from parameter files (`.algmatrix`)
-  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24V
+  - OPZX7 (2686V, 2686VLight, OPZX7SV) and OP24V
 - **Added a "copy dialog" for operator parameters**
   - Choose several source and destination pairs, and copy whole operators or just one section. Every plugin with an FM chip
 - **MIDI settings can be saved to and loaded from files**

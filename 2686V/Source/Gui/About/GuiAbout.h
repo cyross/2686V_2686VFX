@@ -14,6 +14,7 @@ class GuiAbout : public GuiBase
     GuiImage iconImage;
 
     // Labels
+    GuiLabel familyLabel;
     GuiLabel pluginNameLabel;
     GuiLabel versionLabel;
     GuiLabel copyrightLabel;
@@ -34,6 +35,7 @@ public:
     GuiAbout(const GuiContext& context) :
         GuiBase(context),
         iconImage(context),
+        familyLabel(context),
         pluginNameLabel(context),
         versionLabel(context),
 		copyrightLabel(context),

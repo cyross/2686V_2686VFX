@@ -14,9 +14,16 @@ namespace AboutGuiValue
 
 	namespace PluginName
 	{
-		static inline constexpr int areaHeight = 60;
+		static inline constexpr int marginTop = 2;
+		static inline constexpr int areaHeight = 46;
 		static inline const juce::String fontFamily = "Times New Roman";
 		static inline constexpr float fontSize = 32.0f;
+	}
+
+	namespace Family
+	{
+		static inline constexpr float fontSize = PluginName::fontSize - 10.0f;
+		static inline constexpr int areaHeight = 14 + (int)fontSize;
 	}
 
 	namespace PluginVerion

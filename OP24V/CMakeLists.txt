@@ -139,4 +139,6 @@ source_group("OP24V\\Gui\\Dialog\\Settings" FILES ${SETTINGS_GUI_FILES})
 source_group("OP24V\\Gui\\Dialog\\About" FILES ${ABOUT_GUI_FILES})
 source_group("OP24V\\Gui\\Tab\\Colors" FILES ${COLORS_GUI_FILES})
 
+set(CY_PLUGIN_GROUP Modern)
+
 create_cyross_plugin("OP24V" "OP24")

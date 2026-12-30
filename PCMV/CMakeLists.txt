@@ -29,4 +29,8 @@ file(GLOB_RECURSE ALL_SOURCES CONFIGURE_DEPENDS
 # IDE で元の木の形のまま並べる
 source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}/Source" PREFIX "PCMV" FILES ${ALL_SOURCES})
 
+set(CY_VST3_CATEGORIES Instrument Sampler)
+
+set(CY_PLUGIN_GROUP Legacy)
+
 create_cyross_plugin("PCMV" "PCMV")

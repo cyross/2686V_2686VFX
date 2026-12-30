@@ -72,7 +72,7 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - The OPZX7S channel and Curve Edit Mode extracted from 2686V, with a lower load.
   - Curve Edit Mode applies by default (the traditional linear mode is omitted).
 - **OP24V**:
-  - A plugin for "OP24", our own FM synth with 24 operators, based on OPZX7S (v4.5.0 onwards).
+  - A plugin for "OP24", our own FM synth with 24 operators, based on OPZX7SV (v4.5.0 onwards).
   - Carries OP24.
   - The algorithm is built in a 24 x 24 matrix.
   - *It is extremely demanding to run, so we recommend using it together with an NVIDIA GPU if possible.*
@@ -215,7 +215,7 @@ Please refer to [features.en.md](features.en.md) in the same directory.
           - PCMV.exe : the standalone program for PCMV
       - Modern: Modern Channel Plugin Folder
           - OPZX7SV.exe : the standalone program for OPZX7SV
-          - OP24V.vst3 : the standalone program for OP24V
+          - OP24V.exe : the standalone program for OP24V
       - Fx: Effect Plugin Folder
           - 2686VFX.exe : the standalone program for 2686VFX
   - ARM64
@@ -252,7 +252,7 @@ Please refer to [features.en.md](features.en.md) in the same directory.
           - PCMV.exe : the standalone program for PCMV
       - Modern: Modern Channel Plugin Folder
           - OPZX7SV.exe : the standalone program for OPZX7SV
-          - OP24V.vst3 : the standalone program for OP24V
+          - OP24V.exe : the standalone program for OP24V
       - Fx: Effect Plugin Folder
           - 2686VFX.exe : the standalone program for 2686VFX
 - Readme.md : brief documentation
@@ -270,7 +270,7 @@ Please refer to [features.en.md](features.en.md) in the same directory.
     - [Dir]2686VLPresets           : the preset file folder for 2686VLight
     - [Dir]26VPresets              : the preset file folder for 26V
     - [Dir]2686VOPresets           : the preset file folder for 86V
-    - [Dir]OPZX7Presets            : the preset file folder for OPZX7S
+    - [Dir]OPZX7Presets            : the preset file folder for OPZX7SV
     - [Dir]OP24Presets             : the preset file folder for OP24
     - [Dir]OPNVPresets             : the preset file folder for OPNV
     - [Dir]OPLVPresets             : the preset file folder for OPLV

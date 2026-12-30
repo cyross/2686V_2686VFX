@@ -265,5 +265,9 @@ source_group("2686VL\\Gui\\Dialog\\Settings" FILES ${SETTINGS_GUI_FILES})
 source_group("2686VL\\Gui\\Dialog\\About" FILES ${ABOUT_GUI_FILES})
 source_group("2686VLight\\Gui\\Tab\\Colors" FILES ${COLORS_GUI_FILES})
 
+set(CY_VST3_CATEGORIES Instrument Synth Sampler)
+
+set(CY_PLUGIN_GROUP Multi)
+
 create_cyross_plugin("2686VLight" "28VL")
 

@@ -218,6 +218,15 @@ function(create_cyross_target TARGET_NAME CY_PLUGIN_CODE CY_IS_SYNTH)
         set(CY_PRODUCT_NAME ${TARGET_NAME})
     endif()
 
+    # プラグインのカテゴリ設定
+    if(NOT CY_VST3_CATEGORIES)
+        if(CY_IS_SYNTH)
+            set(CY_VST3_CATEGORIES Instrument Synth)
+        else()
+            set(CY_VST3_CATEGORIES Fx)
+        endif()
+    endif()
+
     # 出す形 (CY_PLUGIN_FORMATS) は上で 12 本ぶんまとめて決めてある
     juce_add_plugin(${TARGET_NAME}
         COMPANY_NAME "CYROSS"
@@ -232,6 +241,7 @@ function(create_cyross_target TARGET_NAME CY_PLUGIN_CODE CY_IS_SYNTH)
         FORMATS ${CY_PLUGIN_FORMATS}
         ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon.png"
         PRODUCT_NAME ${CY_PRODUCT_NAME}
+        VST3_CATEGORIES ${CY_VST3_CATEGORIES}
         VST3_AUTO_MANIFEST FALSE
     )
 
@@ -264,6 +274,7 @@ function(create_cyross_target TARGET_NAME CY_PLUGIN_CODE CY_IS_SYNTH)
     )
 
     target_compile_definitions(${TARGET_NAME} PRIVATE ${CY_JUCE_DEFINITIONS})
+    target_compile_definitions(${TARGET_NAME} PRIVATE CY_PLUGIN_GROUP="${CY_PLUGIN_GROUP}")
 
     # JUCE は cy_juce で組んだものを使う。自分では組まない。
     target_link_libraries(${TARGET_NAME} PRIVATE cy_juce)
@@ -310,11 +321,18 @@ function(create_cyross_target TARGET_NAME CY_PLUGIN_CODE CY_IS_SYNTH)
 
     set(CY_BIN_DIR "${CMAKE_SOURCE_DIR}/out/bin/${CY_BUILD_NAME}/$<CONFIG>")
 
+    if(NOT CY_PLUGIN_GROUP)
+        message(FATAL_ERROR "${TARGET_NAME}: CY_PLUGIN_GROUP を指定してください")
+    endif()
+
+    set(CY_VST3_DIR "${CY_BIN_DIR}/VST3/${CY_PLUGIN_GROUP}")
+    set(CY_EXE_DIR  "${CY_BIN_DIR}/Standalone/${CY_PLUGIN_GROUP}")
+
     if(TARGET ${TARGET_NAME}_Standalone)
         add_custom_command(TARGET ${TARGET_NAME}_Standalone POST_BUILD
-            COMMAND "${CMAKE_COMMAND}" -E make_directory "${CY_BIN_DIR}"
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${CY_EXE_DIR}"
             COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-                "$<TARGET_FILE:${TARGET_NAME}_Standalone>" "${CY_BIN_DIR}"
+                "$<TARGET_FILE:${TARGET_NAME}_Standalone>" "${CY_EXE_DIR}"
             COMMENT "${CY_PRODUCT_NAME}: スタンドアロンを out/bin へ写す"
             VERBATIM
         )
@@ -330,12 +348,12 @@ function(create_cyross_target TARGET_NAME CY_PLUGIN_CODE CY_IS_SYNTH)
 
         # 中に前回の残りが混ざらないよう、消してから入れ直す。
         add_custom_command(TARGET ${TARGET_NAME}_VST3 POST_BUILD
-            COMMAND "${CMAKE_COMMAND}" -E make_directory "${CY_BIN_DIR}"
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${CY_VST3_DIR}"
             COMMAND "${CMAKE_COMMAND}" -E rm -rf
-                "${CY_BIN_DIR}/${CY_PRODUCT_NAME}.vst3"
+                "${CY_VST3_DIR}/${CY_PRODUCT_NAME}.vst3"
             COMMAND "${CMAKE_COMMAND}" -E copy_directory
                 "${CY_VST3_SRC}"
-                "${CY_BIN_DIR}/${CY_PRODUCT_NAME}.vst3"
+                "${CY_VST3_DIR}/${CY_PRODUCT_NAME}.vst3"
             COMMENT "${CY_PRODUCT_NAME}: VST3 を out/bin へ写す"
             VERBATIM
         )
@@ -348,8 +366,8 @@ function(create_cyross_target TARGET_NAME CY_PLUGIN_CODE CY_IS_SYNTH)
         # これを忘れるとただのフォルダの絵になる。
         if(WIN32)
             add_custom_command(TARGET ${TARGET_NAME}_VST3 POST_BUILD
-                COMMAND attrib +s "${CY_BIN_DIR}/${CY_PRODUCT_NAME}.vst3/desktop.ini"
-                COMMAND attrib +s "${CY_BIN_DIR}/${CY_PRODUCT_NAME}.vst3"
+                COMMAND attrib +s "${CY_VST3_DIR}/${CY_PRODUCT_NAME}.vst3/desktop.ini"
+                COMMAND attrib +s "${CY_VST3_DIR}/${CY_PRODUCT_NAME}.vst3"
                 VERBATIM
             )
         endif()
