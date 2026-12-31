@@ -1,4 +1,5 @@
 ﻿#include "GuiChecklistMenu.h"
+#include "./GuiMenu.h"
 
 #include <memory>
 
@@ -52,7 +53,7 @@ namespace
 
             if (isItemHighlighted()) {
                 g.setColour(lf.findColour(juce::PopupMenu::highlightedBackgroundColourId));
-                g.fillRect(area);
+                g.fillRect(area.reduced(1));
             }
 
             const auto text = lf.findColour(isItemHighlighted() ? juce::PopupMenu::highlightedTextColourId : juce::PopupMenu::textColourId);
@@ -95,7 +96,10 @@ namespace
 
 void GuiChecklistMenu::show(const juce::String& title, std::vector<Check> checks, std::vector<Action> actions, std::vector<Action> leading)
 {
+    juce::SharedResourcePointer<GuiMenuLF> look;
     juce::PopupMenu menu;
+
+    menu.setLookAndFeel(&look.getObject());
 
     auto rows = std::make_shared<Rows>();
 

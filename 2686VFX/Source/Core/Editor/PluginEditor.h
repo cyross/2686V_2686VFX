@@ -8,9 +8,10 @@
 
 #include "../Processor/PluginProcessor.h"
 #include "Shared/Core/Gui/GuiLF.h"
+#include "Shared/Core/Gui/GuiTooltipWindow.h"
 #include "Shared/Core/Gui/GuiStepTableUndo.h"
-#include "./EditorGuiText.h"
-#include "./EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiText.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 
 #include "../../Gui/Fx/GuiFx.h"
 #include "../../Gui/Settings/GuiSettings.h"
@@ -30,7 +31,7 @@ class AudioPlugin2686V;
 class SystemButtonLF : public juce::LookAndFeel_V4
 {
 public:
-    juce::Font buttonFont = juce::Font(juce::FontOptions(20.0f, 1));
+    juce::Font buttonFont = juce::Font(juce::FontOptions(12.0f, 1));
 
     juce::Font getTextButtonFont(juce::TextButton&, int buttonHeight) override
     {
@@ -48,11 +49,11 @@ public:
         float cornerSize = 1.0f; // 角丸のサイズ（お好みで調整してください）
 
         // 背景の塗りつぶし
-        juce::Colour baseColour = backgroundColour.darker(0.6f).withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.4f);
+        juce::Colour baseColour = backgroundColour.withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.4f);
 
-        // マウスホバー時やクリック時は少し明るくする
+        // マウスホバー時やクリック時は、元の色に合わせて変える
         if (shouldDrawButtonAsDown || shouldDrawButtonAsHighlighted)
-            baseColour = baseColour.brighter(0.5f);
+            baseColour = GuiColor::Hover::face(baseColour);
 
         g.setColour(baseColour);
         g.fillRoundedRectangle(bounds, cornerSize);
@@ -227,7 +228,7 @@ private:
     juce::TextButton initParamsButton;
 
     std::unique_ptr<juce::FileChooser> fileChooser;
-    std::unique_ptr<juce::TooltipWindow> tooltipWindow;
+    std::unique_ptr<GuiTooltipWindow> tooltipWindow;
 
     // 変調波形を最後に選んだフォルダ。次に開くときはここから始める。
     // 設定の置き場 (defaultWavetableDir) は、保存した波形の相対パスの

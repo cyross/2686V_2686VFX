@@ -1015,6 +1015,42 @@ namespace CPV
 		inline constexpr bool initial = false;
 	}
 
+	// オペレーター単位のステレオ化 (4.5.0)
+	// 聴く人を 0 とした位置 (メートル)。PAN は正が右、DEPTH は正が前・負が後ろ
+	namespace OpStereo
+	{
+		namespace Enable
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace Pan
+		{
+			inline constexpr float min = -10.0f;
+			inline constexpr float max = 10.0f;
+			inline constexpr float initial = 0.0f;
+		}
+
+		namespace Depth
+		{
+			inline constexpr float min = -10.0f;
+			inline constexpr float max = 10.0f;
+			inline constexpr float initial = 0.0f;
+		}
+
+		namespace UseWidth
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace Width
+		{
+			inline constexpr float min = 0.0f;
+			inline constexpr float max = 10.0f;
+			inline constexpr float initial = 0.0f;
+		}
+	}
+
 	namespace OplRg
 	{
 		namespace En

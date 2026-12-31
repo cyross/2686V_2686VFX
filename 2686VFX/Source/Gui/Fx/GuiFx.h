@@ -24,8 +24,9 @@
 #include "Shared/Gui/Components/Quality/QualityPcm.h"
 #include "Shared/Gui/Components/Quality/QualityDac.h"
 #include "Shared/Core/Gui/GuiContext.h"
-#include "./GuiFxText.h"
+#include "./GuiFxModText.h"
 #include "../../Effect/Fx/Fx.h"
+#include "Shared/Gui/Components/FileLabel/FileLabel.h"
 #include "Shared/Gui/Components/Separator/NormalSeparator.h"
 #include "./GuiFxKeyAssign.h"
 #include "Shared/Gui/Components/Separator/ShortSeparator.h"
@@ -59,6 +60,10 @@ class GuiFx : public GuiBase, private juce::Timer
     }
 
     GuiGroup mainGroup;
+
+    // ファイルの名前を持つラベル (4.5.0)
+    GuiLabelRow effectLabel;
+    GuiLabelRow fxOrderLabel;
 
     // メイン以外はここへ入れて、横へまとめてスクロールさせる。
     // 1 つの枠を上下いっぱいに使うので、縦には送らない。
@@ -119,10 +124,6 @@ class GuiFx : public GuiBase, private juce::Timer
     // 「エフェクト」の枠 (4.5.0)。効果ごとの区分を、かける順に縦に積んで縦に送る。
     // 変調の列と一緒に横へ送る板の、いちばん左の列に置く
     GuiScrollGroup fxGroup;
-
-    // 効果の部品を作った範囲 (この画面の子の番号)。作り終えたら fxGroup の中身へ移す
-    int fxFirstChild = 0;
-    int fxEndChild = 0;
 
     // 区分ごとの並べ方。FxType の番号で選ぶ
     void layoutEffectCat(juce::Rectangle<int>& rect, int type);

@@ -2,14 +2,14 @@
 
 #include "Shared/Core/Gui/GuiColor.h"
 
-void GuiWavePreview::setup(juce::Component& parent, juce::Colour lineColour)
+void GuiWavePreview::setup(juce::Component& parent, GuiColor::Ref lineColour)
 {
     parent.addAndMakeVisible(this);
 
     m_lineColour = lineColour;
 }
 
-void GuiWavePreview::setLineColour(juce::Colour lineColour)
+void GuiWavePreview::setLineColour(GuiColor::Ref lineColour)
 {
     ++m_revision;
 

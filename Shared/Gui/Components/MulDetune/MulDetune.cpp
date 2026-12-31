@@ -1,4 +1,6 @@
 ﻿#include "./MulDetune.h"
+
+#include "../FileLabel/FileLabel.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -391,6 +393,8 @@ void GuiComponentMulDetune::applyParamsFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(cat, file, detuneFormat.name);
+
     // 次回のダイアログ用にディレクトリを保存
     ctx.audioProcessor.defaultDetuneParamDir = file.getParentDirectory().getFullPathName();
 
@@ -464,6 +468,7 @@ void GuiComponentMulDetune::writeParamsFile(const juce::File& file)
     writer.set("dt2", (int)dt2.getValue());
     writer.set("dt3", (int)dt3.getValue());
 
+    CategoryLabel::write(cat, writer, file);
     writer.writeTo(file);
 }
 

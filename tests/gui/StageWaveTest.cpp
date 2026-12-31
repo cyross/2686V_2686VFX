@@ -28,13 +28,36 @@
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
 #include "Shared/Core/Gui/GuiBase.h"
 #include "Shared/Core/Gui/GuiComponents.h"
-#include "Gui/Settings/GuiSettingsText.h"
+#include "Shared/Gui/Const/GuiSettingsText.h"
 
 #include "./EditorTestAccess.h"
 #include "./GuiTestChips.h"
 
+#if JUCE_WINDOWS
+ #define NOMINMAX
+ #define WIN32_LEAN_AND_MEAN
+ #include <windows.h>
+#endif
+
 namespace
 {
+	// 窓は後から閉じる (callAsync) ので、溜まっているメッセージを流す
+	void pumpMessages()
+	{
+#if JUCE_WINDOWS
+		const auto until = juce::Time::getMillisecondCounter() + 200;
+
+		while (juce::Time::getMillisecondCounter() < until)
+		{
+			MSG message;
+
+			while (PeekMessage(&message, nullptr, 0, 0, PM_REMOVE)) DispatchMessage(&message);
+
+			juce::Thread::sleep(5);
+		}
+#endif
+	}
+
 	float peakOf(const std::vector<float>& v)
 	{
 		float peak = 0.0f;
@@ -1316,11 +1339,82 @@ TEST_CASE("ファイルブラウザー: 「すべて停止」は ■ / ▶ の�
 	editor.reset();
 }
 
+TEST_CASE("生成過程プレビュー: 窓をいくつも開き、描き方だけ窓ごとに持つ (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+
+	processor->stageAutoGenerate = false;
+	processor->stageDrawStyle = 0;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* launcher = findFirst<GuiGenWave>(*editor);
+
+	REQUIRE(launcher != nullptr);
+
+	launcher->openAnotherWindow();
+	launcher->openAnotherWindow();
+	launcher->openAnotherWindow();
+	REQUIRE(launcher->windowCount() == 3);
+
+	auto& a = *launcher->stageWave(0);
+	auto& b = *launcher->stageWave(1);
+
+	CHECK(a.getTopLevelComponent()->getPosition() != b.getTopLevelComponent()->getPosition());
+
+	// 窓のタイトルは、エディタの枠の見出しとは別の文言。後ろに開いた順の通し番号が付く
+	CHECK(launcher->windowTitle(0) == juce::String(u8"生成過程プレビュー [1]"));
+	CHECK(launcher->windowTitle(1) == juce::String(u8"生成過程プレビュー [2]"));
+	CHECK(launcher->windowTitle(2) == juce::String(u8"生成過程プレビュー [3]"));
+	CHECK(findAll<juce::Label>(*launcher, [](juce::Label& l) { return l.getText() == juce::String(u8"各種プレビュー表示"); }).size() == 1);
+
+	const auto styleBox = [](GuiStageWave& s) {
+		return findAll<juce::ComboBox>(s, [](juce::ComboBox& c) { return c.getNumItems() == 5 && c.getItemText(0).startsWith("2D"); })[0];
+	};
+
+	styleBox(a)->setSelectedId(2, juce::sendNotificationSync);
+	CHECK(styleBox(a)->getSelectedId() == 2);
+	CHECK(styleBox(b)->getSelectedId() == 1);
+
+	// キーは全部の窓で揃う
+	const auto keySlider = [](GuiStageWave& s) { return findAll<juce::Slider>(s, [](juce::Slider& c) { return c.getMaximum() == 127.0; })[0]; };
+
+	keySlider(b)->setValue(72.0, juce::sendNotificationSync);
+	CHECK(keySlider(a)->getValue() == 72.0);
+	CHECK(a.currentOptions().pattern.midiNote == 72);
+
+	// 加工の入れ切りも揃う
+	const auto toggle = [](GuiStageWave& s) { return findAll<juce::ToggleButton>(s, [](juce::ToggleButton& c) { return c.getButtonText() == EditorGuiText::StageWave::moduleNames[0]; })[0]; };
+
+	toggle(a)->setToggleState(false, juce::sendNotificationSync);
+	CHECK_FALSE(toggle(b)->getToggleState());
+
+	// 途中の窓を閉じても残りの番号は変わらず、次の窓は最後の番号の続きになる
+	dynamic_cast<GuiStageWaveWindow*>(b.getTopLevelComponent())->closeButtonPressed();
+	pumpMessages();
+	REQUIRE(launcher->windowCount() == 2);
+	CHECK(launcher->windowTitle(1) == juce::String(u8"生成過程プレビュー [3]"));
+
+	launcher->openAnotherWindow();
+	CHECK(launcher->windowTitle(2) == juce::String(u8"生成過程プレビュー [4]"));
+
+	launcher->setWindowOpen(false);
+	CHECK(launcher->windowCount() == 0);
+	CHECK_FALSE(launcher->isWindowOpen());
+
+	// 全部閉じたら 1 へ戻る
+	launcher->openAnotherWindow();
+	CHECK(launcher->windowTitle(0) == juce::String(u8"生成過程プレビュー [1]"));
+	launcher->setWindowOpen(false);
+
+	editor.reset();
+}
+
 TEST_CASE("生成過程プレビュー: 開くボタンの見出しの上に横の区切り線の余裕がある (4.4.1)")
 {
 	CHECK(GuiGenWave::separatorGap == GuiGenWave::separatorPad * 2 + GuiGenWave::separatorHeight);
-	// 4.5.0 で、その下に 3D 波形表示のボタンが 1 つ増えた
-	CHECK(GuiGenWave::totalHeight == GuiGenWave::separatorGap + GuiGenWave::labelHeight + (GuiGenWave::gap + GuiGenWave::buttonHeight) * 2);
+	// 4.5.0 で、3D 波形表示と全閉のボタンが増えた
+	CHECK(GuiGenWave::totalHeight == GuiGenWave::separatorGap + GuiGenWave::labelHeight + (GuiGenWave::gap + GuiGenWave::buttonHeight) * 3);
 
 	auto processor = std::make_unique<AudioPlugin2686V>();
 

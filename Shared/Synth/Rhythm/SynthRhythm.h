@@ -180,7 +180,7 @@ private:
 class RhythmCore : public SynthCore
 {
 public:
-    RhythmCore() : SynthCore() {}
+    RhythmCore() : SynthCore(RhythmPrValue::maxPads) {}
 
     std::array<RhythmPad, RhythmPrValue::maxPads> pads;
     double m_sampleRate = 44100.0;

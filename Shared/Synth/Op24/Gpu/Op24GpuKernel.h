@@ -22,6 +22,7 @@ R"CL(
 #pragma OPENCL FP_CONTRACT OFF
 
 #define OPS 24
+#define WIDE_STATE 21 // FmOpWide::stateSize
 #define MAX_SEGMENTS 16
 
 #define FLAG_START 1
@@ -94,6 +95,12 @@ typedef struct {
 	float coreAmp;
 	int interpMode;
 	float tapGain;
+	float opGainL[OPS];
+	float opGainR[OPS];
+	float opLpfCoef[OPS];
+	float opWide[OPS];
+	int opStereo;
+	int stereoPad;
 } VoiceParams;
 
 typedef struct {
@@ -109,6 +116,9 @@ typedef struct {
 	float pitchCents[OPS];
 	float pitchReleaseStart[OPS];
 	float interp[4];
+	float interpR[4];
+	float opLpf[OPS];
+	float opWideState[OPS][WIDE_STATE];
 	float lastSample;
 	float prevSample;
 	int envState[OPS];
@@ -140,6 +150,25 @@ typedef struct {
 	float bend;
 	int initIndex;
 } Segment;
+
+// FmOpWide。同じ音から、位相が 90 度違う 2 本を作る
+__constant float WIDE_COEF[2][4] = {
+	{ 0.47940086558884f, 0.87621849353931f, 0.97659758950819f, 0.99749925593555f },
+	{ 0.16175849836770f, 0.73302893234149f, 0.94534970032911f, 0.99059915668453f }
+};
+
+float widePass(float x, int path, float* h)
+{
+	for (int s = 0; s < 4; ++s) {
+		const float y = WIDE_COEF[path][s] * (x + h[s * 2 + 3]) - h[s * 2 + 1];
+		h[s * 2 + 1] = h[s * 2];
+		h[s * 2] = x;
+		x = y;
+	}
+	h[9] = h[8];
+	h[8] = x;
+	return x;
+}
 
 // CurveCore::processAudio。カーブが切なら進み具合をそのまま返す。
 // 入っていて線形 (Linear) なら、両端のごく近くだけ 0・1 へ寄せる (CurveCore::processRawWith と同じ)
@@ -598,7 +627,8 @@ float interpProcess(int mode, float s_m1, float s_0, float s_1, float s_2, float
 		return s_0 + (s_1 - s_0) * frac;
 	}
 }
-
+)CL",
+R"CL(
 // 押したときの状態・続きの状態を、受け持つオペレーターの分だけ読む
 void loadOp(__global const VoiceState* src, OpState* o, __local float* fb1, __local float* fb2, int i)
 {
@@ -635,6 +665,8 @@ void render(__global VoiceState* states,
 	if (v >= voices) return;
 
 	__local float cur[OPS];
+	__local float carrier[OPS];  // OP STEREO の、フィルターを通したキャリアの音
+	__local float side[OPS];     // OP STEREO の、左へ足して右から引く音
 	__local float fb1[OPS];
 	__local float fb2[OPS];
 	__local int playing[2][LANES];
@@ -670,6 +702,13 @@ void render(__global VoiceState* states,
 	float interp1 = states[v].interp[1];
 	float interp2 = states[v].interp[2];
 	float interp3 = states[v].interp[3];
+	float interpR0 = states[v].interpR[0];
+	float interpR1 = states[v].interpR[1];
+	float interpR2 = states[v].interpR[2];
+	float interpR3 = states[v].interpR[3];
+	float opLpf = mine ? states[v].opLpf[i] : 0.0f;
+	float opWide[WIDE_STATE];
+	for (int h = 0; h < WIDE_STATE; ++h) opWide[h] = mine ? states[v].opWideState[i][h] : 0.0f;
 	float lastSample = states[v].lastSample;
 	float prevSample = states[v].prevSample;
 	int alive = states[v].alive;
@@ -697,6 +736,14 @@ void render(__global VoiceState* states,
 			interp1 = init->interp[1];
 			interp2 = init->interp[2];
 			interp3 = init->interp[3];
+			interpR0 = init->interpR[0];
+			interpR1 = init->interpR[1];
+			interpR2 = init->interpR[2];
+			interpR3 = init->interpR[3];
+			if (mine) {
+				opLpf = init->opLpf[i];
+				for (int h = 0; h < WIDE_STATE; ++h) opWide[h] = init->opWideState[i][h];
+			}
 			lastSample = init->lastSample;
 			prevSample = init->prevSample;
 			alive = init->alive;
@@ -718,6 +765,14 @@ void render(__global VoiceState* states,
 		barrier(CLK_LOCAL_MEM_FENCE);
 
 		const int stages = vp->stageCount;
+		const int stereo = vp->opStereo;
+
+		// 切のあいだは、フィルターの古い状態を残さない
+		if (!stereo) opLpf = 0.0f;
+		if (!stereo || vp->opWide[i] < 0.0f) {
+			for (int h = 0; h < WIDE_STATE; ++h) opWide[h] = 0.0f;
+		}
+
 		const int end = min(g.start + g.count, n);
 
 		for (int k = g.start; k < end; ++k) {
@@ -752,15 +807,43 @@ void render(__global VoiceState* states,
 					if (go) {
 						const float out = opSample(&P, &o, fb1, fb2, i, modulator, fbModulator, g.bend);
 						cur[i] = (P.flags & OP_MASK) ? 0.0f : out;
+
+						// FmOpStereo::add の、左右へ分ける手前まで
+						if (stereo) {
+							float c = cur[i] * vp->outLevel[i];
+							if (vp->outLevel[i] > 0.0f && vp->opLpfCoef[i] < 1.0f) {
+								opLpf += vp->opLpfCoef[i] * (c - opLpf);
+								c = opLpf;
+							}
+							float w = 0.0f;
+							if (vp->outLevel[i] > 0.0f && vp->opWide[i] >= 0.0f) {
+								const float m = widePass(c, 0, opWide);
+								w = widePass(c, 1, opWide + 10) * vp->opWide[i];
+								c = opWide[20];
+								opWide[20] = m;
+							}
+							carrier[i] = c;
+							side[i] = w;
+						}
 					}
 
 					barrier(CLK_LOCAL_MEM_FENCE);
 				}
 
 				float finalOut = 0.0f;
+				float finalR = 0.0f;
 
-				for (int d = 0; d < OPS; ++d) {
-					if (vp->stage[d] >= 0) finalOut += cur[d] * vp->outLevel[d];
+				if (stereo) {
+					for (int d = 0; d < OPS; ++d) {
+						if (vp->stage[d] < 0 || vp->outLevel[d] <= 0.0f) continue;
+						finalOut += (carrier[d] + side[d]) * vp->opGainL[d];
+						finalR += (carrier[d] - side[d]) * vp->opGainR[d];
+					}
+				}
+				else {
+					for (int d = 0; d < OPS; ++d) {
+						if (vp->stage[d] >= 0) finalOut += cur[d] * vp->outLevel[d];
+					}
 				}
 
 				finalOut *= vp->coreAmp;
@@ -774,6 +857,21 @@ void render(__global VoiceState* states,
 				interp1 = interp2;
 				interp2 = interp3;
 				interp3 = finalOut;
+
+				// OP STEREO の右。切のあいだは左と同じ値を入れておく
+				if (stereo) {
+					finalR *= vp->coreAmp;
+					finalR *= 2.0f;
+					if (vp->quantSteps > 0.0f) finalR = round(finalR * vp->quantSteps) / vp->quantSteps;
+				}
+				else {
+					finalR = finalOut;
+				}
+
+				interpR0 = interpR1;
+				interpR1 = interpR2;
+				interpR2 = interpR3;
+				interpR3 = finalR;
 
 				// 次の 1 点で cur を書き直す前に、どの本も読み終えている
 				barrier(CLK_LOCAL_MEM_FENCE);
@@ -789,8 +887,18 @@ void render(__global VoiceState* states,
 				sample *= vp->level;
 				sample *= vp->gainComp;
 
+				float sampleR = sample;
+
+				if (stereo) {
+					sampleR = (mode == 2 || mode == 5 || mode == 6)
+						? interpProcess(mode, interpR0, interpR1, interpR2, interpR3, frac)
+						: interpProcess(mode, interpR1, interpR2, interpR3, interpR3, frac);
+					sampleR *= vp->level;
+					sampleR *= vp->gainComp;
+				}
+
 				outL[k] += (sample * vp->panL) * vp->tapGain;
-				outR[k] += (sample * vp->panR) * vp->tapGain;
+				outR[k] += (sampleR * vp->panR) * vp->tapGain;
 			}
 
 			// まだ鳴っているオペレーターがあるか。2 つの置き場を交互に使い、読み終える前に書き換えない
@@ -817,6 +925,8 @@ void render(__global VoiceState* states,
 		states[v].pitchState[i] = o.pitchState;
 		states[v].fb1[i] = fb1[i];
 		states[v].fb2[i] = fb2[i];
+		states[v].opLpf[i] = opLpf;
+		for (int h = 0; h < WIDE_STATE; ++h) states[v].opWideState[i][h] = opWide[h];
 	}
 
 	if (lane == 0) {
@@ -825,6 +935,10 @@ void render(__global VoiceState* states,
 		states[v].interp[1] = interp1;
 		states[v].interp[2] = interp2;
 		states[v].interp[3] = interp3;
+		states[v].interpR[0] = interpR0;
+		states[v].interpR[1] = interpR1;
+		states[v].interpR[2] = interpR2;
+		states[v].interpR[3] = interpR3;
 		states[v].lastSample = lastSample;
 		states[v].prevSample = prevSample;
 		states[v].alive = alive;

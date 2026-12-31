@@ -5,7 +5,7 @@
 #include "Shared/Effect/Envelope/Pitch/Adsr/EnvPirchAdsr.h"
 #include "Shared/Generator/Noise/Lfsr/GenNoiseLfsr.h"
 #include "Shared/Generator/Fm/Fix/FmFix.h"
-#include "Shared/Core/Synth/PcmToneTable.h"
+#include "Shared/Core/Synth/PcmToneSource.h"
 #include "Shared/Effect/Detune/Op24/DetuneOp24.h"
 #include "Shared/Effect/Lfo/Op24/LfoOp24.h"
 #include "Shared/Effect/Envelope/Amp/Op24Adddr/EnvOp24Adddr.h"

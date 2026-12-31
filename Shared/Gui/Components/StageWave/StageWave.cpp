@@ -90,6 +90,7 @@ GuiStageWave::GuiStageWave(const GuiContext& context) : ctx(context)
 		if (fpsBox.getSelectedId() > 0) ctx.audioProcessor.stageFps = fpsBox.getSelectedId();
 
 		applyFps();
+		settingsChanged();
 	};
 	addAndMakeVisible(fpsBox);
 
@@ -101,7 +102,9 @@ GuiStageWave::GuiStageWave(const GuiContext& context) : ctx(context)
 	addWave3DStyleItems(drawStyleBox);
 	drawStyleBox.setTooltip(EditorGuiText::Wave3D::styleTooltip);
 	drawStyleBox.onChange = [this] {
-		if (drawStyleBox.getSelectedId() > 0) ctx.audioProcessor.stageDrawStyle = drawStyleBox.getSelectedId() - 1;
+		if (drawStyleBox.getSelectedId() > 0) m_drawStyle = drawStyleBox.getSelectedId() - 1;
+
+		ctx.audioProcessor.stageDrawStyle = m_drawStyle;
 
 		repaint();
 	};
@@ -246,6 +249,8 @@ GuiStageWave::GuiStageWave(const GuiContext& context) : ctx(context)
 	m_player.setLoopInRow(true);
 	m_player.setLooping(host.stageLoop);
 
+	m_drawStyle = host.stageDrawStyle = (int)wave3DStyleFromIndex(host.stageDrawStyle);
+
 	syncFromHost();
 	applyColours();
 
@@ -321,24 +326,6 @@ void GuiStageWave::applyColours()
 		label->setColour(juce::Label::textColourId, RowText);
 	}
 
-	for (auto* box : { &fpsBox, &drawStyleBox, &tempoPresetBox, &beatNoteBox, &barsBox, &intervalControls.division, &lengthControls.division })
-	{
-		box->setColour(juce::ComboBox::backgroundColourId, WindowControlBg);
-		box->setColour(juce::ComboBox::textColourId, WindowControlText);
-		box->setColour(juce::ComboBox::outlineColourId, WindowControlOutline);
-		box->setColour(juce::ComboBox::arrowColourId, WindowControlText);
-	}
-
-	for (auto* slider : { &keySlider, &tempoSlider, &beatCountSlider })
-	{
-		slider->setColour(juce::Slider::textBoxBackgroundColourId, WindowControlBg);
-		slider->setColour(juce::Slider::textBoxTextColourId, WindowControlText);
-		slider->setColour(juce::Slider::textBoxOutlineColourId, WindowControlOutline);
-		slider->setColour(juce::Slider::backgroundColourId, WindowControlBg);
-		slider->setColour(juce::Slider::trackColourId, WindowControlAccent);
-		slider->setColour(juce::Slider::thumbColourId, WindowControlAccent);
-	}
-
 	std::vector<juce::ToggleButton*> toggles{ &followDawToggle, &releaseTailToggle,
 		&intervalControls.triplet, &intervalControls.dotted, &lengthControls.triplet, &lengthControls.dotted };
 
@@ -348,8 +335,6 @@ void GuiStageWave::applyColours()
 	for (auto* t : toggles)
 	{
 		t->setColour(juce::ToggleButton::textColourId, RowText);
-		t->setColour(juce::ToggleButton::tickColourId, WindowControlAccent);
-		t->setColour(juce::ToggleButton::tickDisabledColourId, WindowControlOutline);
 	}
 
 	repaint();
@@ -418,8 +403,36 @@ void GuiStageWave::syncFromHost()
 
 	fpsBox.setSelectedId(host.stageFps, juce::dontSendNotification);
 
-	host.stageDrawStyle = (int)wave3DStyleFromIndex(host.stageDrawStyle);
-	drawStyleBox.setSelectedId(host.stageDrawStyle + 1, juce::dontSendNotification);
+	drawStyleBox.setSelectedId(m_drawStyle + 1, juce::dontSendNotification);
+}
+
+void GuiStageWave::adoptSettings(const GuiStageWave& other)
+{
+	const int fps = fpsBox.getSelectedId();
+
+	syncFromHost();
+
+	for (size_t i = 0; i < moduleToggles.size(); ++i) moduleToggles[i].setToggleState(other.moduleToggles[i].getToggleState(), juce::dontSendNotification);
+	for (size_t i = 0; i < padToggles.size(); ++i) padToggles[i].setToggleState(other.padToggles[i].getToggleState(), juce::dontSendNotification);
+
+	m_player.setLooping(ctx.audioProcessor.stageLoop);
+
+	if (fpsBox.getSelectedId() != fps) applyFps();
+
+	repaint();
+}
+
+void GuiStageWave::adoptAll(const GuiStageWave& other)
+{
+	adoptSettings(other);
+
+	if (!other.m_result.isEmpty())
+	{
+		m_generatedTouches = other.m_generatedTouches;
+		finishGenerate(other.m_result);
+	}
+	else if (other.m_busy) startGenerate();
+	else generateOnOpen();
 }
 
 void GuiStageWave::updateFollowDawState()
@@ -1049,6 +1062,7 @@ bool GuiStageWave::keyPressed(const juce::KeyPress& key)
 			// ループの入り切りは、ボタンと同じく設定に残す
 			m_player.setLooping(!m_player.isLooping());
 			ctx.audioProcessor.stageLoop = m_player.isLooping();
+		settingsChanged();
 		}
 	}
 	else if (key.isKeyCode('0') || key.isKeyCode(juce::KeyPress::numberPad0)) m_player.rewind(wave, nowMs);
@@ -1094,6 +1108,7 @@ void GuiStageWave::mouseDown(const juce::MouseEvent& event)
 	case GenWavePlayer::Hit::handled:
 		// ループの入り切りは設定に残す
 		ctx.audioProcessor.stageLoop = m_player.isLooping();
+		settingsChanged();
 		repaint();
 		return;
 	default:
@@ -1118,6 +1133,7 @@ void GuiStageWave::mouseDown(const juce::MouseEvent& event)
 		if (!cycleCell(i).contains(event.getPosition())) continue;
 
 		ctx.audioProcessor.stageCycles = i;
+		settingsChanged();
 		repaint();
 		return;
 	}
@@ -1511,7 +1527,7 @@ void GuiStageWave::paint(juce::Graphics& g)
 		// ① は FM だけ。それ以外は第 1 段に出している
 		const bool off = built ? !m_result.stageOn[(size_t)s] : (s == stageRaw && !fm);
 
-		drawView(g, viewArea(2, s), viewTitle(2, s), built ? &m_result.stages[(size_t)s] : nullptr, s >= stageUnison, off, m_rows3d[2][(size_t)s]);
+		drawView(g, viewArea(2, s), viewTitle(2, s), built ? &m_result.stages[(size_t)s] : nullptr, m_result.isStereo(s), off, m_rows3d[2][(size_t)s]);
 	}
 
 	m_player.draw(g, playerArea(), timeline(), juce::Time::getMillisecondCounterHiRes());
@@ -1712,9 +1728,10 @@ namespace
 	};
 }
 
-GuiStageWaveWindow::GuiStageWaveWindow(const GuiContext& context, std::function<void()> onClose)
-	: juce::DocumentWindow(EditorGuiText::StageWave::windowTitle, GuiColor::GenWave::WindowBg, juce::DocumentWindow::closeButton),
-	m_onClose(std::move(onClose))
+GuiStageWaveWindow::GuiStageWaveWindow(const GuiContext& context, int number, std::function<void()> closed)
+	: juce::DocumentWindow(juce::String(EditorGuiText::StageWave::windowTitle) + " [" + juce::String(number) + "]", GuiColor::GenWave::WindowBg, juce::DocumentWindow::closeButton),
+	onClose(std::move(closed)),
+	m_number(number)
 {
 	auto content = std::make_unique<GuiStageWave>(context);
 

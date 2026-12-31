@@ -2,8 +2,8 @@
 #include "../../Core/Const/ConstPlugin.h"
 
 #include "Shared/Core/Const/ConstGlobal.h"
-#include "./GuiAboutValues.h"
-#include "../../Core/Editor/EditorGuiValues.h"
+#include "Shared/Gui/Const/GuiAboutValues.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 
 void GuiAbout::setup()
 {
@@ -16,6 +16,12 @@ void GuiAbout::setup()
     );
     iconImage.setImage(iconImg);
 
+    // 0.5 Family
+    familyLabel.setup({ .parent = *this, .title = Global::Plugin::family, .color = GuiColor::AboutTab::Family });
+    familyLabel.setFont(juce::Font(juce::FontOptions(AboutGuiValue::Family::fontSize)));
+    familyLabel.setBorderSize(juce::BorderSize<int>(0));
+    familyLabel.setJustificationType(juce::Justification::centredBottom);
+
     // 1. Plugin Name
     pluginNameLabel.setup({ .parent = *this, .title = Global::Plugin::name });
     pluginNameLabel.setFont(
@@ -27,7 +33,8 @@ void GuiAbout::setup()
             )
         )
     );
-    pluginNameLabel.setJustificationType(juce::Justification::centred);
+    pluginNameLabel.setBorderSize(juce::BorderSize<int>(0));
+    pluginNameLabel.setJustificationType(juce::Justification::centredTop);
 
     // 2. Version
     versionLabel.setup({ .parent = *this, .title = Global::Plugin::version });
@@ -109,6 +116,8 @@ void GuiAbout::layout(juce::Rectangle<int> content)
     iconImage.setBounds(iconArea.withSizeKeepingCentre(AboutGuiValue::LogoImage::imageSize, AboutGuiValue::LogoImage::imageSize));
 
     // Name & Ver
+    familyLabel.setBounds(pageArea.removeFromTop(AboutGuiValue::Family::areaHeight));
+    pageArea.removeFromTop(AboutGuiValue::PluginName::marginTop);
     pluginNameLabel.setBounds(pageArea.removeFromTop(AboutGuiValue::PluginName::areaHeight));
     versionLabel.setBounds(pageArea.removeFromTop(AboutGuiValue::PluginVerion::areaHeight));
     copyrightLabel.setBounds(pageArea.removeFromTop(AboutGuiValue::PluginCioyright::areaHeight));

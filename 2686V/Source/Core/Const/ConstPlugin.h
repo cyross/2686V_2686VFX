@@ -16,5 +16,6 @@ namespace Global
 	{
 		static inline const juce::String name = ProjectInfo::projectName;
 		static inline const juce::String version = ProjectInfo::versionString;
+		static inline const juce::String family = "2686V Family [" CY_PLUGIN_GROUP "]";
 	};
 };

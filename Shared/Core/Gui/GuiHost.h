@@ -9,6 +9,7 @@
 #include <set>
 
 #include "./GuiToggleAlign.h"
+#include "./GuiMenu.h"
 #include "./GuiLiveGraph.h"
 #include "./GuiParamTouch.h"
 #include "../Synth/WtModWave.h"
@@ -16,6 +17,7 @@
 #include "../Synth/StepTable.h"
 #include "../Synth/StepTableUndo.h"
 #include "../Processor/ProcessorPattern.h"
+#include "../Processor/NameLabelStore.h"
 #include "../Synth/LevelMeterFeed.h"
 #include "../Synth/StageProbe.h"
 #include "../Io/IoPathRoot.h"
@@ -143,6 +145,30 @@ public:
     // エンベロープ・シーケンサーのパターン (4.5.0)。区分の組ごとの値と、組の切り替え。
     // 段の表 (stepTables) を指すので、そのあとに置く (先に壊れる)
     PatternStore patterns;
+
+    // オペレーター・パッド・波形スロットに付ける名前 (4.5.0)
+    NameLabelStore nameLabels;
+
+    // 識別用ラベルを初期の名前へ戻す。まだ読み込んである WT AMP / PITCH MOD の波形には、
+    // そのファイル名を付け直す
+    void resetNameLabels()
+    {
+        NameLabelStore::Map labels;
+
+        for (const auto& [key, paths] : modWavePaths)
+        {
+            for (size_t i = 0; i < paths.size(); ++i)
+            {
+                if (paths[i].isNotEmpty())
+                    labels[NameLabel::modWaveKey(key, (int)i)] = NameLabel::clean(juce::File(paths[i]).getFileNameWithoutExtension());
+            }
+        }
+
+        nameLabels.replaceAll(std::move(labels));
+    }
+
+    // 識別用ラベルを画面に出すか。2686VFX は出さない (音源のためのもの)
+    virtual bool usesNameLabels() const { return true; }
 
     // 段の表の書き換えを Undo に載せるための、最後に載せた中身 (GuiStepTableUndo)
     StepTableUndo::History stepTableHistory;
@@ -387,6 +413,10 @@ class GuiEditorHost
 {
 public:
     virtual ~GuiEditorHost() = default;
+
+    // 右クリックのメニューの絵。メニューは開いたあとも借りたままなので、画面が開いているあいだ残す
+    juce::SharedResourcePointer<GuiMenuLF> menuLookAndFeel;
+    juce::SharedResourcePointer<GuiComboLF> comboLookAndFeel;
 
     // 並べ直す。juce::Component の同じ名前の関数が実装を兼ねる。
     virtual void resized() = 0;

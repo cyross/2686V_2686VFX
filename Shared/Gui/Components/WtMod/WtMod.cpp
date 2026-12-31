@@ -1,4 +1,6 @@
 ﻿#include "./WtMod.h"
+
+#include "../FileLabel/FileLabel.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -236,7 +238,7 @@ void FdsTableEditor::paintOverChildren(juce::Graphics& g)
 }
 
 void GuiComponentWtMod::setupComponent(juce::Component& parent, const juce::String& code, int& tabOrder,
-    juce::Colour categoryBg)
+    GuiColor::Ref categoryBg)
 {
     // 変調波形はプロセッサが持っているので、引き当ての鍵だけ覚えておく
     m_code = code;
@@ -276,6 +278,8 @@ void GuiComponentWtMod::setupComponent(juce::Component& parent, const juce::Stri
 
     // 読み込み行とプレビューをスロットの数だけ作る
     // 並びは 対象 → 読み込み / 名前 / 消去 → 各スロットの波形。
+    slotTargetName.setup(parent, NameLabel::modWaves(m_code), false, tabOrder);
+
     slotTarget.setup({ .parent = parent, .title = "TARGET", .isReset = false });
     slotTarget.setRange(0.0, (double)(Global::WtMod::slots - 1), 1.0);
     slotTarget.setNumDecimalPlacesToDisplay(0);
@@ -306,6 +310,8 @@ void GuiComponentWtMod::setupComponent(juce::Component& parent, const juce::Stri
     slotPreviews.setOnSlotClicked([this](int slot) {
         if (slotTarget.isEnabled()) slotTarget.setValue(slot, juce::sendNotificationSync);
     });
+
+    if (ctx.audioProcessor.usesNameLabels()) slotPreviews.useNameLabels(NameLabel::modWaves(m_code));
 
     for (int i = 0; i < Global::WtMod::slots; ++i) updateSlotPreview(i);
 
@@ -339,11 +345,15 @@ void GuiComponentWtMod::setupComponent(juce::Component& parent, const juce::Stri
     waveSlotSlider.setWantsKeyboardFocus(true);
     waveSlotSlider.setExplicitFocusOrder(++tabOrder);
 
+    waveSlotName.setup(parent, NameLabel::modWaves(m_code), false, tabOrder);
+    waveSlotName.setIndex(currentSlot());
+
     // 切り替えたら Shape のプレビューもその波形に合わせる。
     // どれが鳴っているのかは並べた波形のほうにも印を付ける。
     waveSlotSlider.onValueChange = [this] {
         this->updateModPreview();
         this->slotPreviews.setActive(this->currentSlot());
+        this->waveSlotName.setIndex(this->currentSlot());
         };
 
     modPreview.setup(parent, GuiColor::WavePreview::PitchEnv);
@@ -391,11 +401,14 @@ void GuiComponentWtMod::rebind(const juce::String& code)
     fdsEditor.rebind(code + CPK::WtMod::fdsTable);
 
     // 指し先が変わったので、並べた波形と選んでいる形を作り直す。
+    if (ctx.audioProcessor.usesNameLabels()) slotPreviews.useNameLabels(NameLabel::modWaves(m_code));
+
     for (int i = 0; i < Global::WtMod::slots; ++i) updateSlotPreview(i);
 
     applySlotTarget();
 
     slotPreviews.setActive(currentSlot());
+    waveSlotName.setTarget(NameLabel::modWaves(m_code), currentSlot());
 
     updateModPreview();
 }
@@ -421,6 +434,12 @@ void GuiComponentWtMod::layoutComponent(juce::Rectangle<int>& rect)
     slotToggle.setVisible(visible);
     waveSlotSlider.setVisibleWithLabel(slotShown);
     slotTarget.setVisibleWithLabel(slotShown);
+
+    // 名前の欄 (4.5.0)
+    const bool nameShown = slotShown && ctx.audioProcessor.usesNameLabels();
+
+    waveSlotName.setVisible(nameShown);
+    slotTargetName.setVisible(nameShown);
     slotWtBtn.setVisible(slotShown);
     slotWt2Btn.setVisible(slotShown);
     slotClearBtn.setVisible(slotShown);
@@ -450,9 +469,11 @@ void GuiComponentWtMod::layoutComponent(juce::Rectangle<int>& rect)
 
         if (slotShown) {
             layoutMain({ .mainRect = rect, .label = &waveSlotSlider.label, .component = &waveSlotSlider });
+            if (nameShown) layoutMain({ .mainRect = rect, .component = &waveSlotName });
 
             // 読み込み行とプレビューを 1 組にして、スロットの数だけ並べる
             layoutMain({ .mainRect = rect, .label = &slotTarget.label, .component = &slotTarget });
+            if (nameShown) layoutMain({ .mainRect = rect, .component = &slotTargetName });
 
             layoutMainWtFiles({ .rect = rect,
                                 .loadWtBtn = &slotWtBtn,
@@ -484,6 +505,8 @@ void GuiComponentWtMod::layoutComponent(juce::Rectangle<int>& rect)
     waveSlotSlider.setEnabledWithLabel(isMod);
 
     slotTarget.setEnabledWithLabel(isMod);
+    waveSlotName.setEnabled(isMod);
+    slotTargetName.setEnabled(isMod);
     slotWtBtn.setEnabled(isMod);
     slotWt2Btn.setEnabled(isMod);
     slotClearBtn.setEnabled(isMod);
@@ -556,9 +579,14 @@ void GuiComponentWtMod::importWave(int slot, bool isWt2)
 
                     // 読み込みと 32 サンプルへの落とし込みはプロセッサが行う。
                     // 実データを持っているのがあちら側だから。
+                    const auto labels = NameLabel::modWaves(m_code);
+                    const auto oldLabel = NameLabel::get(ctx, labels, slot);
+
                     ctx.audioProcessor.loadWtModWaveFile(m_code, slot, file);
 
                     updateSlotFileName(slot);
+
+                    NameLabel::afterLoad(ctx, *this, labels, slot, oldLabel);
                 });
         }
     );
@@ -596,7 +624,11 @@ void GuiComponentWtMod::reapplyWaveFiles()
 
         if (!file.existsAsFile()) continue;
 
+        // 同じ波形を落とし直すだけなので、付けてある名前は変えない
+        const auto label = ctx.audioProcessor.nameLabels.find(NameLabel::modWaveKey(m_code, i));
+
         ctx.audioProcessor.loadWtModWaveFile(m_code, i, file);
+        ctx.audioProcessor.nameLabels.assign(NameLabel::modWaveKey(m_code, i), label);
 
         updateSlotPreview(i);
     }
@@ -609,6 +641,7 @@ void GuiComponentWtMod::applySlotTarget()
     const int slot = targetSlot();
 
     slotPreviews.setSelected(slot);
+    slotTargetName.setTarget(NameLabel::modWaves(m_code), slot);
 
     updateSlotFileName(slot);
 }
@@ -770,6 +803,8 @@ void GuiComponentWtMod::applyParamsFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(cat, file, wtmodFormat.name);
+
     // 次回のダイアログ用にディレクトリを保存
     ctx.audioProcessor.defaultWtModParamDir = file.getParentDirectory().getFullPathName();
 
@@ -833,6 +868,7 @@ void GuiComponentWtMod::writeParamsFile(const juce::File& file)
 
     writeParams(writer, "wtMod");
 
+    CategoryLabel::write(cat, writer, file);
     writer.writeTo(file);
 }
 
@@ -869,6 +905,9 @@ void GuiComponentWtMod::readParams(const Io::ParamReader& reader, const juce::St
         updateSlotFileName(i);
     }
 
+    // 波形の名前 (4.5.0)。無いファイルでは、読み込んだ波形のファイル名のまま
+    if (ctx.audioProcessor.usesNameLabels()) NameLabel::readAll(ctx, r, NameLabel::modWaves(m_code));
+
     auto values = r.getIntArray("table");
 
     if (values.empty()) return;
@@ -902,6 +941,8 @@ void GuiComponentWtMod::writeParams(Io::ParamWriter& writer, const juce::String&
     }
 
     w.setArray("waves", waves);
+
+    if (ctx.audioProcessor.usesNameLabels()) NameLabel::writeAll(ctx, w, NameLabel::modWaves(m_code));
 
     auto table = fdsEditor.currentTable();
 

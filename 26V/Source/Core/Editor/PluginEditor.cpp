@@ -17,7 +17,7 @@
 
 #include "../Fm/FmRegisterConverter.h"
 
-#include "./EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "Shared/Core/Gui/GuiColor.h"
 #include "Shared/Core/Gui/GuiContext.h"
 
@@ -129,22 +129,22 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
     addChildComponent(previewTitleLabel);
     previewTitleLabel.setText(EditorGuiText::Preview::label, juce::NotificationType::dontSendNotification);
     previewTitleLabel.setFont(juce::Font(juce::FontOptions(24.0f, juce::Font::bold)));
-    previewTitleLabel.setColour(juce::Label::textColourId, GuiColor::Header::PreviewText);
+    GuiColor::bind(previewTitleLabel, juce::Label::textColourId, GuiColor::Header::PreviewText);
 
     addChildComponent(previewLabels[0]);
     previewLabels[0].setText(EditorGuiText::Preview::labelL, juce::NotificationType::dontSendNotification);
     previewLabels[0].setFont(juce::Font(juce::FontOptions(24.0f, juce::Font::bold)));
-    previewLabels[0].setColour(juce::Label::textColourId, GuiColor::Header::PreviewText);
+    GuiColor::bind(previewLabels[0], juce::Label::textColourId, GuiColor::Header::PreviewText);
 
     addChildComponent(previewLabels[1]);
     previewLabels[1].setText(EditorGuiText::Preview::labelMono, juce::NotificationType::dontSendNotification);
     previewLabels[1].setFont(juce::Font(juce::FontOptions(24.0f, juce::Font::bold)));
-    previewLabels[1].setColour(juce::Label::textColourId, GuiColor::Header::PreviewText);
+    GuiColor::bind(previewLabels[1], juce::Label::textColourId, GuiColor::Header::PreviewText);
 
     addChildComponent(previewLabels[2]);
     previewLabels[2].setText(EditorGuiText::Preview::labelR, juce::NotificationType::dontSendNotification);
     previewLabels[2].setFont(juce::Font(juce::FontOptions(24.0f, juce::Font::bold)));
-    previewLabels[2].setColour(juce::Label::textColourId, GuiColor::Header::PreviewText);
+    GuiColor::bind(previewLabels[2], juce::Label::textColourId, GuiColor::Header::PreviewText);
 
     addAndMakeVisible(playingState);
 
@@ -156,9 +156,9 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
     togglePreviewBtn.setButtonText(getPreviewButtonText());
     togglePreviewBtn.setTooltip(getPreviewTooltipText());
     togglePreviewBtn.setLookAndFeel(&togglePreviewButtonLF);
-    togglePreviewBtn.setColour(juce::TextButton::textColourOnId, GuiColor::Header::PreviewToggleText);
-    togglePreviewBtn.setColour(juce::TextButton::textColourOffId, GuiColor::Header::PreviewToggleTextOff);
-    togglePreviewBtn.setColour(juce::TextButton::buttonColourId, GuiColor::Header::PreviewToggleBg);
+    GuiColor::bind(togglePreviewBtn, juce::TextButton::textColourOnId, GuiColor::Header::PreviewToggleText);
+    GuiColor::bind(togglePreviewBtn, juce::TextButton::textColourOffId, GuiColor::Header::PreviewToggleTextOff);
+    GuiColor::bind(togglePreviewBtn, juce::TextButton::buttonColourId, GuiColor::Header::PreviewToggleBg);
     togglePreviewBtn.onClick = [this] {
         isPreviewVisible = !isPreviewVisible;
 
@@ -189,9 +189,9 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
     panicButton.setButtonText(EditorGuiText::Panic::title);
     panicButton.setTooltip(EditorGuiText::Panic::tooltip);
     panicButton.setLookAndFeel(&panicButtonLF);
-    panicButton.setColour(juce::TextButton::textColourOnId, GuiColor::Header::PanicText);
-    panicButton.setColour(juce::TextButton::textColourOffId, GuiColor::Header::PanicTextOff);
-    panicButton.setColour(juce::TextButton::buttonColourId, GuiColor::Header::PanicBg);
+    GuiColor::bind(panicButton, juce::TextButton::textColourOnId, GuiColor::Header::PanicText);
+    GuiColor::bind(panicButton, juce::TextButton::textColourOffId, GuiColor::Header::PanicTextOff);
+    GuiColor::bind(panicButton, juce::TextButton::buttonColourId, GuiColor::Header::PanicBg);
     panicButton.onClick = [this] {
         audioProcessor.panic();
         };
@@ -203,9 +203,9 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
     undoButton.setButtonText(EditorGuiText::Undo::title);
     undoButton.setTooltip(getUndoTooltipText());
     undoButton.setLookAndFeel(&undoButtonLF);
-    undoButton.setColour(juce::TextButton::textColourOnId, GuiColor::Header::UndoText);
-    undoButton.setColour(juce::TextButton::textColourOffId, GuiColor::Header::UndoTextOff);
-    undoButton.setColour(juce::TextButton::buttonColourId, GuiColor::Header::UndoBg);
+    GuiColor::bind(undoButton, juce::TextButton::textColourOnId, GuiColor::Header::UndoText);
+    GuiColor::bind(undoButton, juce::TextButton::textColourOffId, GuiColor::Header::UndoTextOff);
+    GuiColor::bind(undoButton, juce::TextButton::buttonColourId, GuiColor::Header::UndoBg);
     undoButton.onClick = [this] {
         audioProcessor.undoManager.undo();
         };
@@ -216,9 +216,9 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
     redoButton.setButtonText(EditorGuiText::Redo::title);
     redoButton.setTooltip(getRedoTooltipText());
     redoButton.setLookAndFeel(&redoButtonLF);
-    redoButton.setColour(juce::TextButton::textColourOnId, GuiColor::Header::UndoText);
-    redoButton.setColour(juce::TextButton::textColourOffId, GuiColor::Header::UndoTextOff);
-    redoButton.setColour(juce::TextButton::buttonColourId, GuiColor::Header::UndoBg);
+    GuiColor::bind(redoButton, juce::TextButton::textColourOnId, GuiColor::Header::UndoText);
+    GuiColor::bind(redoButton, juce::TextButton::textColourOffId, GuiColor::Header::UndoTextOff);
+    GuiColor::bind(redoButton, juce::TextButton::buttonColourId, GuiColor::Header::UndoBg);
     redoButton.onClick = [this] {
         audioProcessor.undoManager.redo();
         };
@@ -233,9 +233,9 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
     initParamsButton.setButtonText(EditorGuiText::Reset::title);
     initParamsButton.setTooltip(EditorGuiText::Reset::tooltip);
     initParamsButton.setLookAndFeel(&initParamsButtonLF);
-    initParamsButton.setColour(juce::TextButton::textColourOnId, GuiColor::Header::InitText);
-    initParamsButton.setColour(juce::TextButton::textColourOffId, GuiColor::Header::InitTextOff);
-    initParamsButton.setColour(juce::TextButton::buttonColourId, GuiColor::Header::InitBg);
+    GuiColor::bind(initParamsButton, juce::TextButton::textColourOnId, GuiColor::Header::InitText);
+    GuiColor::bind(initParamsButton, juce::TextButton::textColourOffId, GuiColor::Header::InitTextOff);
+    GuiColor::bind(initParamsButton, juce::TextButton::buttonColourId, GuiColor::Header::InitBg);
     initParamsButton.onClick = [this] {
         initParams();
 
@@ -247,12 +247,12 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
 
     addAndMakeVisible(miniModeLabel);
     miniModeLabel.setFont(juce::Font(juce::FontOptions(24.0f, juce::Font::FontStyleFlags::bold)));
-    miniModeLabel.setColour(juce::Label::textColourId, GuiColor::Header::MiniModeText);
+    GuiColor::bind(miniModeLabel, juce::Label::textColourId, GuiColor::Header::MiniModeText);
     miniModeLabel.setVisible(false);
 
     addAndMakeVisible(miniPresetLabel);
     miniPresetLabel.setFont(juce::Font(juce::FontOptions(24.0f, juce::Font::FontStyleFlags::bold)));
-    miniPresetLabel.setColour(juce::Label::textColourId, GuiColor::Header::MiniPresetText);
+    GuiColor::bind(miniPresetLabel, juce::Label::textColourId, GuiColor::Header::MiniPresetText);
     miniPresetLabel.setVisible(false);
 
     // ミニプレイヤー表示切替ボタン
@@ -262,10 +262,10 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
     {
         addAndMakeVisible(button);
         button->setLookAndFeel(&categoryToggleBtnLF);
-        button->setColour(juce::TextButton::textColourOnId, GuiColor::SystemBtn::CategoryToggleText);
-        button->setColour(juce::TextButton::textColourOffId, GuiColor::SystemBtn::CategoryToggleText);
-        button->setColour(juce::TextButton::buttonColourId, GuiColor::SystemBtn::CategoryToggleBg);
-        button->setColour(juce::TextButton::buttonOnColourId, GuiColor::SystemBtn::CategoryToggleBg);
+        GuiColor::bind(*button, juce::TextButton::textColourOnId, GuiColor::SystemBtn::CategoryToggleText);
+        GuiColor::bind(*button, juce::TextButton::textColourOffId, GuiColor::SystemBtn::CategoryToggleText);
+        GuiColor::bind(*button, juce::TextButton::buttonColourId, GuiColor::SystemBtn::CategoryToggleBg);
+        GuiColor::bind(*button, juce::TextButton::buttonOnColourId, GuiColor::SystemBtn::CategoryToggleBg);
     }
 
     openCategoriesBtn.setButtonText(EditorGuiText::CategoryToggle::titleOpen);
@@ -279,10 +279,10 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
     // コピー履歴。区分の一括開閉と見分けられるよう青にする
     addAndMakeVisible(copyHistoryBtn);
     copyHistoryBtn.setLookAndFeel(&categoryToggleBtnLF);
-    copyHistoryBtn.setColour(juce::TextButton::textColourOnId, GuiColor::SystemBtn::CategoryToggleText);
-    copyHistoryBtn.setColour(juce::TextButton::textColourOffId, GuiColor::SystemBtn::CategoryToggleText);
-    copyHistoryBtn.setColour(juce::TextButton::buttonColourId, GuiColor::SystemBtn::CopyHistoryBg);
-    copyHistoryBtn.setColour(juce::TextButton::buttonOnColourId, GuiColor::SystemBtn::CopyHistoryBg);
+    GuiColor::bind(copyHistoryBtn, juce::TextButton::textColourOnId, GuiColor::SystemBtn::CategoryToggleText);
+    GuiColor::bind(copyHistoryBtn, juce::TextButton::textColourOffId, GuiColor::SystemBtn::CategoryToggleText);
+    GuiColor::bind(copyHistoryBtn, juce::TextButton::buttonColourId, GuiColor::SystemBtn::CopyHistoryBg);
+    GuiColor::bind(copyHistoryBtn, juce::TextButton::buttonOnColourId, GuiColor::SystemBtn::CopyHistoryBg);
     copyHistoryBtn.setButtonText(EditorGuiText::CopyHistory::title);
     copyHistoryBtn.setTooltip(EditorGuiText::CopyHistory::tooltip);
     copyHistoryBtn.onClick = [this] { openCopyHistory(); };
@@ -292,10 +292,10 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
     toggleMiniBtn.setButtonText(EditorGuiText::MiniPlayer::titleToMini);
     toggleMiniBtn.setTooltip(EditorGuiText::MiniPlayer::tooltipToMini);
     toggleMiniBtn.setLookAndFeel(&miniToggleBtnLF);
-    toggleMiniBtn.setColour(juce::TextButton::textColourOnId, GuiColor::Header::MiniToggleText);
-    toggleMiniBtn.setColour(juce::TextButton::textColourOffId, GuiColor::Header::MiniToggleTextOff);
-    toggleMiniBtn.setColour(juce::TextButton::buttonColourId, GuiColor::Header::MiniToggleBg);
-    toggleMiniBtn.setColour(juce::TextButton::buttonOnColourId, GuiColor::Header::MiniToggleBg);
+    GuiColor::bind(toggleMiniBtn, juce::TextButton::textColourOnId, GuiColor::Header::MiniToggleText);
+    GuiColor::bind(toggleMiniBtn, juce::TextButton::textColourOffId, GuiColor::Header::MiniToggleTextOff);
+    GuiColor::bind(toggleMiniBtn, juce::TextButton::buttonColourId, GuiColor::Header::MiniToggleBg);
+    GuiColor::bind(toggleMiniBtn, juce::TextButton::buttonOnColourId, GuiColor::Header::MiniToggleBg);
     toggleMiniBtn.onClick = [this] {
         switch (viewMode) {
         case ViewMode::Full: // -> MiniPlayer
@@ -607,11 +607,11 @@ void AudioPlugin2686VEditor::resized()
     if (isFull) {
         toggleMiniBtn.setButtonText(EditorGuiText::MiniPlayer::titleToMini);
         toggleMiniBtn.setTooltip(EditorGuiText::MiniPlayer::tooltipToMini);
-        previewLabels[0].setColour(juce::Label::textColourId, GuiColor::Header::PreviewText);
+        GuiColor::bind(previewLabels[0], juce::Label::textColourId, GuiColor::Header::PreviewText);
         previewLabels[0].setFont(juce::Font(juce::FontOptions(24.0f, juce::Font::bold)));
-        previewLabels[1].setColour(juce::Label::textColourId, GuiColor::Header::PreviewText);
+        GuiColor::bind(previewLabels[1], juce::Label::textColourId, GuiColor::Header::PreviewText);
         previewLabels[1].setFont(juce::Font(juce::FontOptions(24.0f, juce::Font::bold)));
-        previewLabels[2].setColour(juce::Label::textColourId, GuiColor::Header::PreviewText);
+        GuiColor::bind(previewLabels[2], juce::Label::textColourId, GuiColor::Header::PreviewText);
         previewLabels[2].setFont(juce::Font(juce::FontOptions(24.0f, juce::Font::bold)));
     }
     else if (isMini) {
@@ -619,11 +619,11 @@ void AudioPlugin2686VEditor::resized()
         toggleMiniBtn.setTooltip(EditorGuiText::MiniPlayer::tooltipToMinimum);
         miniPresetLabel.setText(juce::String("") + (audioProcessor.presetName.length() == 0 ? "(EMPTY)" : audioProcessor.presetName), juce::NotificationType::dontSendNotification);
         miniModeLabel.setText(juce::String("") + getModeName(audioProcessor.getCurrentMode()), juce::NotificationType::dontSendNotification);
-        previewLabels[0].setColour(juce::Label::textColourId, GuiColor::Header::PreviewText);
+        GuiColor::bind(previewLabels[0], juce::Label::textColourId, GuiColor::Header::PreviewText);
         previewLabels[0].setFont(juce::Font(juce::FontOptions(14.0f, juce::Font::bold)));
-        previewLabels[1].setColour(juce::Label::textColourId, GuiColor::Header::PreviewText);
+        GuiColor::bind(previewLabels[1], juce::Label::textColourId, GuiColor::Header::PreviewText);
         previewLabels[1].setFont(juce::Font(juce::FontOptions(14.0f, juce::Font::bold)));
-        previewLabels[2].setColour(juce::Label::textColourId, GuiColor::Header::PreviewText);
+        GuiColor::bind(previewLabels[2], juce::Label::textColourId, GuiColor::Header::PreviewText);
         previewLabels[2].setFont(juce::Font(juce::FontOptions(14.0f, juce::Font::bold)));
     }
     else {
@@ -652,10 +652,10 @@ void AudioPlugin2686VEditor::resized()
         int height = getHeight();
 
         int sx = width - EditorGuiValue::MiniPreview::paddingRight - EditorGuiValue::SystemBtns::miniButtonWidth;
-        panicButton.setBounds(sx, EditorGuiValue::MiniPreview::paddingTop, EditorGuiValue::SystemBtns::miniButtonWidth, EditorGuiValue::SystemBtns::buttonHeight);
+        panicButton.setBounds(sx, EditorGuiValue::MiniPreview::paddingTop + EditorGuiValue::SystemBtns::miniOffsetY, EditorGuiValue::SystemBtns::miniButtonWidth, EditorGuiValue::SystemBtns::buttonHeight);
 
         sx -= EditorGuiValue::SystemBtns::paddingInnerX + EditorGuiValue::SystemBtns::miniButtonWidth;
-        toggleMiniBtn.setBounds(sx, EditorGuiValue::MiniPreview::paddingTop, EditorGuiValue::SystemBtns::miniButtonWidth, EditorGuiValue::SystemBtns::buttonHeight);
+        toggleMiniBtn.setBounds(sx, EditorGuiValue::MiniPreview::paddingTop + EditorGuiValue::SystemBtns::miniOffsetY, EditorGuiValue::SystemBtns::miniButtonWidth, EditorGuiValue::SystemBtns::buttonHeight);
 
         if (isMini) {
             int lbx = EditorGuiValue::MiniPreview::paddingLeft;
@@ -762,7 +762,10 @@ void AudioPlugin2686VEditor::resized()
         genWaveGui->layout(x, y, EditorGuiValue::Preview::drawWidth);
     }
 
-    int x = getWidth() - ((isPreviewVisible ? EditorGuiValue::Preview::drawWidth : 0) + EditorGuiValue::SystemBtns::paddingRight + EditorGuiValue::SystemBtns::buttonWidth);
+    // 右から詰める。波形プレビューを開いているときの「閉じる」ボタンだけは、プレビュー欄の左端に置く
+    int x = getWidth() - (isPreviewVisible
+        ? EditorGuiValue::Preview::extraWidth - EditorGuiValue::SystemBtns::previewToggleLeft
+        : EditorGuiValue::SystemBtns::paddingRight + EditorGuiValue::SystemBtns::buttonWidth);
     togglePreviewBtn.setBounds(x, EditorGuiValue::SystemBtns::paddingTop, EditorGuiValue::SystemBtns::buttonWidth, EditorGuiValue::SystemBtns::buttonHeight);
 
     x -= EditorGuiValue::SystemBtns::paddingInnerX + EditorGuiValue::SystemBtns::miniButtonWidth;
@@ -1519,7 +1522,7 @@ void AudioPlugin2686VEditor::setTooltipState(bool enabled)
         // ウィンドウが存在しなければ作成
         // 第2引数は表示までの遅延(ms)。700msくらいが邪魔にならず丁度よいです。
         if (tooltipWindow == nullptr) {
-            tooltipWindow = std::make_unique<juce::TooltipWindow>(this, 700);
+            tooltipWindow = std::make_unique<GuiTooltipWindow>(this, 700);
         }
     }
     else

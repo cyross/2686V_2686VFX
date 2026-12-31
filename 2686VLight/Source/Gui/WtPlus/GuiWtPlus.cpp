@@ -1,5 +1,5 @@
-﻿#include "../../Core/Editor/EditorGuiValues.h"
-#include "../../Core/Editor/EditorGuiText.h"
+﻿#include "Shared/Core/Editor/EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiText.h"
 #include "./GuiWtPlus.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -21,8 +21,8 @@ namespace
 #include "Shared/Processor/WtPlus/ProcessorWtPlusKeys.h"
 
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiWtPlusValues.h"
-#include "./GuiWtPlusText.h"
+#include "Shared/Gui/Const/GuiWtPlusValues.h"
+#include "Shared/Gui/Const/GuiWtPlusText.h"
 #include "../../Core/Gui/GuiPluginContext.h"
 
 // MODULATION の変調波形。実機 FDS は 32 段の階段状。
@@ -69,7 +69,7 @@ void GuiWtPlus::setup() {
     mainGroup.setup(*this, WtPlusGuiText::Group::mainGroup);
     waveGroup.setup(*this, WtPlusGuiText::Group::waveGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     levelComponent.setupComponent(mainGroup.contentCanvas, tabOrder, code);
 
@@ -85,7 +85,13 @@ void GuiWtPlus::setup() {
     slotSlider.setExplicitFocusOrder(++tabOrder);
 
     // どのスロットが鳴っているのかは、並べた波形のほうにも印を付ける。
-    slotSlider.onValueChange = [this] { this->slotPreviews.setActive((int)this->slotSlider.getValue()); };
+    slotSlider.onValueChange = [this] {
+        this->slotPreviews.setActive((int)this->slotSlider.getValue());
+        this->slotName.setIndex((int)this->slotSlider.getValue());
+    };
+
+    slotName.setup(waveGroup.contentCanvas, NameLabel::wtPlusSlots(), false, tabOrder);
+    slotName.setIndex((int)slotSlider.getValue());
 
     interpolateButton.setup({ .parent = waveGroup.contentCanvas, .id = code + CPK::Wt::interpolate, .title = WtPlusGuiText::Wt::interpolate, .isReset = true, .isResized = true });
     interpolateButton.setWantsKeyboardFocus(true);
@@ -119,6 +125,8 @@ void GuiWtPlus::setup() {
     slotTarget.setExplicitFocusOrder(++tabOrder);
     slotTarget.onValueChange = [this] { applySlotTarget(); };
 
+    slotTargetName.setup(waveGroup.contentCanvas, NameLabel::wtPlusSlots(), false, tabOrder);
+
     slotWtBtn.setup({ .parent = waveGroup.contentCanvas, .title = WtPlusGuiText::Wt::Slots::wt, .bgColor = GuiColor::WaveFile::LoadWtBg, .isReset = false, .isResized = true});
     slotWtBtn.setWantsKeyboardFocus(true);
     slotWtBtn.setExplicitFocusOrder(++tabOrder);
@@ -141,6 +149,7 @@ void GuiWtPlus::setup() {
 
     // 32 個あるので 1 行 3 個では縦に伸びすぎる。8 個ずつ 4 行に収める。
     slotPreviews.setup(waveGroup.contentCanvas, GuiColor::WavePreview::WaveMemory, Global::WtPlus::slots, 8);
+    slotPreviews.useNameLabels(NameLabel::wtPlusSlots());
 
     // プレビューのスロットを押すと、そのスロットを TARGET にする (4.5.0)
     slotPreviews.setOnSlotClicked([this](int slot) {
@@ -267,6 +276,9 @@ void GuiWtPlus::setup() {
 
     setupGraph();
     updateGraph();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiWtPlus::layout(juce::Rectangle<int> content) {
@@ -415,12 +427,14 @@ void GuiWtPlus::layoutWaveCat(juce::Rectangle<int>& rect)
     bool visible = waveCat.isDetailVisible();
 
     slotSlider.setVisibleWithLabel(visible);
+    slotName.setVisible(visible);
     interpolateButton.setVisible(visible);
     stepsSelector.setVisibleWithLabel(visible);
 
     if (visible)
     {
         layoutMain({ .mainRect = rect, .label = &slotSlider.label, .component = &slotSlider });
+        layoutMain({ .mainRect = rect, .component = &slotName });
         layoutMain({ .mainRect = rect, .component = &interpolateButton });
         layoutMain({ .mainRect = rect, .label = &stepsSelector.label, .component = &stepsSelector, });
 
@@ -461,6 +475,7 @@ void GuiWtPlus::layoutSlotsCat(juce::Rectangle<int>& rect)
     bool visible = slotsCat.isDetailVisible();
 
     slotTarget.setVisibleWithLabel(visible);
+    slotTargetName.setVisible(visible);
     slotWtBtn.setVisible(visible);
     slotWt2Btn.setVisible(visible);
     slotClearBtn.setVisible(visible);
@@ -471,6 +486,7 @@ void GuiWtPlus::layoutSlotsCat(juce::Rectangle<int>& rect)
     {
         // 対象を選ぶつまみ、1 組のボタン、そして波形をまとめた区画の順に置く。
         layoutMain({ .mainRect = rect, .label = &slotTarget.label, .component = &slotTarget });
+        layoutMain({ .mainRect = rect, .component = &slotTargetName });
 
         auto rowArea = rect.removeFromTop(CoreGuiValue::MainGroup::Row::height);
 
@@ -569,22 +585,22 @@ void GuiWtPlus::setupGraph()
     // 4.0.0: 横方向の拡大 (x1〜x32、ホイール、右ボタンで送る)
     graph.setZoomable(true);
 
-    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false });
+    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnAmp.setToggleState(true, juce::dontSendNotification);
     graphBtnAmp.onClick = [this] { setGraphMode(GraphMode::Amp); };
 
-    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false });
+    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnPitch.onClick = [this] { setGraphMode(GraphMode::Pitch); };
 
 
-    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false });
+    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsg256.onClick = [this] { setGraphMode(GraphMode::SsgSw256); };
 
-    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false });
+    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsgP256.onClick = [this] { setGraphMode(GraphMode::SsgSwP256); };
 
     // PARAM ENV[256] (4.3.0)。鳴っている位置も出す
-    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false });
+    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnParam.onClick = [this] { setGraphMode(GraphMode::ParamEnv256); };
 
     auto repaintGraph = [this]() {
@@ -696,9 +712,14 @@ void GuiWtPlus::importSlotWave(int slot, bool isWt2)
                     // メッセージが詰まっていれば 50ms よりずっと遅れて発火する。
                     if (safe == nullptr) return;
 
+                    const auto labels = NameLabel::wtPlusSlots();
+                    const auto oldLabel = NameLabel::get(ctx, labels, slot);
+
                     pluginOf(ctx).loadWtPlusWaveFile(slot, file);
 
                     updateSlotFileName(slot);
+
+                    NameLabel::afterLoad(ctx, *this, labels, slot, oldLabel);
                 });
         }
     );
@@ -743,6 +764,7 @@ void GuiWtPlus::applySlotTarget()
     const int slot = targetSlot();
 
     slotPreviews.setSelected(slot);
+    slotTargetName.setIndex(slot);
 
     updateSlotFileName(slot);
 
@@ -791,6 +813,8 @@ void GuiWtPlus::importQualityParam()
 void GuiWtPlus::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
+
+    CategoryLabel::LoadScope label(qualityComponent.category(), file, qualityFormat.name);
 
 
     // 次回のダイアログ用にディレクトリを保存
@@ -854,6 +878,7 @@ void GuiWtPlus::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(qualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -893,9 +918,15 @@ void GuiWtPlus::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(wtPlusFormat);
 
+        presetName.clearCategoryLabels();
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -942,6 +973,9 @@ void GuiWtPlus::applyChParamFile(const juce::File& file) {
 
             updateSlotFileName(i);
         }
+
+        // 名前 (4.5.0)。無いファイルでは、読み込んだ波形のファイル名のまま
+        NameLabel::read(ctx, r, NameLabel::wtPlusSlots(), i);
     }
 
     // Wave
@@ -965,6 +999,8 @@ void GuiWtPlus::applyChParamFile(const juce::File& file) {
     lfoComponent.readParams(*reader, "lfo");
     qualityComponent.readParams(*reader, "quality");
     unisonComponent.readParams(*reader, "unison");
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiWtPlus::exportChParam()
@@ -1027,6 +1063,8 @@ void GuiWtPlus::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiWtPlus::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");
@@ -1046,6 +1084,8 @@ void GuiWtPlus::writeChParams(Io::ParamWriter& writer) {
 		// 読み込んだ波形の場所。基準は Io::PathRoot で選ぶ。
 		w.set("waveFile", pluginOf(ctx).toStoredPath(pluginOf(ctx).wtPlusWavePaths[i],
 			pluginOf(ctx).defaultWavetableDir, false));
+
+		NameLabel::write(ctx, w, NameLabel::wtPlusSlots(), i);
 	}
 
 	// Wave

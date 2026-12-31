@@ -15,7 +15,8 @@
 - **OPNV**: 2686V から OPN系チャンネルを抜き出したプラグイン
 - **OPLV**: 2686V から OPL系チャンネルを抜き出したプラグイン
 - **OPMV**: 2686V から OPM系チャンネルを抜き出したプラグイン
-- **OPZX7S**: モダンFM音源オペレータ的位置のプラグイン
+- **OPZX7SV**: モダンFM音源オペレータ的位置のプラグイン
+- **OP24V**: 24オペレータの独自FM音源「OP24」のプラグイン(v4.5.0～)
 - **PULSEV**: 2686Vから矩形系チャンネル(SSG,BEEP)を抜き出したプラグイン
 - **WTV**: 2686Vから波形メモリ系チャンネル(WT/WT2/WT+)を抜き出したプラグイン
 - **PCMV**: 2686VからPCM系チャンネル(RHYTHM/ADPCM/ADPCM+)を抜き出したプラグイン
@@ -66,10 +67,15 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
   - 2686V から OPM系チャンネルを抜き出したプラグイン
   - OPMを搭載
   - カーブ編集モードとの切り替え可能
-- **OPZX7S**:
+- **OPZX7SV**:
   - モダンFM音源オペレータ的位置のプラグイン
   - 2686VからOPZX7Sチャンネルとカーブ編集モードを抜き出した形で負荷を下げたもの
   - 標準でカーブ編集モード対応(従来の線形モードをオミット)
+- **OP24V**:
+  - OPZX7SVを元にした、24オペレータの独自FM音源「OP24」のプラグイン(v4.5.0～)
+  - OP24を搭載
+  - アルゴリズムは24×24のマトリックスで組む
+  - ※非常に処理が重くなるため、できればNVIDIA系GPUとの併用を奨励いたします
 - **PULSEV**:
   - 2686Vから矩形系チャンネル(SSG,BEEP)を抜き出したプラグイン
   - SSGとBEEPを搭載
@@ -127,6 +133,18 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
 
 同一ディレクトリの [features.md](features.md) をご参照下さい。
 
+### 4-1. 処理の重さに関するご注意(v4.5.0～)
+
+- CPUスレッド別に生成(OP24Vは「CPUスレッド数」)
+  - PCのCPUに空きがあるときに効果があります
+  - ほかのソフトなどでCPUがほぼ使い切られているときは、分けることでかえって音が途切れやすくなることがあります。オーディオのバッファーサイズが小さい(128サンプルなど)ほど起きやすくなります
+  - 途切れるときは、バッファーサイズを大きくするか、スレッド数を減らすか、設定を切ってください
+- PCMの音色モード
+  - 端折り方が「圧縮(平均値)」から下の5つのときは、鳴らす波形を前もって作っておきます
+  - 次のときは鍵を押したときに波形を作るため、音が途切れることがあります。素材が長いほど、また音色モードのオペレーターが多いほど起きやすくなります
+    - 素材や設定を変えた直後
+    - PARAM ENVやオートメーションなどで、P.OFFSET・P.RATIOを動かしているとき
+
 ## 5. 対象OS
 
 - Windows11(x64/ARM64) 以上
@@ -165,117 +183,103 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
 - Windows
   - x86-64
     - VST3
-      - 2686V.vst3 : シンセプラグイン「2686V」
-      - 2686VLight.vst3 : シンセプラグイン「2686VLight」
-      - 26V.vst3 : シンセプラグイン「26V」
-      - 86V.vst3 : シンセプラグイン「86V」
-      - OPNV.vst3 : シンセプラグイン「OPNV」
-      - OPLV.vst3 : シンセプラグイン「OPLV」
-      - OPMV.vst3 : シンセプラグイン「OPMV」
-      - OPZX7S.vst3 : シンセプラグイン「OPZX7S」
-      - PULSEV.vst3 : シンセプラグイン「PULSEV」
-      - WTV.vst3 : シンセプラグイン「WTV」
-      - PCMV.vst3 : シンセプラグイン「PCMV」
-      - 2686VFX.vst3 : エフェクトプラグイン「2686VFX」
+      - Multi : マルチプラグインフォルダ
+          - 2686V.vst3 : シンセプラグイン「2686V」
+          - 2686VLight.vst3 : シンセプラグイン「2686VLight」
+          - 26V.vst3 : シンセプラグイン「26V」
+          - 86V.vst3 : シンセプラグイン「86V」
+      - Legacy: レガシープラグインフォルダ
+          - OPNV.vst3 : シンセプラグイン「OPNV」
+          - OPLV.vst3 : シンセプラグイン「OPLV」
+          - OPMV.vst3 : シンセプラグイン「OPMV」
+          - PULSEV.vst3 : シンセプラグイン「PULSEV」
+          - WTV.vst3 : シンセプラグイン「WTV」
+          - PCMV.vst3 : シンセプラグイン「PCMV」
+      - Modern: モダンプラグインフォルダ
+          - OPZX7SV.vst3 : シンセプラグイン「OPZX7SV」
+          - OP24V.vst3 : シンセプラグイン「OP24V」
+      - Fx: エフェクトプラグインフォルダ
+          - 2686VFX.vst3 : エフェクトプラグイン「2686VFX」
     - Standalone
-      - 2686V.exe : 2686V のスタンドアロンプログラム
-      - 2686VLight.exe : 2686VLight のスタンドアロンプログラム
-      - 26V.exe : 26V のスタンドアロンプログラム
-      - 86V.exe : 86V のスタンドアロンプログラム
-      - OPNV.exe : OPNV のスタンドアロンプログラム
-      - OPLV.exe : OPLV のスタンドアロンプログラム
-      - OPMV.exe : OPMV のスタンドアロンプログラム
-      - OPZX7S.exe : OPZX7S のスタンドアロンプログラム
-      - PULSEV.exe : PULSEV のスタンドアロンプログラム
-      - WTV.exe : WTV のスタンドアロンプログラム
-      - PCMV.exe : PCMV のスタンドアロンプログラム
-      - 2686VFX.exe : 2686VFX のスタンドアロンプログラム
+      - Multi : マルチプラグインフォルダ
+          - 2686V.exe : 2686V のスタンドアロンプログラム
+          - 2686VLight.exe : 2686VLight のスタンドアロンプログラム
+          - 26V.exe : 26V のスタンドアロンプログラム
+          - 86V.exe : 86V のスタンドアロンプログラム
+      - Legacy: レガシープラグインフォルダ
+          - OPNV.exe : OPNV のスタンドアロンプログラム
+          - OPLV.exe : OPLV のスタンドアロンプログラム
+          - OPMV.exe : OPMV のスタンドアロンプログラム
+          - PULSEV.exe : PULSEV のスタンドアロンプログラム
+          - WTV.exe : WTV のスタンドアロンプログラム
+          - PCMV.exe : PCMV のスタンドアロンプログラム
+      - Modern: モダンプラグインフォルダ
+          - OPZX7SV.exe : OPZX7SV のスタンドアロンプログラム
+          - OP24V.exe : OP24V のスタンドアロンプログラム
+      - Fx: エフェクトプラグインフォルダ
+          - 2686VFX.exe : 2686VFX のスタンドアロンプログラム
   - ARM64
     - VST3
-      - 2686V.vst3 : シンセプラグイン「2686V」
-      - 2686VLight.vst3 : シンセプラグイン「2686VLight」
-      - 26V.vst3 : シンセプラグイン「26V」
-      - 86V.vst3 : シンセプラグイン「86V」
-      - OPNV.vst3 : シンセプラグイン「OPNV」
-      - OPLV.vst3 : シンセプラグイン「OPLV」
-      - OPMV.vst3 : シンセプラグイン「OPMV」
-      - OPZX7S.vst3 : シンセプラグイン「OPZX7S」
-      - PULSEV.vst3 : シンセプラグイン「PULSEV」
-      - WTV.vst3 : シンセプラグイン「WTV」
-      - PCMV.vst3 : シンセプラグイン「PCMV」
-      - 2686VFX.vst3 : エフェクトプラグイン「2686VFX」
+      - Multi : マルチプラグインフォルダ
+          - 2686V.vst3 : シンセプラグイン「2686V」
+          - 2686VLight.vst3 : シンセプラグイン「2686VLight」
+          - 26V.vst3 : シンセプラグイン「26V」
+          - 86V.vst3 : シンセプラグイン「86V」
+      - Legacy: レガシープラグインフォルダ
+          - OPNV.vst3 : シンセプラグイン「OPNV」
+          - OPLV.vst3 : シンセプラグイン「OPLV」
+          - OPMV.vst3 : シンセプラグイン「OPMV」
+          - PULSEV.vst3 : シンセプラグイン「PULSEV」
+          - WTV.vst3 : シンセプラグイン「WTV」
+          - PCMV.vst3 : シンセプラグイン「PCMV」
+      - Modern: モダンプラグインフォルダ
+          - OPZX7SV.vst3 : シンセプラグイン「OPZX7SV」
+          - OP24V.vst3 : シンセプラグイン「OP24V」
+      - Fx: エフェクトプラグインフォルダ
+          - 2686VFX.vst3 : エフェクトプラグイン「2686VFX」
     - Standalone
-      - 2686V.exe : 2686V のスタンドアロンプログラム
-      - 2686VLight.exe : 2686VLight のスタンドアロンプログラム
-      - 26V.exe : 26V のスタンドアロンプログラム
-      - 86V.exe : 86V のスタンドアロンプログラム
-      - OPNV.exe : OPNV のスタンドアロンプログラム
-      - OPLV.exe : OPLV のスタンドアロンプログラム
-      - OPMV.exe : OPMV のスタンドアロンプログラム
-      - OPZX7S.exe : OPZX7S のスタンドアロンプログラム
-      - PULSEV.exe : PULSEV のスタンドアロンプログラム
-      - WTV.exe : WTV のスタンドアロンプログラム
-      - PCMV.exe : PCMV のスタンドアロンプログラム
-      - 2686VFX.exe : 2686VFX のスタンドアロンプログラム
+      - Multi : マルチプラグインフォルダ
+          - 2686V.exe : 2686V のスタンドアロンプログラム
+          - 2686VLight.exe : 2686VLight のスタンドアロンプログラム
+          - 26V.exe : 26V のスタンドアロンプログラム
+          - 86V.exe : 86V のスタンドアロンプログラム
+      - Legacy: レガシープラグインフォルダ
+          - OPNV.exe : OPNV のスタンドアロンプログラム
+          - OPLV.exe : OPLV のスタンドアロンプログラム
+          - OPMV.exe : OPMV のスタンドアロンプログラム
+          - PULSEV.exe : PULSEV のスタンドアロンプログラム
+          - WTV.exe : WTV のスタンドアロンプログラム
+          - PCMV.exe : PCMV のスタンドアロンプログラム
+      - Modern: モダンプラグインフォルダ
+          - OPZX7SV.exe : OPZX7SV のスタンドアロンプログラム
+          - OP24V.exe : OP24V のスタンドアロンプログラム
+      - Fx: エフェクトプラグインフォルダ
+          - 2686VFX.exe : 2686VFX のスタンドアロンプログラム
 - Readme.md : 簡易ドキュメント
 - Readme.en.md : 簡易ドキュメント(英語版)
 - COPYING.txt : GPLv3ライセンス条項
 - [Dir]Assets : アセットファイルフォルダ
   - [Dir]2686V
     - [Dir]Presets                 : 2686V用プリセットファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
       - [Dir]OPLL Roms             : OPLLのROMプリセット音色(ご利用に関しては、必ず「"OPLL Roms" フォルダ内のプリセットに関して」をご確認ください！)
       - [Dir]SSG Drums             : "SSG RHYTHM Sample.xml" で使用するドラムサンプルファイルのもとになったプリセットファイル群
       - [Dir]WT Samples            : 波形メモリの参考用プリセットファイル群
       - SSG RHYTHM Sample.xml      : リズム音源サンプル用のプリセット
       - Tekitou PSG.xml            : 適当に作った、参考用PSGプリセット
       - M-M-Pro                    : 某野球ゲーム音声合成のリズム音源・ADPCM(DPCM品質)チャンネル用プリセット
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
     - [Dir]2686VLPresets           : 2686VLight用プリセットファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
     - [Dir]26VPresets              : 26V用プリセットファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
     - [Dir]2686VOPresets           : 86V用プリセットファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
-    - [Dir]OPZX7Presets            : OPZX7S用プリセットファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
+    - [Dir]OP24Presets             : OP24用プリセットファイルフォルダ
+    - [Dir]OPZX7Presets            : OPZX7SV用プリセットファイルフォルダ
     - [Dir]OPNVPresets             : OPNV用プリセットファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
     - [Dir]OPLVPresets             : OPLV用プリセットファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
     - [Dir]OPMVPresets             : OPMV用プリセットファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
     - [Dir]WTVPresets              : WTV用プリセットファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
     - [Dir]PCMVPresets             : PCMV用プリセットファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
     - [Dir]PULSEVPresets           : PULSEV用プリセットファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
     - [Dir]Resources               : リソースファイル(**フォルダ名や中のファイルは絶対に変更・編集・削除しないでください！**)
     - [Dir]Samples                 : 初期サンプル(音声)ファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
       - [Dir]M-Pro                 : 某野球ゲーム音声合成(feat.某バーチャルシンガー)
       - Noise Close HiHat.wav      : "SSG RHYTHM Sample.xml" で使用するドラムサンプルファイル
       - Noise Open HiHat.wav       : "SSG RHYTHM Sample.xml" で使用するドラムサンプルファイル
@@ -284,77 +288,22 @@ DAW上で、「26」と「86」を再現したような曲を作りたかった�
       - SSG Kick.wav               : "SSG RHYTHM Sample.xml" で使用するドラムサンプルファイル
       - SSG Perc.wav               : "SSG RHYTHM Sample.xml" で使用するドラムサンプルファイル
     - [Dir]AmpEnvParams            : グローバルAmp Env用パラメータファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
     - [Dir]ChannelParams           : 各チャンネルのパラメータファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
     - [Dir]CustomizeColorSettings  : 色情報のカスタマイズファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
     - [Dir]DetuneParams            : MUL/DET用パラメータファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
     - [Dir]FxOrders                : エフェクトの順番を保存するファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
     - [Dir]FxParams                : エフェクトのパラメータを保存するファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
     - [Dir]LfoParams               : LFOのパラメータを保存するファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCC3               : Claude Code に作ってもらったファイルフォルダ(v3.3.0～)
     - [Dir]PcmPlayParams           : PCMファイルの再生位置などを指定するパラメータファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
     - [Dir]PitchEnvParams          : ピッチエンベロープ用のパラメータファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-        - [Dir]PitchEnv            : 従来のピッチエンベロープ用のパラメータファイルフォルダ
-        - [Dir]SsgSwPenv11         : SSG SW Pitch ENV11 用。v4.0.0 から [256] の形 (.ssgSwPEnv256) に置き換え
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
-        - [Dir]SsgSwPEnv256        : SSG SW PITCH ENV[256] 用 (Arp / Vibrato / Trill / Se / Bend) (-ch はチャンネルの頭、-op はオペレーター・パッド向け。ON/OFF の向きが逆のため)
-        - [Dir]TapPitch            : TAP PITCH SEQUENCER 用
     - [Dir]QualityParams           : 音質用のパラメータファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
     - [Dir]SsgHwEnvParams          : SSG HW AMP ENV / SSG HW PITCH ENV用のパラメータファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCC3               : Claude Code に作ってもらったファイルフォルダ(v3.3.0～)
     - [Dir]SsgSwEnvParams          : SSG SW AMP ENV[256] などの段のエンベロープと TAP AMP SEQUENCER 用のパラメータファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-        - [Dir]SsgSwEnv            : 従来の 6 段の SSG SW AMP ENV 用。v4.0.0 から [256] の形 (.ssgSwEnv256) に置き換え
-        - [Dir]SsgSwEnv11          : SSG SW AMP ENV(11) 用。v4.0.0 から [256] の形 (.ssgSwEnv256) に置き換え
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCCv4              : Claude Code に作ってもらったファイルフォルダ(v4.0.0～。v4.0.0 の機能を使った版)
-        - [Dir]SsgSwEnv256         : SSG SW AMP ENV[256] 用 (Amp: エコー・FC 風の減衰・ゲート・トレモロなど) (-ch はチャンネルの頭、-op はオペレーター・パッド向け。ON/OFF の向きが逆のため)
-        - [Dir]DutyEnv             : DUTY RATIO ENVELOPE 用
-        - [Dir]PeakEnv             : PEAK RATIO ENVELOPE 用
-        - [Dir]TlEnv               : TL ENV 用 (-tl127 は OPNA / OPN / OPM、-tl63 は OPL / OPL3 / OPZX7S 向け)。v4.3.0 からはオペレーターの PARAM ENV[256] (TARGET が TL) として読み込む
-        - [Dir]AlgEnv              : ALG ENV 用 (-alg8 は ALG が 8 つの音源、-alg2 は OPL 向け)
-        - [Dir]TapAmp              : TAP AMP SEQUENCER 用
     - [Dir]CurveParams             : カーブ編集用のパラメータファイルフォルダ(カーブ編集を持つプラグインのみ)
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
     - [Dir]ToneNoiseParams         : Tone/Noiseミックスなどのパラメータファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
     - [Dir]UnisonParams            : UNISON/HARMONY用のパラメータファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
     - [Dir]Wavetables              : 波形ファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-        - [Dir]wt                  : .wt ファイル群
-        - [Dir]wt2                 : .wt2 ファイル群
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
     - [Dir]WtModParams             : WT PITCH MOD / WT AMP MOD で使用できるパラメータファイルフォルダ
-      - [Dir]fromCC                : Claude Code に作ってもらったファイルフォルダ
-      - [Dir]fromCC2               : Claude Code に作ってもらったファイルフォルダ(v3.2.0～)
-      - [Dir]fromCC3               : Claude Code に作ってもらったファイルフォルダ(v3.3.0～)
     - sample_bg.png                : サンプル用壁紙
     - sample_bg01.png              : サンプル用壁紙(sample_bg.pngと同じ)
     - sample_bg02.png              : サンプル用壁紙(Adobe Fireflyで編集した壁紙)

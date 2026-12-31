@@ -6,16 +6,16 @@
 namespace
 {
 	// 色は LEVEL のナッジに合わせる
-	juce::Colour stepColour() { return GuiColor::ValueNudge::Step; }
-	juce::Colour baseColour() { return GuiColor::ValueNudge::Base; }
-	juce::Colour upColour() { return GuiColor::ValueNudge::Up; }
-	juce::Colour downColour() { return GuiColor::ValueNudge::Down; }
+	GuiColor::Ref stepColour() { return GuiColor::ValueNudge::Step; }
+	GuiColor::Ref baseColour() { return GuiColor::ValueNudge::Base; }
+	GuiColor::Ref upColour() { return GuiColor::ValueNudge::Up; }
+	GuiColor::Ref downColour() { return GuiColor::ValueNudge::Down; }
 
 	using Spec = GuiComponentValueNudge::Spec;
 	using Action = GuiComponentValueNudge::Action;
 
 	Spec add(int v) { return { (v > 0 ? "+" : "") + juce::String(v), Action::Add, (double)v, stepColour() }; }
-	Spec set(int v, juce::Colour c) { return { juce::String(v), Action::Set, (double)v, c }; }
+	Spec set(int v, GuiColor::Ref c) { return { juce::String(v), Action::Set, (double)v, c }; }
 
 	// 6 個以上並ぶ行は、文字を小さくして収める
 	constexpr int smallFontFrom = 6;

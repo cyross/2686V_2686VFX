@@ -1,4 +1,6 @@
 ﻿#include "./AmpEnv.h"
+
+#include "../FileLabel/FileLabel.h"
 #include "Shared/Core/Gui/GuiGraphValues.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
 
@@ -368,6 +370,8 @@ void GuiComponentAmpEnv::applyParamFile(const juce::File& file)
 {
 	if (!file.existsAsFile()) return;
 
+	CategoryLabel::LoadScope label(cat, file, ampEnvFormat.name);
+
 	// 次回のダイアログ用にディレクトリを保存
 	ctx.audioProcessor.defaultAmpEnvParamDir = file.getParentDirectory().getFullPathName();
 
@@ -458,6 +462,7 @@ void GuiComponentAmpEnv::writeParamsFile(const juce::File& file)
 		writer.set("attackLevel", (float)attackLevel.getValue());
 	}
 
+	CategoryLabel::write(cat, writer, file);
 	writer.writeTo(file);
 }
 

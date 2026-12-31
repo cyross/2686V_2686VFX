@@ -2,7 +2,7 @@
 
 #include <JuceHeader.h>
 #include "Shared/Core/Gui/GuiValues.h"
-#include "./GuiAdpcmValues.h"
+#include "Shared/Gui/Const/GuiAdpcmValues.h"
 
 struct MainConfigPcm {
     juce::Rectangle<int>& rect;

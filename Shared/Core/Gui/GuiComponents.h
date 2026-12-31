@@ -14,6 +14,7 @@
 #include "./GuiValues.h"
 #include "./GuiText.h"
 #include "./GuiChecklistMenu.h"
+#include "./GuiMenu.h"
 
 
 using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
@@ -66,7 +67,7 @@ namespace GuiShadow
 
 class ColoredGroupComponent : public juce::GroupComponent
 {
-    juce::Colour backgroundColor = GuiColor::Group::Bg;
+    GuiColor::Ref backgroundColor = GuiColor::Group::Bg;
 
     // 見出しの帯を休んでいる色 (灰) で描くか
     bool titleIdle = false;
@@ -83,7 +84,7 @@ public:
     static inline constexpr float cornerRadius = 5.0f;
     static inline constexpr float titleCornerRadius = 3.0f;
 
-    void setBackgroundColor(juce::Colour c);
+    void setBackgroundColor(GuiColor::Ref c);
 
     // 見出しの帯を灰にする。中身が動いていないことを見せるときに使う。
     void setTitleIdle(bool idle);
@@ -180,17 +181,17 @@ private:
 class GuiWaveformPreview : public juce::Component
 {
 public:
-    juce::Colour bgColor;
-    juce::Colour lineColor;
-    juce::Colour borderColor;
-    juce::Colour axisColor;
+    GuiColor::Ref bgColor;
+    GuiColor::Ref lineColor;
+    GuiColor::Ref borderColor;
+    GuiColor::Ref axisColor;
 
     // 加工前の線の色。エフェクトのプラグインで、加工前と加工後を
     // 重ねて見せるときに使う。
-    juce::Colour dryColor = GuiColor::Scope::Dry;
+    GuiColor::Ref dryColor = GuiColor::Scope::Dry;
 
     // コンストラクタで色を受け取る
-    GuiWaveformPreview(juce::Colour background, juce::Colour line, juce::Colour border = GuiColor::Scope::Border, juce::Colour axis = GuiColor::Scope::Axis);
+    GuiWaveformPreview(GuiColor::Ref background, GuiColor::Ref line, GuiColor::Ref border = GuiColor::Scope::Border, GuiColor::Ref axis = GuiColor::Scope::Axis);
     void pushBuffer(const float* data, int numSamples);
 
     // 加工前の波形。渡さなければ描かないので、音源のプラグインでは
@@ -227,12 +228,12 @@ class GuiStateView : public juce::Component
 {
 public:
     bool state = false; // 初期化しないと最初の paint が不定値を読む
-    juce::Colour trueColor;
-    juce::Colour falseColor;
-    juce::Colour borderColor;
+    GuiColor::Ref trueColor;
+    GuiColor::Ref falseColor;
+    GuiColor::Ref borderColor;
 
     // コンストラクタで色を受け取る
-    GuiStateView(juce::Colour tColor = juce::Colours::red.withAlpha(0.85f), juce::Colour fColor = juce::Colours::black.withAlpha(0.85f), juce::Colour bColor = GuiColor::PlayingState::Border);
+    GuiStateView(GuiColor::Ref tColor = juce::Colours::red.withAlpha(0.85f), GuiColor::Ref fColor = juce::Colours::black.withAlpha(0.85f), GuiColor::Ref bColor = GuiColor::PlayingState::Border);
     void updateState(bool state);
     void paint(juce::Graphics& g) override;
 };
@@ -247,8 +248,8 @@ public:
 
 class GuiGroup : public ColoredGroupComponent, public GuiBaseComponent
 {
-    juce::Colour borderColor = GuiColor::Group::Border;
-    juce::Colour textColor = GuiColor::Group::Text;
+    GuiColor::Ref borderColor = GuiColor::Group::Border;
+    GuiColor::Ref textColor = GuiColor::Group::Text;
 public:
     GuiGroup(const GuiContext& context) : GuiBaseComponent(context) {}
 
@@ -290,8 +291,8 @@ namespace GuiDialog
 }
 class GuiScrollGroup : public ColoredGroupComponent, public GuiBaseComponent
 {
-    juce::Colour borderColor = GuiColor::Group::Border;
-    juce::Colour textColor = GuiColor::Group::Text;
+    GuiColor::Ref borderColor = GuiColor::Group::Border;
+    GuiColor::Ref textColor = GuiColor::Group::Text;
 
     juce::Rectangle<int> customViewportBounds;
 public:
@@ -382,8 +383,8 @@ public:
     {
         parent.addAndMakeVisible(*this);
         this->setText(title);
-        this->setColour(juce::GroupComponent::textColourId, textColor);
-        this->setColour(juce::GroupComponent::outlineColourId, borderColor);
+        GuiColor::bind(*this, juce::GroupComponent::textColourId, textColor);
+        GuiColor::bind(*this, juce::GroupComponent::outlineColourId, borderColor);
         this->toBack();
 
         // 自身の内側にViewportを配置
@@ -444,18 +445,18 @@ public:
     std::function<void()> onClick = nullptr;
 
     // 地色。透明なら塗らない。
-    juce::Colour bgColor = juce::Colours::transparentBlack;
+    GuiColor::Ref bgColor = juce::Colours::transparentBlack;
 
     struct Config {
         juce::Component& parent;
         juce::String title;
         std::optional<juce::Font> font = std::nullopt;
         juce::Justification justification = juce::Justification::centred;
-        juce::Colour color = GuiColor::Label::Text;
+        GuiColor::Ref color = GuiColor::Label::Text;
 
         // 地色。既定は透明で、これまでどおり文字だけを出す。
         // 行の左に置くラベルだけ色を渡して帯にする。
-        juce::Colour bgColor = juce::Colours::transparentBlack;
+        GuiColor::Ref bgColor = juce::Colours::transparentBlack;
     };
 
     void setup(const Config& c);
@@ -492,6 +493,7 @@ class GuiTextButton;
 
 class GuiSlider : public juce::Slider, public GuiBaseComponent, private juce::Slider::Listener
 {
+    friend class GuiSliderSkin;
 protected:
     std::unique_ptr<SliderAttachment> att;
 
@@ -532,7 +534,7 @@ protected:
     // =======================================================
     // 値の表示枠を他の部品と同じ丸みで描くための LookAndFeel
     // =======================================================
-    class SliderLF : public juce::LookAndFeel_V4
+    class SliderLF : public GuiMenuLF
     {
     public:
         // 帯の太さ。行の高さいっぱいに塗ると太くなりすぎる。
@@ -723,6 +725,10 @@ public:
     // 文字の幅を測るのは無駄になる。
     juce::String measuredText;
 
+    // 数値の枠の幅を決めるときに、範囲の両端のほかに見る文字。
+    // 端が「-10 m」でも、途中は「-9.9999 m」と長くなるつまみで使う
+    juce::String valueBoxSample;
+
     void updateValueBoxWidth();
 
     void resized() override;
@@ -846,6 +852,14 @@ public:
     // 並びへ、値を直に置くボタンを足す (DEF の右に並ぶ)。value は内部の値
     void addNudgeValue(const juce::String& title, double value) { nudgeExtras.push_back({ title, value }); }
 
+    // 範囲の両端より長い文字が途中で出るつまみは、その例を渡して数値の枠を広げる
+    void setValueBoxSample(const juce::String& sample)
+    {
+        valueBoxSample = sample;
+
+        updateValueBoxWidth();
+    }
+
     // N ボタンを出すか。既定は出す。自前の N ボタンと並びを持つ部品
     // (GuiComponentNudgeSliderInt / Float) は、二重にならないよう外す
     void setNudgeButtonWanted(bool wanted);
@@ -862,15 +876,15 @@ public:
         juce::Component& parent;
         juce::String id = "";
         juce::String title;
-        juce::Colour trackColor = GuiColor::Slider::Track;
-        juce::Colour thumbColor = GuiColor::Slider::Thumb;
-        juce::Colour valueBorderColor = GuiColor::Slider::Value::Border;
-        juce::Colour valueTextColor = GuiColor::Slider::Value::Text;
-        juce::Colour valueHighlightColor = GuiColor::Slider::Value::Highlight;
+        GuiColor::Ref trackColor = GuiColor::Slider::Track;
+        GuiColor::Ref thumbColor = GuiColor::Slider::Thumb;
+        GuiColor::Ref valueBorderColor = GuiColor::Slider::Value::Border;
+        GuiColor::Ref valueTextColor = GuiColor::Slider::Value::Text;
+        GuiColor::Ref valueHighlightColor = GuiColor::Slider::Value::Highlight;
         bool isReset = false;
         std::optional<juce::Font> labelFont = std::nullopt;
         juce::Justification labelJustification = juce::Justification::centred;
-        juce::Colour labelColor = GuiColor::Label::Text;
+        GuiColor::Ref labelColor = GuiColor::Label::Text;
     };
 
     void setup(const Config& c);
@@ -906,6 +920,44 @@ public:
 
         if (!visible) hideNudgePopup();
     }
+};
+
+// ============================================================================
+// GuiSlider ではないスライダーを、パラメーターのスライダーと同じ見た目にする (4.5.0)
+// ============================================================================
+// グラフの横幅の縮尺、波形プレビュー・3D 波形表示・生成過程プレビュー、色の RGB など、
+// パラメーターへ束ねていないもの。スライダーより後ろに置くこと (先に片付くように)。
+class GuiSliderSkin
+{
+public:
+    explicit GuiSliderSkin(juce::Slider& target);
+    ~GuiSliderSkin();
+
+private:
+    void applyColours();
+
+    juce::SharedResourcePointer<GuiSlider::SliderLF> lookAndFeel;
+    juce::Slider& slider;
+    GuiHoverWatch hoverWatch;
+    GuiColor::Refresher colourRefresher{ [this] { applyColours(); } };
+
+    JUCE_DECLARE_NON_COPYABLE(GuiSliderSkin)
+};
+
+// 束ねるパラメーターを持たない素のコンボボックス (窓の中など) を、同じ見た目にする
+class GuiComboSkin
+{
+public:
+    explicit GuiComboSkin(juce::ComboBox& target);
+    ~GuiComboSkin();
+
+private:
+    juce::SharedResourcePointer<GuiComboLF> lookAndFeel;
+    juce::ComboBox& box;
+    GuiHoverWatch hoverWatch;
+    GuiColor::Refresher colourRefresher{ [this] { lookAndFeel->applyColours(); box.sendLookAndFeelChange(); } };
+
+    JUCE_DECLARE_NON_COPYABLE(GuiComboSkin)
 };
 
 class GuiComboBox : public juce::ComboBox, public GuiBaseComponent, private juce::ComboBox::Listener
@@ -983,100 +1035,7 @@ protected:
         param->endChangeGesture();
     }
 
-    // =======================================================
-    // ドロップダウン用のカスタム LookAndFeel
-    // =======================================================
-    class ComboBoxLF : public juce::LookAndFeel_V4
-    {
-    public:
-        ComboBoxLF(): juce::LookAndFeel_V4() {
-            applyColours();
-        }
-
-        // ドロップダウンは PopupMenu が描く。コンボボックス本体へ色を
-        // 設定しても伝わらないので、LookAndFeel 側で指定する。
-        //
-        // 本体の枠と矢印もここへ置く。部品に色が無ければ JUCE は
-        // LookAndFeel を見にくるので、これで両方に効く。
-        void applyColours()
-        {
-            setColour(juce::PopupMenu::backgroundColourId, GuiColor::ComboBox::PopupBg);
-            setColour(juce::PopupMenu::textColourId, GuiColor::ComboBox::Text);
-            setColour(juce::PopupMenu::highlightedBackgroundColourId, GuiColor::ComboBox::PopupSelectedBg);
-            setColour(juce::PopupMenu::highlightedTextColourId, GuiColor::ComboBox::Text);
-
-            setColour(juce::ComboBox::outlineColourId, GuiColor::Outline);
-            setColour(juce::ComboBox::arrowColourId, GuiColor::ComboBox::Arrow);
-        }
-
-        // 色が変わったら写し直す
-        GuiColor::Refresher colourRefresher{ [this] { applyColours(); } };
-
-        // デフォルトのフォントサイズ（少し大きめの14.0fなどを指定）
-        juce::Font selectedFont = juce::Font(juce::FontOptions(13.0f));
-        juce::Font dropdownFont = juce::Font(juce::FontOptions(14.0f));
-
-        // ドロップダウンメニューのフォントサイズを上書き
-        juce::Font getPopupMenuFont() override {
-            return dropdownFont;
-        }
-
-        // コンボボックス表面（選択中のテキスト）のフォントサイズを上書き
-        juce::Font getComboBoxFont(juce::ComboBox&) override {
-            return selectedFont;
-        }
-
-        // 面を持つ部品なので、ボタンと同じ影と縁取りで描く。
-        // JUCE の既定にも角丸はあるが、影を足すため自前で描く。
-        void drawComboBox(juce::Graphics& g, int width, int height, bool,
-            int, int, int, int, juce::ComboBox& box) override
-        {
-            auto face = GuiShadow::reserve(juce::Rectangle<float>(0.0f, 0.0f, (float)width, (float)height));
-            float alpha = box.isEnabled() ? 1.0f : 0.4f;
-
-            if (box.isEnabled()) GuiShadow::drawRounded(g, face, guiCornerRadius);
-
-            // マウスが乗っているときは、地と枠をそれぞれの色に合わせて変える
-            const bool hovered = box.isEnabled() && box.isMouseOver(true);
-
-            juce::Colour bg = box.findColour(juce::ComboBox::backgroundColourId).withMultipliedAlpha(alpha);
-            juce::Colour outline = box.findColour(juce::ComboBox::outlineColourId).withMultipliedAlpha(alpha);
-
-            g.setColour(hovered ? GuiColor::Hover::face(bg) : bg);
-            g.fillRoundedRectangle(face, guiCornerRadius);
-
-            g.setColour(hovered ? GuiColor::Hover::border(outline) : outline);
-            g.drawRoundedRectangle(face.reduced(0.5f), guiCornerRadius, 1.0f);
-
-            // 右端の矢印
-            auto arrowArea = face.removeFromRight(face.getHeight()).reduced(face.getHeight() * 0.3f);
-
-            juce::Path arrow;
-            arrow.startNewSubPath(arrowArea.getX(), arrowArea.getCentreY() - arrowArea.getHeight() * 0.2f);
-            arrow.lineTo(arrowArea.getCentreX(), arrowArea.getCentreY() + arrowArea.getHeight() * 0.3f);
-            arrow.lineTo(arrowArea.getRight(), arrowArea.getCentreY() - arrowArea.getHeight() * 0.2f);
-
-            g.setColour(box.findColour(juce::ComboBox::arrowColourId).withMultipliedAlpha(alpha));
-            g.strokePath(arrow, juce::PathStrokeType(1.5f));
-        }
-
-        juce::PopupMenu::Options getOptionsForComboBoxPopupMenu(juce::ComboBox& box, juce::Label& label) override
-        {
-            // カスタムフォントの高さに合わせて、ドロップダウン1行の「高さ」を計算
-            // (+6 は文字がギリギリにならないための上下の少しの余白です)
-            int itemHeight = (int)dropdownFont.getHeight() + 6;
-
-            // デフォルトの挙動を保ちつつ、高さ(StandardItemHeight)だけを強制上書きして返す
-            return juce::PopupMenu::Options().withTargetComponent(&box)
-                .withItemThatMustBeVisible(box.getSelectedId())
-                .withMinimumWidth(box.getWidth())
-                .withMaximumNumColumns(1)
-                .withStandardItemHeight(itemHeight); // ←ここが最大のポイント
-        }
-    };
-
-    // クラスのメンバとして保持する
-    ComboBoxLF customLF;
+    GuiComboLF customLF;
 
     // マウスが乗ったら描き直す
     GuiHoverWatch hoverWatch{ *this };
@@ -1103,13 +1062,13 @@ public:
         // 言語で名前が変わる並びは、その場で作って渡す。const にして
         // あるのは、そうして作ったものを受け取れるようにするため。
         const std::vector<SelectItem>& items;
-        juce::Colour color = GuiColor::ComboBox::Text;
-        juce::Colour bgColor = GuiColor::ComboBox::Bg;
+        GuiColor::Ref color = GuiColor::ComboBox::Text;
+        GuiColor::Ref bgColor = GuiColor::ComboBox::Bg;
         bool isReset = true;
         bool isResized = false;
         std::optional<juce::Font> labelFont = std::nullopt;
         juce::Justification labelJustification = juce::Justification::centred;
-        juce::Colour labelColor = GuiColor::Label::Text;
+        GuiColor::Ref labelColor = GuiColor::Label::Text;
         std::optional<juce::Font> selectedFont = juce::Font(juce::FontOptions(13.0f));
         std::optional<juce::Font> dropdownFont = juce::Font(juce::FontOptions(16.0f));
     };
@@ -1129,9 +1088,40 @@ public:
     }
 };
 
+// ============================================================================
+// ON/OFF ボタンの絵 (4.5.0)
+// ============================================================================
+// 白い枠と黒い縁の中に、溝とつまみを隙間なく並べて描く。つまみが左なら ON、右なら OFF。
+namespace GuiToggleSwitch
+{
+    inline constexpr float width = 22.0f;
+    inline constexpr float height = 14.0f;
+    inline constexpr float frame = 2.0f;       // 白い枠 1px + 黒い縁 1px
+    inline constexpr float knobWidth = 9.0f;
+
+    // どれか 1 つを選ぶボタン (グラフの切り替えなど)。幅いっぱいが点く / 消える
+    inline constexpr float radioWidth = 13.0f;
+
+    void draw(juce::Graphics& g, juce::Rectangle<float> box, bool on, float alpha, bool hovered);
+    void drawRadio(juce::Graphics& g, juce::Rectangle<float> box, bool on, float alpha, bool hovered);
+}
+
+// 窓の中など、GuiContext を持たない所に置く ON/OFF ボタン
+class GuiSwitchToggle : public juce::ToggleButton
+{
+public:
+    void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
+};
+
 class GuiToggleButton : public juce::ToggleButton, public GuiBaseComponent
 {
 public:
+    // 今の文字を、1 行で縮めずに描くのに要る幅
+    float getTextWidth() const;
+
+    // 並んだ中から 1 つを選ぶボタンか
+    bool isRadio() const { return radio; }
+
     // 束ねる先を差し替える。対象を選ぶつまみで値の組を切り替えるときに使う。
     //
     // 必ず古い束縛を先に破棄すること。unique_ptr::reset(p) は「新しい
@@ -1177,14 +1167,11 @@ protected:
     juce::String boundId;
     bool dimmed = false;
     bool lastWatchedState = false;
+    bool radio = false;
     std::vector<std::function<void()>> toggleWatchers;
     juce::Justification textJustification = juce::Justification::centred;
     juce::Font buttonFont = juce::Font(juce::FontOptions(12.0f));
-    float boxW = 12.0f; // 縮小しても視認しやすい四角のサイズ
-    float boxH = 12.0f; // 縮小しても視認しやすい四角のサイズ
-    float boxGapW = 2.0f;      // 四角と文字の隙間
-    float boxGapH = 2.0f;      // 四角と文字の隙間
-    float labelGapW = 6.0f;      // 四角と文字の隙間
+    static constexpr float labelGapW = 4.0f;      // ON/OFF ボタンと文字の隙間
 
     // 左寄せで描くときに、左端へ残す余白。
     //
@@ -1200,16 +1187,14 @@ public:
         juce::String title;
         std::optional<juce::Font> font = std::nullopt;
         juce::Justification justification = juce::Justification::centred;
-        juce::Colour color = GuiColor::ToggleButton::Fg;
+        GuiColor::Ref color = GuiColor::ToggleButton::Fg;
         bool isReset = false;
         bool isResized = false;
+        bool isRadio = false;    // 並んだ中から 1 つを選ぶボタン。絵だけが変わる
     };
 
     void setup(const Config& c);
     void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
-	void setBoxSize(float w, float h) { boxW = w; boxH = h; }
-	void setBoxGap(float w, float h) { boxGapW = w; boxGapH = h; }
-    void setLabelGap(float w) { labelGapW = w; }
 };
 
 class GuiTextButton : public juce::TextButton, public GuiBaseComponent
@@ -1245,6 +1230,12 @@ protected:
             const juce::Colour& backgroundColour,
             bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override
         {
+            if (auto* standard = dynamic_cast<GuiTextButton*>(&button); standard != nullptr && standard->standardFace)
+            {
+                standard->drawStandardFace(g, shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
+                return;
+            }
+
             auto face = GuiShadow::reserve(button.getLocalBounds().toFloat());
 
             if (button.isEnabled()) GuiShadow::drawRounded(g, face, guiCornerRadius);
@@ -1290,6 +1281,10 @@ public:
     // 描き方は皆で分け合い、フォントの指定だけここで持つ。
     std::optional<juce::Font> customFont = juce::Font(juce::FontOptions(13.0f));
 
+    // 地の色を決めていない、標準のボタンか (4.5.0)。
+    // 影と黒い縁を付けず、すぐ隣に同じ高さで並ぶ標準のボタンとはつなげて描く
+    bool standardFace = false;
+
     // 押しているあいだ、地を濃くする (ナッジのボタン)。
     // 入り切りを持たせたもの (N ボタン) は、入っているあいだも濃くする
     bool darkenWhenPressed = false;
@@ -1311,17 +1306,19 @@ public:
         juce::String id = "";
         juce::String title;
         std::optional<juce::Font> font = std::nullopt;
-        juce::Colour textColor = GuiColor::TextButton::Text;
-        juce::Colour textOnColor = GuiColor::TextButton::TextOn;
-        juce::Colour bgColor = GuiColor::TextButton::Bg;
-        juce::Colour borderColor = GuiColor::TextButton::Border;
+        GuiColor::Ref textColor = GuiColor::TextButton::Text;
+        GuiColor::Ref textOnColor = GuiColor::TextButton::TextOn;
+
+        // 地の色。決めなければ標準のボタン (TextButton.Bg) になる
+        std::optional<GuiColor::Ref> bgColor = std::nullopt;
+        GuiColor::Ref borderColor = GuiColor::TextButton::Border;
 
         // 使えないときの文字色。
         //
         // 濃い地色を持たないボタンは、使えるときと使えないときで地の明るさが
         // 変わるため、同じ文字色だと片方で読めなくなる。指定しなければ
         // 今までどおり、状態によらず textColor のままになる。
-        std::optional<juce::Colour> disabledTextColor = std::nullopt;
+        std::optional<GuiColor::Ref> disabledTextColor = std::nullopt;
 
         bool isReset = false;
         bool isResized = false;
@@ -1343,15 +1340,20 @@ public:
     }
 
 private:
-    juce::Colour enabledTextColor;
-    std::optional<juce::Colour> disabledTextColor;
+    void drawStandardFace(juce::Graphics& g, bool highlighted, bool down);
+
+    // すぐ左 (-1) か右 (1) に同じ高さで並ぶ標準のボタンがあれば、あいだの隙間 (0 か 1) を返す。無ければ -1
+    int gapToStandard(int side) const;
+
+    GuiColor::Ref enabledTextColor;
+    std::optional<GuiColor::Ref> disabledTextColor;
 
     // 状態に合わせて文字色を入れ替える。指定が無ければ何もしない。
     void applyTextColour()
     {
         if (!disabledTextColor.has_value()) return;
 
-        this->setColour(juce::TextButton::textColourOffId,
+        GuiColor::bind(*this, juce::TextButton::textColourOffId,
             isEnabled() ? enabledTextColor : disabledTextColor.value());
     }
 };
@@ -1370,7 +1372,7 @@ public:
 		juce::URL url;
         std::optional<juce::Font> font = std::nullopt;
         juce::Justification justification = juce::Justification::centred;
-        juce::Colour color = juce::Colour::fromFloatRGBA(1.0f, 1.0f, 1.0f, 1.0f);
+        GuiColor::Ref color = juce::Colour::fromFloatRGBA(1.0f, 1.0f, 1.0f, 1.0f);
         bool isReset = false;
         bool isResized = false;
     };
@@ -1392,9 +1394,9 @@ class GuiTableList : public juce::TableListBox, public juce::TableListBoxModel, 
 {
 protected:
     std::unique_ptr<ButtonAttachment> att;
-    juce::Colour selectedBgColor;
-    juce::Colour bgColor1;
-    juce::Colour bgColor2;
+    GuiColor::Ref selectedBgColor;
+    GuiColor::Ref bgColor1;
+    GuiColor::Ref bgColor2;
 public:
     GuiTableList(const GuiContext& context) : GuiBaseComponent(context) {
         this->setModel(this);
@@ -1435,10 +1437,10 @@ public:
         juce::String title;
         std::optional<juce::Font> font = std::nullopt;
         juce::Justification justification = juce::Justification::centred;
-        juce::Colour color = GuiColor::TableList::Text;
-        juce::Colour bgColor1 = GuiColor::TableList::RowBg1;
-        juce::Colour bgColor2 = GuiColor::TableList::RowBg2;
-        juce::Colour selectedBgColor = GuiColor::TableList::SelectedBg;
+        GuiColor::Ref color = GuiColor::TableList::Text;
+        GuiColor::Ref bgColor1 = GuiColor::TableList::RowBg1;
+        GuiColor::Ref bgColor2 = GuiColor::TableList::RowBg2;
+        GuiColor::Ref selectedBgColor = GuiColor::TableList::SelectedBg;
         bool canMultipleSelection = false;
     };
 
@@ -1467,7 +1469,7 @@ protected:
 
     // マウスが乗っているとき、地と枠をそれぞれの色に合わせて変える (4.3.0)。
     // それ以外は JUCE の既定 (LookAndFeel_V4) のまま描く
-    class TextEditorLF : public juce::LookAndFeel_V4
+    class TextEditorLF : public GuiMenuLF
     {
     public:
         static bool hovered(juce::TextEditor& editor) { return editor.isEnabled() && editor.isMouseOver(true); }
@@ -1513,12 +1515,12 @@ public:
         juce::Component& parent;
         juce::String id = "";
         juce::String title;
-        juce::Colour color = GuiColor::TextEditor::Text;
-        juce::Colour bgColor = GuiColor::TextEditor::Bg;
-        juce::Colour borderColor = GuiColor::TextEditor::Border;
+        GuiColor::Ref color = GuiColor::TextEditor::Text;
+        GuiColor::Ref bgColor = GuiColor::TextEditor::Bg;
+        GuiColor::Ref borderColor = GuiColor::TextEditor::Border;
         std::optional<juce::Font> labelFont = std::nullopt;
         juce::Justification labelJustification = juce::Justification::centred;
-        juce::Colour labelColor = GuiColor::Label::Text;
+        GuiColor::Ref labelColor = GuiColor::Label::Text;
         bool isMultiLine = false;
         bool isReturnKeyStartsNewLine = false;
     };
@@ -1650,7 +1652,7 @@ class GuiCategoryLabel : public GuiLabel
     juce::Font font = juce::Font(juce::FontOptions(16.0f, juce::Font::bold));
 
     // 背景色。カテゴリの種類で決まる。
-    juce::Colour bgColor = GuiColor::Category::HwBg;
+    GuiColor::Ref bgColor = GuiColor::Category::HwBg;
 
     // 見出しの文字の色 (4.5.0)。FX の効果の区分だけオフブラックにする
     const GuiColor::Entry* textColour = &GuiColor::Category::Text;
@@ -1664,6 +1666,10 @@ class GuiCategoryLabel : public GuiLabel
 
     // 中身の背後へ敷く板。開いているときだけ見せる。
     GuiCategoryBackdrop backdrop;
+
+    // 見出しのすぐ下に出すラベルの行 (4.5.0。CategoryLabel::attachAll が付ける)
+    std::unique_ptr<juce::Component> labelRow;
+    juce::String labelScope;
 public:
     GuiCategoryLabel(const GuiContext& context) : GuiLabel(context) {}
 
@@ -1672,7 +1678,7 @@ public:
         juce::String title;
         std::optional<juce::Font> font = std::nullopt;
         juce::Justification justification = juce::Justification::centred;
-        juce::Colour color = GuiColor::Label::CategoryText;
+        GuiColor::Ref color = GuiColor::Label::CategoryText;
         bool detailVisible = false;
         bool enableChangeDetailVisible = false;
     };
@@ -1691,7 +1697,7 @@ public:
 
 	// 背景色を呼び出し側が決める。同じ部品でも、置かれたチャンネルによって
 	// ハードとソフトのどちらに見せたいかが変わる場合に使う。
-	void setupCategory(const Config& c, juce::Colour bgColor);
+	void setupCategory(const Config& c, GuiColor::Ref bgColor);
 
     // 大区分用。いくつかの区分を中へ入れて、まとめて畳めるようにする。
     void setupMajorCategory(const Config& c);
@@ -1740,6 +1746,17 @@ public:
 
     const GuiContext& context() const { return ctx; }
 
+    // ラベルの行。板と同じ親に置き、区分を開いているあいだだけ出す
+    void setLabelRow(std::unique_ptr<juce::Component> row);
+    juce::Component* getLabelRow() const { return labelRow.get(); }
+    void layoutLabelRow(juce::Rectangle<int>& rect);
+
+    // 区分のラベルを、置いてあるチャンネルのものにしないときの持ち主 ("MIDI_" など)
+    void setLabelScope(const juce::String& scope) { labelScope = scope; }
+    const juce::String& getLabelScope() const { return labelScope; }
+
+    void visibilityChanged() override;
+
     // 簡易表示モードで丸ごと隠すための札。立てると見出しも中身も出さず、
     // 縦の場所も取らない。開閉の状態は覚えたままなので、戻したときに
     // 前と同じ開き具合で出る。
@@ -1777,7 +1794,7 @@ public:
     static inline constexpr float paddingX = 4.0f;
     static inline constexpr float markerSize = 10.0f;
 private:
-    void setupInner(const Config& c, juce::Colour background);
+    void setupInner(const Config& c, GuiColor::Ref background);
 
 };
 
@@ -1790,7 +1807,7 @@ public:
         Style lineStyle = Style::Horizontal;
         float lineRate = 100.0;
         float lineThick = 1.0;
-        juce::Colour lineColour = juce::Colours::grey.withAlpha(0.5f);
+        GuiColor::Ref lineColour = juce::Colours::grey.withAlpha(0.5f);
 
         // 角の丸み。太さの半分を超える指定は端が欠けるので頭打ちにする。
         float cornerRadius = 2.0f;
@@ -1811,7 +1828,7 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        g.setColour(isEnabled() ? lineColour : lineColour.withMultipliedAlpha(0.4f)); // 区切り線の色
+        g.setColour(isEnabled() ? lineColour.get() : lineColour.get().withMultipliedAlpha(0.4f)); // 区切り線の色
 
         // 端を丸めた帯として描く。カテゴリ見出しや板と手触りを揃えるため。
         float radius = juce::jmin(cornerRadius, lineThick * 0.5f);
@@ -1843,7 +1860,7 @@ private:
     float lineRate = 100.0f;
     float lineThick = 1.0f;
     float cornerRadius = 2.0f;
-    juce::Colour lineColour = juce::Colours::grey.withAlpha(0.5f);
+    GuiColor::Ref lineColour = juce::Colours::grey.withAlpha(0.5f);
 };
 
 // ============================================================================

@@ -40,6 +40,7 @@
 #include "Shared/Gui/Components/AlgMatrix/FmAlgState.h"
 #include "Shared/Core/Gui/GuiHost.h"
 
+#include "Shared/Core/Processor/PcmTonePrebuild.h"
 #include "Shared/Processor/Threads/VoiceThreads.h"
 #include "Shared/Core/Io/IoMidiParam.h"
 
@@ -635,6 +636,9 @@ public:
     void loadWtPlusWaveFile(int slot, const juce::File& file);
     void publishWtPlusWaveSlots();
     void unloadWtPlusWaveFile(int slot);
+
+    // 読み込んである波形に、ファイル名のラベル (4.5.0) を付け直す
+    void resetWtPlusLabels();
     bool isWtPlusWaveLoaded(int slot) const;
 
     // --- Preview(Static) ---
@@ -846,12 +850,7 @@ public:
     // 既定の保存先はすべてこの中にする。
     juce::File getPluginDirectory() const override
     {
-        auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-            .getChildFile(Io::Folder::asset);
-
-        if (!dir.exists()) dir.createDirectory();
-
-        return dir;
+        return Io::pluginDirectory();
     }
 
     // 起動時に読む設定ファイル。JSON と YAML のどちらで保存されていても
@@ -941,5 +940,8 @@ private:
     int m_algMatrixWriteSlot = 1;                 // 書き手だけが触る
     int m_algMatrixReadSlot = 2;                  // 読み手だけが触る
 private:
+    // PCM の音色モードの表を先に作っておく (4.5.0)。素材より先に止まるよう、持ち物の最後に置く
+    PcmTonePrebuild m_tonePrebuild;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AudioPlugin2686V)
 };

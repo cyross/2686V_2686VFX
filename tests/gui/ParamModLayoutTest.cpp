@@ -17,7 +17,7 @@
 #include "Core/Editor/PluginEditor.h"
 #include "Shared/Core/Gui/GuiComponents.h"
 #include "Shared/Core/Gui/GuiBase.h"
-#include "Gui/Settings/GuiSettingsText.h"
+#include "Shared/Gui/Const/GuiSettingsText.h"
 #include "./EditorTestAccess.h"
 
 namespace

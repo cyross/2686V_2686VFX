@@ -47,6 +47,7 @@
 #include "Shared/Gui/Components/WtAmpMod/WtAmpMod.h"
 #include "Shared/Gui/Components/WavePreview/WavePreview.h"
 #include "Shared/Gui/Components/TargetCell/TargetCell.h"
+#include "Shared/Gui/Components/NameLabel/NameLabel.h"
 
 #include "Shared/Core/Gui/GuiCopyObj.h"
 
@@ -59,7 +60,8 @@ class RhythmPadGui: public GuiBase
     friend class GuiRhythm;
 
     // 今指しているパッドの名前。TARGET の隣に出す。
-    GuiLabel padNameLabel;
+    // ラベル (4.5.0) はここで付ける。枠の見出しにも同じものが出る
+    GuiNameLabelEdit padNameLabel;
 
     // どのエンベロープを映すかの切り替え。絵ごとではなく、まとめて 1 つ。
     // TARGET のすぐ右へ置く。

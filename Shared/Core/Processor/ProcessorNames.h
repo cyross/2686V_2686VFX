@@ -182,6 +182,12 @@ namespace CPN
 
 		static inline const juce::String mask = " Mask";
 
+		static inline const juce::String opStereo = " OP Stereo Enable";
+		static inline const juce::String stereoPan = " Stereo Pan";
+		static inline const juce::String stereoDepth = " Stereo Depth";
+		static inline const juce::String stereoUseWidth = " Stereo Width Enable";
+		static inline const juce::String stereoWidth = " Stereo Width";
+
 		static inline const juce::String rgEn = " Register Mode Enable";
 		static inline const juce::String rgAr = " Register Mode AR";
 		static inline const juce::String rgDr = " Register Mode DR";

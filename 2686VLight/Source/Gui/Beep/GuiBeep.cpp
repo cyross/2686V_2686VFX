@@ -1,4 +1,4 @@
-﻿#include "../../Core/Editor/EditorGuiValues.h"
+﻿#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "./GuiBeep.h"
 
 #include "Shared/Core/Io/ParamFile.h"
@@ -13,8 +13,8 @@
 #include "Shared/Processor/Beep/ProcessorBeepValues.h"
 
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiBeepValues.h"
-#include "./GuiBeepText.h"
+#include "Shared/Gui/Const/GuiBeepValues.h"
+#include "Shared/Gui/Const/GuiBeepText.h"
 #include "../../Core/Gui/GuiPluginContext.h"
 
 namespace
@@ -37,7 +37,7 @@ void GuiBeep::setup() {
 
     mainGroup.setup(*this, BeepGuiText::Group::mainGroup); // GuiText 等に置換
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     levelComponent.setupComponent(mainGroup.contentCanvas, tabOrder, code);
 
@@ -152,6 +152,9 @@ void GuiBeep::setup() {
 
     setupGraph();
     updateGraph();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiBeep::layout(juce::Rectangle<int> content) {
@@ -358,22 +361,22 @@ void GuiBeep::setupGraph()
     // 4.0.0: 横方向の拡大 (x1〜x32、ホイール、右ボタンで送る)
     graph.setZoomable(true);
 
-    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false });
+    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnAmp.setToggleState(true, juce::dontSendNotification); // デフォルトON
     graphBtnAmp.onClick = [this] { setGraphMode(GraphMode::Amp); };
 
-    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false });
+    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnPitch.onClick = [this] { setGraphMode(GraphMode::Pitch); };
 
 
-    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false });
+    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsg256.onClick = [this] { setGraphMode(GraphMode::SsgSw256); };
 
-    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false });
+    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsgP256.onClick = [this] { setGraphMode(GraphMode::SsgSwP256); };
 
     // PARAM ENV[256] (4.3.0)。鳴っている位置も出す
-    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false });
+    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnParam.onClick = [this] { setGraphMode(GraphMode::ParamEnv256); };
 
     auto repaintGraph = [this]() {
@@ -509,9 +512,15 @@ void GuiBeep::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(beepFormat);
 
+        presetName.clearCategoryLabels();
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -549,6 +558,8 @@ void GuiBeep::applyChParamFile(const juce::File& file) {
     // 末尾に追加した項目。古いプリセットには無いので、その場合は OFF になる
     antiAliasButton.setToggleState(reader->getBool("antiAlias", antiAliasButton.getToggleState()), juce::sendNotification);
     timerClockSelector.setSelectedItemIndex(reader->getInt("timerClock", timerClockSelector.getSelectedItemIndex()), juce::sendNotification);
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiBeep::exportChParam()
@@ -606,6 +617,8 @@ void GuiBeep::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiBeep::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");

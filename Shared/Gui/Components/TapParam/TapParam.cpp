@@ -1,5 +1,7 @@
 ﻿#include "./TapParam.h"
 
+#include "../FileLabel/FileLabel.h"
+
 #include "Shared/Core/Gui/GuiRefresh.h"
 #include "Shared/Core/Gui/GuiHelpers.h"
 #include "Shared/Core/Gui/GuiParamEdit.h"
@@ -187,7 +189,7 @@ void GuiComponentTapParam::setupComponent(juce::Component& parent, const juce::S
     // S.TARGET の段で置き換えない (組を持ったまま休む)。立っているあいだはボタンを赤くして ON と出す
     skipLabel.setup({ .parent = parent, .title = "SKIP", .bgColor = GuiColor::Label::RowBg });
     skip.setup({ .parent = parent, .title = "OFF", .isReset = false });
-    skip.setColour(juce::TextButton::buttonOnColourId, GuiColor::StepValues::Skip.get());
+    GuiColor::bind(skip, juce::TextButton::buttonOnColourId, GuiColor::StepValues::Skip);
     skip.setWantsKeyboardFocus(true);
     skip.setExplicitFocusOrder(++tabOrder);
     skip.onClick = [this] { toggleSkip(); };
@@ -728,6 +730,8 @@ void GuiComponentTapParam::applyParamsFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(cat, file);
+
     ctx.audioProcessor.defaultSsgSwEnvParamDir = file.getParentDirectory().getFullPathName();
 
     auto reader = Io::ParamReader::open(file, Io::ParamFormat{ fileFormat, 1 });
@@ -757,6 +761,7 @@ void GuiComponentTapParam::writeParamsFile(const juce::File& file)
 
     writeValues(writer);
 
+    CategoryLabel::write(cat, writer, file);
     writer.writeTo(file);
 }
 

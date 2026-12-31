@@ -41,6 +41,7 @@
 #include "Shared/Gui/Components/WtAmpMod/WtAmpMod.h"
 #include "Shared/Gui/Components/WavePreview/WavePreview.h"
 #include "Shared/Gui/Components/WavePreview/WavePreviewGrid.h"
+#include "Shared/Gui/Components/NameLabel/NameLabel.h"
 
 class AudioPlugin2686V;
 class AudioPlugin2686VEditor;
@@ -64,6 +65,10 @@ class GuiAdpcmPlus : public GuiBase
     // FORM・OPTIONAL・PAN の値は PCM ごとに分かれている。
     GuiSlider slotSlider;
     GuiSlider slotTarget;
+
+    // PCM に付ける名前 (4.5.0)。SLOT と TARGET のそれぞれの下に置く
+    GuiNameLabelEdit slotName;
+    GuiNameLabelEdit slotTargetName;
 
     GuiTextButton loadButton;
     GuiTextButton clearButton;
@@ -250,6 +255,8 @@ public:
 		qualityPcmComponent(context),
         slotSlider(context),
         slotTarget(context),
+        slotName(context),
+        slotTargetName(context),
         loadButton(context),
         clearButton(context),
         fileNameLabel(context),
@@ -363,6 +370,9 @@ public:
     void applySlotTarget();
     void rebindSlot();
     void updateSlotFileName(int slot);
+
+    // 一覧から選んだ音声を読み込む。名前がほかと重なるときは尋ねる
+    void loadSlotFile(int slot, const juce::File& file);
     void updateSlotPreview(int slot);
 
     // 32 個ぶんを作り直す。読み込み直しやプリセットの読み込みのあとに呼ぶ。

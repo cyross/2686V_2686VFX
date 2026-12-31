@@ -1,6 +1,6 @@
 ﻿#include <vector>
 
-#include "../../Core/Editor/EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "./GuiWt2.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -27,8 +27,8 @@ namespace
 #include "Shared/Core/Const/ConstFileValues.h"
 
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiWt2Values.h"
-#include "./GuiWt2Text.h"
+#include "Shared/Gui/Const/GuiWt2Values.h"
+#include "Shared/Gui/Const/GuiWt2Text.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "./GuiWt2Helpers.h"
 #include "../../Core/Gui/GuiPluginContext.h"
@@ -328,7 +328,7 @@ void GuiWt2::setup()
 
     mainGroup.setup(*this, Wt2GuiText::Group::mainGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     optionalCat.setupHwCategory({ .parent = mainGroup.contentCanvas, .title = Wt2GuiText::Category::optional, .enableChangeDetailVisible = true });
 
@@ -500,6 +500,9 @@ void GuiWt2::setup()
     // Custom Wave Group
     customWaveGroup.setup(*this, Wt2GuiText::Group::wtCustom);
 
+    customWaveGroup.contentCanvas.addAndMakeVisible(waveLabel);
+    waveLabel.setup(NameLabel::waveMemory(code), I18n::pick(u8"波形メモリラベル", u8"Waveform label"), tabOrder);
+
     // Custom Wave Sliders
     customSliders32.setup({ .parent = customWaveGroup.contentCanvas, .idPrefix = code + CPK::custom32 });
     customSliders64.setup({ .parent = customWaveGroup.contentCanvas, .idPrefix = code + CPK::custom64 });
@@ -543,6 +546,9 @@ void GuiWt2::setup()
 
     setupGraph();
     updateGraph();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiWt2::layout(juce::Rectangle<int> content)
@@ -679,6 +685,8 @@ void GuiWt2::layout(juce::Rectangle<int> content)
     // 2. キャンバス内部のレイアウト領域 (高さはViewportの実表示高さに固定し、スクロールを抑える)
     int availableHeight = cwRect.getHeight();
     juce::Rectangle<int> innerCwRect(0, 0, cwRect.getWidth(), availableHeight);
+
+    waveLabel.place(innerCwRect, CoreGuiValue::LabelRow::gap);
 
     // 先にキャンバス内部からボタン群の領域を下から切り取る
     innerCwRect.removeFromBottom(Wt2GuiValue::Custom::ResetBtn::Padding::Bottom);
@@ -829,6 +837,9 @@ void GuiWt2::applyWavetableFile(const juce::File& file)
     else if (sampleCount == 64) customSliders64.setValues(values);
     else if (sampleCount == 128) customSliders128.setValues(values);
     else if (sampleCount == 256) customSliders256.setValues(values);
+
+    // 波形のファイルにラベルは無いので、ファイル名にする
+    FileLabel::afterLoad(ctx, waveLabel, *waveLabel.slot(), file, std::nullopt);
 }
 
 void GuiWt2::exportWavetable()
@@ -865,6 +876,8 @@ void GuiWt2::writeWavetableFile(const juce::File& file)
     }
 
     file.replaceWithText(content);
+
+    FileLabel::setFile(ctx, *waveLabel.slot(), file);
 }
 
 void GuiWt2::initParams()
@@ -1005,22 +1018,22 @@ void GuiWt2::setupGraph()
     // 4.0.0: 横方向の拡大 (x1〜x32、ホイール、右ボタンで送る)
     graph.setZoomable(true);
 
-    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false });
+    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnAmp.setToggleState(true, juce::dontSendNotification); // デフォルトON
     graphBtnAmp.onClick = [this] { setGraphMode(GraphMode::Amp); };
 
-    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false });
+    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnPitch.onClick = [this] { setGraphMode(GraphMode::Pitch); };
 
 
-    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false });
+    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsg256.onClick = [this] { setGraphMode(GraphMode::SsgSw256); };
 
-    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false });
+    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsgP256.onClick = [this] { setGraphMode(GraphMode::SsgSwP256); };
 
     // PARAM ENV[256] (4.3.0)。鳴っている位置も出す
-    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false });
+    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnParam.onClick = [this] { setGraphMode(GraphMode::ParamEnv256); };
 
     auto repaintGraph = [this]() {
@@ -1142,6 +1155,8 @@ void GuiWt2::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(qualityComponent.category(), file, qualityFormat.name);
+
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultQualityParamDir = file.getParentDirectory().getFullPathName();
@@ -1204,6 +1219,7 @@ void GuiWt2::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(qualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -1244,9 +1260,16 @@ void GuiWt2::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(wt2Format);
 
+        presetName.clearCategoryLabels();
+        FileLabel::clear(ctx, *waveLabel.slot());
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -1307,6 +1330,9 @@ void GuiWt2::applyChParamFile(const juce::File& file) {
     case 256: customSliders256.setValues(customValues); break;
     default: break;
     }
+
+    FileLabel::read(ctx, *reader, *waveLabel.slot());
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiWt2::exportChParam()
@@ -1401,6 +1427,9 @@ void GuiWt2::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiWt2::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+	FileLabel::write(ctx, writer, *waveLabel.slot());
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");

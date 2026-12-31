@@ -1,6 +1,6 @@
 ﻿#include <vector>
 
-#include "../../Core/Editor/EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "./GuiOpm.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -26,8 +26,8 @@ namespace
 #include "Shared/Processor/Opm/ProcessorOpmKeys.h"
 #include "Shared/Processor/Opm/ProcessorOpmValues.h"
 #include "Shared/Effect/Envelope/Amp/FmRgAdddr/EnvFmRgAdddrParams.h"
-#include "../../Core/Const/ConstMmlKeys.h"
-#include "../../Core/Const/ConstMmlValues.h"
+#include "Shared/Core/Const/ConstMmlKeys.h"
+#include "Shared/Core/Const/ConstMmlValues.h"
 #include "Shared/Core/Const/ConstGlobal.h"
 
 #include "../../Core/Fm/FmRegisterConverter.h"
@@ -35,8 +35,8 @@ namespace
 
 #include "Shared/Core/Gui/GuiGraphValues.h"
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiOpmValues.h"
-#include "./GuiOpmText.h"
+#include "Shared/Gui/Const/GuiOpmValues.h"
+#include "Shared/Gui/Const/GuiOpmText.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "../../Core/Gui/GuiPluginContext.h"
 
@@ -141,7 +141,7 @@ void GuiOpm::setup()
 
     mainGroup.setup(*this, OpmGuiText::Group::mainGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     levelComponent.setupComponent(mainGroup.contentCanvas, tabOrder, code);
 
@@ -158,6 +158,7 @@ void GuiOpm::setup()
         };
 
     mainGroup.contentCanvas.addAndMakeVisible(&algStaticGraphComp);
+    algStaticGraphComp.opTip = NameLabel::opTips(ctx, opLabels());
 
     algFbSep.setupComponent(mainGroup.contentCanvas);
 
@@ -502,7 +503,8 @@ void GuiOpm::setup()
 
     for (int i = 0; i < OpmPrValue::ops; ++i)
     {
-        cells[(size_t)i].setup(*this, i, OpmGuiText::Group::opPrefix + juce::String(i + 1), false);
+        cells[(size_t)i].setup(*this, i, "", false);
+        cells[(size_t)i].useNameLabels(opLabels());
         cells[(size_t)i].onSelect = [this](int index) {
             targerOpSlider.setValue(index + 1, juce::sendNotification);
             };
@@ -532,8 +534,7 @@ void GuiOpm::setup()
     colMask.setup(stripCanvas, juce::String("") + "MASK / MML");
 
     // 今どのオペレータを触っているか。名前は rebind で入れ替える。
-    opNameLabel.setup({ .parent = *this, .title = Io::empty,
-        .justification = juce::Justification::centredLeft });
+    opNameLabel.setup(*this, opLabels(), true, tabOrder);
 
     opTargetSeparator.setupComponent(*this);
     opTargetBoard.setupComponent(*this);
@@ -541,7 +542,7 @@ void GuiOpm::setup()
     // どのエンベロープを映すかの切り替え。TARGET のすぐ右へ置く。
     auto setupModeBtn = [this, &tabOrder](GuiToggleButton& btn, const juce::String& text,
         GuiEnvGraphMode mode) {
-        btn.setup({ .parent = *this, .title = text, .isReset = false, .isResized = false });
+        btn.setup({ .parent = *this, .title = text, .isReset = false, .isResized = false, .isRadio = true });
         btn.setWantsKeyboardFocus(true);
         btn.setExplicitFocusOrder(++tabOrder);
         btn.onClick = [this, mode] { this->setGraphMode(mode); };
@@ -867,6 +868,9 @@ void GuiOpm::setup()
     targerOpSlider.setValue(juce::jlimit(0, OpmPrValue::ops - 1, saved) + 1, juce::dontSendNotification);
 
     applyOpTarget();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiOpm::layout(juce::Rectangle<int> content)
@@ -1162,7 +1166,7 @@ void GuiOpm::rebind(int opIndex)
 {
     const juce::String code = OpmPrKey::prefix + CPK::op + juce::String(opIndex);
 
-    opNameLabel.setText(OpmGuiText::Group::opPrefix + juce::String(opIndex + 1), juce::dontSendNotification);
+    opNameLabel.setIndex(opIndex);
 
     mul.rebind(code + CPK::mul);
     mulRatio.getSlider().rebind(code + CPK::mulRatio);
@@ -1433,11 +1437,11 @@ void GuiOpm::layoutOpPanel(juce::Rectangle<int> area)
     {
         auto row = area.removeFromTop(20);
         const auto rowAll = row;
-        auto slot = row.removeFromLeft(OpmGuiValue::Fm::Op::Col::width);
+        auto slot = row.removeFromLeft(OpmGuiValue::Fm::Op::Col::targetWidth);
 
         layoutMain({ .mainRect = slot, .label = &targerOpSlider.label, .component = &targerOpSlider });
 
-        row.removeFromLeft(OpmGuiValue::Fm::Op::Col::gap);
+        row.removeFromLeft(OpmGuiValue::Fm::Op::Col::targetGap);
 
         // TARGET のすぐ右が、いま指しているものの名前。
         opNameLabel.setBounds(row.removeFromLeft(OpmGuiValue::Fm::Op::Col::nameWidth).withHeight(18));
@@ -1960,18 +1964,18 @@ void GuiOpm::setupGlobalGraph()
     // 4.0.0: 横方向の拡大 (x1〜x32、ホイール、右ボタンで送る)
     gGraph.setZoomable(true);
 
-    gGraphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false });
+    gGraphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false, .isRadio = true });
     gGraphBtnAmp.setToggleState(true, juce::dontSendNotification);
     gGraphBtnAmp.onClick = [this] { setGlobalGraphMode(GlobalGraphMode::Amp); };
 
-    gGraphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false });
+    gGraphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false, .isRadio = true });
     gGraphBtnSsg256.onClick = [this] { setGlobalGraphMode(GlobalGraphMode::SsgSw256); };
 
-    gGraphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false });
+    gGraphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false, .isRadio = true });
     gGraphBtnSsgP256.onClick = [this] { setGlobalGraphMode(GlobalGraphMode::SsgSwP256); };
 
     // PARAM ENV[256] (4.3.0)。鳴っている位置も出す
-    gGraphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false });
+    gGraphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false, .isRadio = true });
     gGraphBtnParam.onClick = [this] { setGlobalGraphMode(GlobalGraphMode::ParamEnv256); };
 
     auto repaintGraph = [this]() {
@@ -2182,7 +2186,7 @@ void GuiOpm::updateOpGraph(int opIndex)
         if (std::isnan(tlScale) || std::isinf(tlScale)) tlScale = 1.0f;
 
         std::vector<GuiEnvelopeGraph::PhaseDef> phases;
-        juce::Colour color = GuiColor::FmEnvGraph::Fill;
+        GuiColor::Ref color = GuiColor::FmEnvGraph::Fill;
 
         float currentTotalWidth = 0.0f;
 
@@ -2253,7 +2257,7 @@ void GuiOpm::updateOpGraph(int opIndex)
                 .widthPx = rateToWidth(rrVal, rrMax),
                 .startLevel = releaseStartLevel * tlScale,
                 .endLevel = 0.0f,
-                .color = d2rVal > 0.0f ? GuiColor::FmEnvGraph::Release.get() : color,
+                .color = d2rVal > 0.0f ? GuiColor::Ref(GuiColor::FmEnvGraph::Release) : color,
                 .moveToStart = true,
                 .startXOffsetPx = noteOffPositionX,
                 .isMax = (rrVal == rrMax), .liveStep = LivePosition::release
@@ -2542,6 +2546,8 @@ void GuiOpm::applyLfoParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(lfoCat, file, opmLfoFormat.name);
+
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultLfoParamDir = file.getParentDirectory().getFullPathName();
@@ -2618,6 +2624,7 @@ void GuiOpm::writeLfoParamFile(const juce::File& file)
     Io::ParamWriter writer(opmLfoFormat);
     writeLfoParams(writer);
 
+    CategoryLabel::write(lfoCat, writer, file);
     writer.writeTo(file);
 }
 
@@ -2635,6 +2642,8 @@ void GuiOpm::importQualityParam()
 void GuiOpm::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
+
+    CategoryLabel::LoadScope label(qualityComponent.category(), file, qualityFormat.name);
 
 
     // 次回のダイアログ用にディレクトリを保存
@@ -2699,6 +2708,7 @@ void GuiOpm::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(qualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -2786,9 +2796,15 @@ void GuiOpm::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(opmFormat);
 
+        presetName.clearCategoryLabels();
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -2804,6 +2820,8 @@ void GuiOpm::applyChParamFile(const juce::File& file) {
     readChParams(*reader);
 
     updateOpGraphs();
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiOpm::exportChParam()
@@ -2868,6 +2886,7 @@ void GuiOpm::applyOpChParamFile(int opIndex, const juce::File& file)
 
         Io::ParamWriter writer(opmOpFormat);
 
+        CategoryLabel::clearAll(ctx, opLabels().key(opIndex) + "_");
         writeOpChFileParams(opIndex, writer);
 
         Io::writeConverted(file, writer);
@@ -2882,7 +2901,11 @@ void GuiOpm::applyOpChParamFile(int opIndex, const juce::File& file)
     // 読み終えてからまとめて描き直す
     GuiRefresh::Batch batch;
 
+    const auto oldLabel = NameLabel::get(ctx, opLabels(), opIndex);
+
     readOpParams(opIndex, *reader);
+
+    NameLabel::afterLoad(ctx, *this, opLabels(), opIndex, oldLabel);
 
     updateOpGraph(opIndex);
 }
@@ -2965,7 +2988,16 @@ void GuiOpm::readChParams(const Io::ParamReader& reader) {
 //
 // 名前で引くので、他の音源のファイルを読ませても、こちらに無い
 // 項目は勝手に読み飛ばされる。行数を数えて飛ばす細工が要らない。
+// オペレーターに付ける名前のまとまり (4.5.0)
+NameLabel::Group GuiOpm::opLabels()
+{
+    return NameLabel::ops(OpmPrKey::prefix, OpmPrValue::ops);
+}
+
 void GuiOpm::readOpParams(int opIndex, const Io::ParamReader& r) {
+    NameLabel::read(ctx, r, opLabels(), opIndex);
+    CategoryLabel::readAll(ctx, r, opLabels().key(opIndex) + "_");
+
     // Mul / Dt
     mul.setSelectedId(r.getInt("mul", mul.getSelectedId()), juce::sendNotification);
     mulRatio.setValue(r.getFloat("mulRatio", (float)mulRatio.getValue()), juce::sendNotification);
@@ -3007,6 +3039,9 @@ void GuiOpm::readOpParams(int opIndex, const Io::ParamReader& r) {
 }
 
 void GuiOpm::writeOpParams(int opIndex, Io::ParamWriter& w) {
+    NameLabel::write(ctx, w, opLabels(), opIndex);
+    CategoryLabel::writeAll(ctx, w, opLabels().key(opIndex) + "_");
+
     // Mul / Dt
     w.set("mul", mul.getSelectedId());
     w.set("mulRatio", (float)mulRatio.getValue());
@@ -3105,6 +3140,8 @@ void GuiOpm::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiOpm::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");

@@ -6,6 +6,7 @@
 #include "Shared/Core/Synth/SynthCoreParams.h"
 #include "../../Core/Processor/ProcessorBase.h"
 #include "Shared/Processor/Op24/ProcessorOp24Values.h"
+#include "../../Core/Processor/PcmTonePrebuild.h"
 #include "../../Core/Processor/ProcessorStructs.h"
 #include "../../Core/Processor/ProcessorTapSeq.h"
 #include "../../Core/Processor/ProcessorParamMod.h"
@@ -54,6 +55,14 @@ class Op24Processor : public PrBase, public ParamMod::Applier
     std::array<std::atomic<float>*, Op24PrValue::ops> pOpDelay = { nullptr };
 
     std::array<std::atomic<float>*, Op24PrValue::ops> pOpMask = { nullptr };
+
+    // オペレーター単位のステレオ化 (4.5.0)
+    std::atomic<float>* pOpStereo = nullptr;
+    std::array<std::atomic<float>*, Op24PrValue::ops> pOpStereoPan = { nullptr };
+    std::array<std::atomic<float>*, Op24PrValue::ops> pOpStereoDepth = { nullptr };
+    std::array<std::atomic<float>*, Op24PrValue::ops> pOpStereoUseWidth = { nullptr };
+    std::array<std::atomic<float>*, Op24PrValue::ops> pOpStereoWidth = { nullptr };
+
     // TAP AMP / PITCH SEQUENCER
     TapSeq::Ptrs pTapAmp;
     TapSeq::Ptrs pTapPitch;
@@ -81,6 +90,12 @@ public:
     void apply(void* chip, const ParamMod::Override* list, int count) override;
 
     const ParamModResolver& paramMod() const { return modResolver; }
+
+    // PCM の音色モードの表を先に作っておく。メッセージスレッドから呼ぶ (PcmTonePrebuild, 4.5.0)
+    void prebuildTone(PcmTonePrebuild& tone, const std::array<std::vector<float>, Op24PrValue::ops>& buffers, double hostRate)
+    {
+        for (size_t op = 0; op < buffers.size(); ++op) tone.addOperator(pPcm[op], buffers[op], hostRate);
+    }
 private:
     void applyChannel(Op24Params& p);
     void applyOp(Op24Params& p, int op);

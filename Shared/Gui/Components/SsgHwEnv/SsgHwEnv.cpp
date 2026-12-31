@@ -1,4 +1,6 @@
 ﻿#include "./SsgHwEnv.h"
+
+#include "../FileLabel/FileLabel.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -24,7 +26,7 @@ namespace
 }
 
 void GuiComponentSsgHwEnv::setupComponent(juce::Component& parent, const juce::String& code, int &tabOrder,
-    juce::Colour categoryBg)
+    GuiColor::Ref categoryBg)
 {
     cat.setupCategory({
         .parent = parent,
@@ -331,6 +333,8 @@ void GuiComponentSsgHwEnv::applyParamsFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(cat, file, ssgHwEnvFormat.name);
+
     // 次回のダイアログ用にディレクトリを保存
     ctx.audioProcessor.defaultSsgHwEnvParamDir = file.getParentDirectory().getFullPathName();
 
@@ -394,6 +398,7 @@ void GuiComponentSsgHwEnv::writeParamsFile(const juce::File& file)
 
     writeParams(writer, "ssgHwEnv");
 
+    CategoryLabel::write(cat, writer, file);
     writer.writeTo(file);
 }
 

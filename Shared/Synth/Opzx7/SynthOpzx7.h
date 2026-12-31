@@ -33,7 +33,7 @@ namespace Opzx7Gpu { class Engine; }
 class Opzx7Core : public FmCore
 {
 public:
-    Opzx7Core() : FmCore() {}
+    Opzx7Core() : FmCore(Opzx7PrValue::ops) {}
 
     using Opzx7LfoCalculator = float(*)(double phase, float noise);
 
@@ -103,12 +103,12 @@ public:
     // テンプレートによる強制ループ展開 (Loop Unrolling)
     // =========================================================================
     template<size_t I>
-    inline void processSingleOperator(float* currentOut, float& finalOut);
+    inline void processSingleOperator(float* currentOut, float& finalOut, float& finalR);
 
     template<size_t... Is>
-    inline void processAllOperators(std::index_sequence<Is...>, float* currentOut, float& finalOut) {
+    inline void processAllOperators(std::index_sequence<Is...>, float* currentOut, float& finalOut, float& finalR) {
         // Fold Expression を用いて関数呼び出しをベタ書き展開する
-        (processSingleOperator<Is>(currentOut, finalOut), ...);
+        (processSingleOperator<Is>(currentOut, finalOut, finalR), ...);
     }
 
     static const std::array<AlgRouting, Opzx7PrValue::algorithms> routings;
@@ -262,6 +262,14 @@ private:
     // LFO Sync Delay とカウンター
     float m_lfoSyncDelay = 0.0f;
     float m_lfoDelayCounter = 0.0f;
+
+    // オペレーター単位のステレオ化 (4.5.0)。入っているあいだだけ、右を別に作る。
+    // 切のあいだは右の履歴にも左と同じ値を入れておき、鳴っている最中に入れても途切れないようにする
+    FmOpStereo<Opzx7PrValue::ops> m_stereo;
+    SynthInterp::History m_interpR;
+
+    // 1 サンプルぶんを左右に作る。切のときは左右が同じ値になる
+    void renderFrame(float& outL, float& outR);
 
     int m_panpot = 0;
     bool m_panpot_enable = false;

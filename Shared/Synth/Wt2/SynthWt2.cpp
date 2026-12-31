@@ -2,7 +2,7 @@
 
 #include "Shared/Core/Synth/SynthHelpers.h"
 
-Wt2Core::Wt2Core() : SynthCore()
+Wt2Core::Wt2Core() : SynthCore(0)
 {
     // 初期波形: サイン波
     m_sourceWave.resize(256);

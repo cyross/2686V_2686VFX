@@ -29,9 +29,12 @@ public:
 
     // value を step の刻みへそろえ、[lo, hi] へ収める。step が 0 か範囲より粗ければそのまま
     static double align(double value, double step, double lo, double hi);
+
+private:
+    GuiSliderSkin skin{ *this };
 };
 
-class GuiEnvelopeGraph : public juce::Component, private juce::ScrollBar::Listener, private juce::Timer
+class GuiEnvelopeGraph : public juce::Component, public juce::SettableTooltipClient, private juce::ScrollBar::Listener, private juce::Timer
 {
 public:
     GuiEnvelopeGraph();
@@ -64,7 +67,7 @@ public:
         float startLevel;
         float endLevel;
         bool isDashed = false;
-        juce::Colour color = GuiColor::EnvelopeGraph::AmpLine;
+        GuiColor::Ref color = GuiColor::EnvelopeGraph::AmpLine;
         std::function<float(float)> curveFunc = [](float x) { return x; };
 
         // カーブのどの部分を切り出すか（0.0 〜 1.0）
@@ -75,7 +78,7 @@ public:
         bool moveToStart = false;
         float startXOffsetPx = 0.0f; // グラフ左端からの相対X座標 (moveToStart が true の場合のみ使用)
         bool drawPhaseLine = true;
-        juce::Colour phaseLineColor = GuiColor::EnvelopeGraph::PhaseLine;
+        GuiColor::Ref phaseLineColor = GuiColor::EnvelopeGraph::PhaseLine;
         bool isMax = false; // 値が最大値 = 縦の直線
 
         // 鳴っている位置の印 (4.3.0。LivePosition の区間)。段のエンベロープの段なら段の番号 (1〜)、
@@ -252,7 +255,7 @@ private:
     std::uint32_t m_revision = 0;
 
     // 段のエンベロープの並びを組む。種類ごとに違うのは色・見出し・カーブの的だけ。
-    void updateStepEnv(EnvType type, const juce::String& title, juce::Colour color, int curveTarget,
+    void updateStepEnv(EnvType type, const juce::String& title, GuiColor::Ref color, int curveTarget,
         const StepEnvValues& v, CurveCore* p_curveCore, bool isCurveMode, int posIdx);
 
     // 段のエンベロープの絵を置き、STL の丸とテンポの文字を付ける
@@ -301,6 +304,7 @@ private:
     GuiZoomSlider zoomSlider;
     // 選択肢 (GuiZoom::choices)。つまみで選択肢に無い値にしたときは、その値を字で出す
     juce::ComboBox zoomBox;
+    GuiComboSkin zoomBoxSkin{ zoomBox };
 
     // 絵を描く場所 (拡大のつまみの分を除いたもの)
     juce::Rectangle<int> graphBounds() const;

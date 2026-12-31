@@ -510,7 +510,7 @@ void GuiEnvelopeGraph::paint(juce::Graphics& g)
             currentPixelX += actualWidth;
 
             if (phase.drawPhaseLine) {
-                g.setColour(phase.phaseLineColor.withAlpha(0.3f));
+                g.setColour(phase.phaseLineColor.get().withAlpha(0.3f));
                 g.drawLine(currentPixelX, graphArea.getY(), currentPixelX, graphArea.getBottom(), 2.0f);
                 lastPhaseLineX = currentPixelX;
             }
@@ -579,7 +579,7 @@ void GuiEnvelopeGraph::paint(juce::Graphics& g)
 
         if (phase.drawPhaseLine) {
             // フェーズの区切り線
-            g.setColour(phase.phaseLineColor.withAlpha(0.3f));
+            g.setColour(phase.phaseLineColor.get().withAlpha(0.3f));
             g.drawLine(currentPixelX, graphArea.getY(), currentPixelX, graphArea.getBottom(), 2.0f);
             lastPhaseLineX = currentPixelX;
         }
@@ -697,7 +697,7 @@ void GuiEnvelopeGraph::updatePitchEnv(
     float rll = v.rll / maxCents;
 
     std::vector<GuiEnvelopeGraph::PhaseDef> phases;
-    juce::Colour color = GuiColor::EnvelopeGraph::PitchLine;
+    GuiColor::Ref color = GuiColor::EnvelopeGraph::PitchLine;
     int targetIdx = (int)CurveParams::Target::PitchEnv;
 
     // Attack
@@ -757,7 +757,7 @@ void GuiEnvelopeGraph::updateParamEnv256(const StepEnvValues& v, const juce::Str
 // 段の幅は R に比例させる。段が多いと全体が長くなるが、絵の幅に収めるのは
 // setEnvelope の側 (全体を縮めて入れる)。カーブは段 1〜10 が R1〜R10、
 // 11 段目からは R10、リリースが R11、ループで戻る段が LoopTo を使う。
-void GuiEnvelopeGraph::updateStepEnv(EnvType type, const juce::String& title, juce::Colour color, int targetIdx,
+void GuiEnvelopeGraph::updateStepEnv(EnvType type, const juce::String& title, GuiColor::Ref color, int targetIdx,
     const StepEnvValues& v, CurveCore* p_curveCore, bool isCurveMode, int posIdx)
 {
     auto getCurveFunc = [isCurveMode, p_curveCore, posIdx, targetIdx](int prmIdx) {
@@ -824,7 +824,7 @@ void GuiEnvelopeGraph::updateStepEnv(EnvType type, const juce::String& title, ju
     };
 
     // 段 s を start から target へ進める区間を足す。終わったときの値を返す
-    auto addStep = [&](std::vector<PhaseDef>& phases, int s, float start, float target, int prmIdx, juce::Colour col, int liveStep, bool& endless) {
+    auto addStep = [&](std::vector<PhaseDef>& phases, int s, float start, float target, int prmIdx, GuiColor::Ref col, int liveStep, bool& endless) {
         PhaseDef phase{
             .widthPx = rateToWidth(rateAt(s), v.rMax), .startLevel = start, .endLevel = target, .color = col,
             .curveFunc = getCurveFunc(prmIdx),
@@ -1091,7 +1091,7 @@ void GuiEnvelopeGraph::updateAmpEnv(
     const float peak = v.alEnable ? juce::jlimit(0.0f, 1.0f, v.al) : 1.0f;
 
     std::vector<GuiEnvelopeGraph::PhaseDef> phases;
-    juce::Colour color = GuiColor::EnvelopeGraph::AmpLine;
+    GuiColor::Ref color = GuiColor::EnvelopeGraph::AmpLine;
     int targetIdx = (int)CurveParams::Target::AmpEnv; // または RegValue
 
     float currentTotalWidth = 0.0f;

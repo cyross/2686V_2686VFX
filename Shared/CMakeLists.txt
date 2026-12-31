@@ -107,7 +107,7 @@ cy_add_shared_library(cy_shared_synth DIRS Core/Fm Synth
 #
 # 部品 (Gui/Components) の波形プレビューは出荷される音源のクラスを回して
 # 計算するので、音源 (cy_shared_synth) にも頼る。タブはプラグインの側にある。
-cy_add_shared_library(cy_shared_gui DIRS Core/Gui Gui/Components
+cy_add_shared_library(cy_shared_gui DIRS Core/Gui Gui/Const Gui/Components
     LINKS cy_shared_core cy_shared_generator cy_shared_advanced cy_shared_effect cy_shared_synth)
 
 # プラグインはこれ 1 つをつなげば、共有コードをすべて使える

@@ -1,7 +1,7 @@
 ﻿#include <vector>
 
-#include "../../Core/Editor/EditorGuiValues.h"
-#include "../../Core/Editor/EditorGuiText.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiText.h"
 #include "./GuiOp24.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -29,8 +29,8 @@ namespace
 #include "Shared/Processor/Op24/ProcessorOp24Keys.h"
 #include "Shared/Processor/Op24/ProcessorOp24Values.h"
 #include "Shared/Effect/Envelope/Amp/Op24Adddr/EnvOp24AdddrParams.h"
-#include "../../Core/Const/ConstMmlKeys.h"
-#include "../../Core/Const/ConstMmlValues.h"
+#include "Shared/Core/Const/ConstMmlKeys.h"
+#include "Shared/Core/Const/ConstMmlValues.h"
 #include "Shared/Core/Const/ConstGlobal.h"
 
 #include "../../Core/Fm/FmRegisterConverter.h"
@@ -38,8 +38,8 @@ namespace
 
 #include "Shared/Core/Gui/GuiGraphValues.h"
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiOp24Values.h"
-#include "./GuiOp24Text.h"
+#include "Shared/Gui/Const/GuiOp24Values.h"
+#include "Shared/Gui/Const/GuiOp24Text.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "./GuiOp24Helpers.h"
 
@@ -246,6 +246,7 @@ GuiOp24::GuiOp24(const GuiContext& context) :
     panToLBtn(context),
     panToCBtn(context),
     panToRBtn(context),
+    opStereoToggle(context),
     glLfo(context),
     ampEnvComponent(context),
     modComponent(context),
@@ -383,6 +384,11 @@ GuiOp24::GuiOp24(const GuiContext& context) :
         opTapParam(context, ParamModCatalog::opzx7(), true),
         ssgHwEnvOp(context),
         wtModOp(context),
+    catPanner(context),
+    stereoPan(context),
+    stereoDepth(context),
+    stereoUseWidth(context),
+    stereoWidth(context),
     catMask(context),
     mask(context),
     mmlSeparator(context),
@@ -504,7 +510,7 @@ void GuiOp24::setup()
 
     mainGroup.setup(*this, Op24GuiText::Group::mainGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     levelComponent.setupComponent(mainGroup.contentCanvas, tabOrder, code);
 
@@ -514,6 +520,8 @@ void GuiOp24::setup()
 
     // OP24 は決まったアルゴリズムを持たず、いつもマトリックスで組む (4.5.0)
     mainGroup.contentCanvas.addAndMakeVisible(&algGraphComp);
+    algGraphComp.setOpTip(NameLabel::opTips(ctx, opLabels()));
+    algMatrixComp.opTip = NameLabel::opTips(ctx, opLabels());
 
     AlgMatrixState initialState = pluginOf(ctx).getOp24AlgMatrix();
     algMatrixComp.setState(initialState);
@@ -613,6 +621,12 @@ void GuiOp24::setup()
         panpotEnableToggle.setToggleState(true, juce::sendNotification);
         panpotSlider.setValue(31, juce::sendNotification);
         };
+
+    // オペレーター単位のステレオ化 (4.5.0)
+    opStereoToggle.setup({ .parent = mainGroup.contentCanvas, .id = code + CPK::Fm::opStereo, .title = Op24GuiText::Fm::opStereo, .isReset = true });
+    opStereoToggle.setWantsKeyboardFocus(true);
+    opStereoToggle.setExplicitFocusOrder(++tabOrder);
+    opStereoToggle.watchToggle([this] { updateStereoEnabled(); });
 
     glLfo.setupComponent(mainGroup.contentCanvas, code, tabOrder);
 
@@ -795,7 +809,7 @@ void GuiOp24::setup()
     ieAlgFb.setupComponent(mainGroup.contentCanvas, tabOrder, "ALG/FB");
     ieAlgFb.bindCategory(algFbCat);
     ieAlgFb.onClickImport = [this] {
-        FmAlgFbFile::importWithBrowser(ctx, algMatrixComp,
+        FmAlgFbFile::importWithBrowser(ctx, algFbCat, algMatrixComp,
             [this](int op, std::optional<float> value) {
                 if (value.has_value()) setFeedbackValue(op, *value);
                 else resetFeedbackValue(op);
@@ -807,7 +821,7 @@ void GuiOp24::setup()
             });
     };
     ieAlgFb.onClickExport = [this] {
-        FmAlgFbFile::exportWithBrowser(ctx, algMatrixComp, [this](int op) { return getFeedbackValue(op); });
+        FmAlgFbFile::exportWithBrowser(ctx, algFbCat, algMatrixComp, [this](int op) { return getFeedbackValue(op); });
     };
 
     ieAmpEnvG.setupComponentFor(mainGroup.contentCanvas, tabOrder, "Amp Env", ampEnvComponent);
@@ -859,7 +873,8 @@ void GuiOp24::setup()
 
     for (int i = 0; i < Op24PrValue::ops; ++i)
     {
-        cells[(size_t)i].setup(*this, i, Op24GuiText::Group::opPrefix + juce::String(i + 1), true);
+        cells[(size_t)i].setup(*this, i, "", true);
+        cells[(size_t)i].useNameLabels(opLabels());
         cells[(size_t)i].onSelect = [this](int index) {
             targerOpSlider.setValue(index + 1, juce::sendNotification);
             };
@@ -891,8 +906,7 @@ void GuiOp24::setup()
     colMask.setup(stripCanvas, juce::String("") + "MASK / MML");
 
     // 今どのオペレータを触っているか。名前は rebind で入れ替える。
-    opNameLabel.setup({ .parent = *this, .title = Io::empty,
-        .justification = juce::Justification::centredLeft });
+    opNameLabel.setup(*this, opLabels(), true, tabOrder);
 
     opTargetSeparator.setupComponent(*this);
     opTargetBoard.setupComponent(*this);
@@ -900,7 +914,7 @@ void GuiOp24::setup()
     // どのエンベロープを映すかの切り替え。TARGET のすぐ右へ置く。
     auto setupModeBtn = [this, &tabOrder](GuiToggleButton& btn, const juce::String& text,
         GuiEnvGraphMode mode) {
-        btn.setup({ .parent = *this, .title = text, .isReset = false, .isResized = false });
+        btn.setup({ .parent = *this, .title = text, .isReset = false, .isResized = false, .isRadio = true });
         btn.setWantsKeyboardFocus(true);
         btn.setExplicitFocusOrder(++tabOrder);
         btn.onClick = [this, mode] { this->setGraphMode(mode); };
@@ -1307,6 +1321,32 @@ void GuiOp24::setup()
     bypass.setWantsKeyboardFocus(true);
     bypass.setExplicitFocusOrder(++tabOrder);
 
+    // 左右と前後の位置と、横幅 (4.5.0)。OPTIONAL の下に置く
+    catPanner.setupSwCategory({ .parent = colAmp.contentCanvas, .title = Op24GuiText::Category::panner, .enableChangeDetailVisible = true });
+
+    stereoPan.setup(GuiSlider::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::stereoPan, .title = Op24GuiText::Fm::Op::StereoPan, .isReset = true });
+    stereoPan.setTextValueSuffix(Op24GuiText::Fm::Op::StereoUnit);
+    stereoPan.setValueBoxSample(Op24GuiText::Fm::Op::StereoWidest);
+    stereoPan.setWantsKeyboardFocus(true);
+    stereoPan.setExplicitFocusOrder(++tabOrder);
+
+    stereoDepth.setup(GuiSlider::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::stereoDepth, .title = Op24GuiText::Fm::Op::StereoDepth, .isReset = true });
+    stereoDepth.setTextValueSuffix(Op24GuiText::Fm::Op::StereoUnit);
+    stereoDepth.setValueBoxSample(Op24GuiText::Fm::Op::StereoWidest);
+    stereoDepth.setWantsKeyboardFocus(true);
+    stereoDepth.setExplicitFocusOrder(++tabOrder);
+
+    stereoUseWidth.setup(GuiToggleButton::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::stereoUseWidth, .title = Op24GuiText::Fm::Op::StereoUseWidth, .isReset = true });
+    stereoUseWidth.setWantsKeyboardFocus(true);
+    stereoUseWidth.setExplicitFocusOrder(++tabOrder);
+    stereoUseWidth.watchToggle([this] { updateStereoEnabled(); });
+
+    stereoWidth.setup(GuiSlider::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::stereoWidth, .title = Op24GuiText::Fm::Op::StereoWidth, .isReset = true });
+    stereoWidth.setTextValueSuffix(Op24GuiText::Fm::Op::StereoUnit);
+    stereoWidth.setValueBoxSample(Op24GuiText::Fm::Op::StereoWidest);
+    stereoWidth.setWantsKeyboardFocus(true);
+    stereoWidth.setExplicitFocusOrder(++tabOrder);
+
     catSsgEnv.setupSwCategory({ .parent = colAmp.contentCanvas, .title = Op24GuiText::Category::ssgEnv, .enableChangeDetailVisible = true });
 
     se.setup(GuiComboBox::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::se, .title = Op24GuiText::Fm::Op::SEnv, .items = opnaSeItems, .isReset = true });
@@ -1403,6 +1443,9 @@ void GuiOp24::setup()
     targerOpSlider.setValue(juce::jlimit(0, Op24PrValue::ops - 1, saved) + 1, juce::dontSendNotification);
 
     applyOpTarget();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiOp24::layout(juce::Rectangle<int> content)
@@ -1697,6 +1740,8 @@ void GuiOp24::updateOpEnable(int idx, bool enable)
     loadWt2Btn.setEnabled(enable);
     clearWt2Btn.setEnabled(enable);
     wt2FileNameLabel.setEnabled(enable);
+    catPanner.setEnabled(enable);
+    updateStereoEnabled();
     catMask.setEnabled(enable);
     mask.setEnabled(enable);
     mmlSeparator.setEnabled(enable);
@@ -1834,6 +1879,21 @@ void GuiOp24::fillWsPreview(GuiWavePreview& preview, int opIndex)
     }
 
     preview.setMarkers(markers);
+}
+
+// OP STEREO が入っていて、TARGET のオペレーターがキャリアのときだけ動かせる (4.5.0)
+void GuiOp24::updateStereoEnabled()
+{
+    const int op = currentOp();
+    const bool inRange = op >= 0 && op < Op24PrValue::ops;
+    const bool active = inRange && opActive[(size_t)op];
+    const bool carrier = inRange && opCarrier[(size_t)op];
+    const bool enable = opStereoToggle.getToggleState() && active && carrier;
+
+    stereoPan.setEnabledWithLabel(enable);
+    stereoDepth.setEnabledWithLabel(enable);
+    stereoUseWidth.setEnabled(enable);
+    stereoWidth.setEnabledWithLabel(enable && stereoUseWidth.getToggleState());
 }
 
 // AL は USE AL が入っていて、TARGET のオペレーターが使われているときだけ動かせる (4.5.0)
@@ -2010,6 +2070,7 @@ void GuiOp24::updateAlgorithmMatrixDisplay()
     for (int i = 0; i < Op24PrValue::ops; ++i)
     {
         opActive[(size_t)i] = activeOps[i];
+        opCarrier[(size_t)i] = s.isCarrier[(size_t)i];
 
         updateOpEnable(i, activeOps[i]);
     }
@@ -2046,7 +2107,7 @@ void GuiOp24::rebind(int opIndex)
 {
     const juce::String code = Op24PrKey::prefix + CPK::op + juce::String(opIndex);
 
-    opNameLabel.setText(Op24GuiText::Group::opPrefix + juce::String(opIndex + 1), juce::dontSendNotification);
+    opNameLabel.setIndex(opIndex);
 
     mulDetune.rebind(code);
 
@@ -2108,6 +2169,12 @@ void GuiOp24::rebind(int opIndex)
     seFreq.rebind(code + CPK::Fm::seFreq);
 
     mask.rebind(code + CPK::Fm::mask);
+
+    stereoPan.rebind(code + CPK::Fm::stereoPan);
+    stereoDepth.rebind(code + CPK::Fm::stereoDepth);
+    stereoUseWidth.rebind(code + CPK::Fm::stereoUseWidth);
+    stereoWidth.rebind(code + CPK::Fm::stereoWidth);
+    updateStereoEnabled();
 
     pitchEnv.rebind(code);
     ssgSwEnv256.rebind(code);
@@ -2320,11 +2387,11 @@ void GuiOp24::layoutOpPanel(juce::Rectangle<int> area)
     {
         auto row = area.removeFromTop(20);
         const auto rowAll = row;
-        auto slot = row.removeFromLeft(Op24GuiValue::Fm::Op::Col::width);
+        auto slot = row.removeFromLeft(Op24GuiValue::Fm::Op::Col::targetWidth);
 
         layoutMain({ .mainRect = slot, .label = &targerOpSlider.label, .component = &targerOpSlider });
 
-        row.removeFromLeft(Op24GuiValue::Fm::Op::Col::gap);
+        row.removeFromLeft(Op24GuiValue::Fm::Op::Col::targetGap);
 
         // TARGET のすぐ右が、いま指しているものの名前。
         opNameLabel.setBounds(row.removeFromLeft(Op24GuiValue::Fm::Op::Col::nameWidth).withHeight(18));
@@ -2408,6 +2475,7 @@ void GuiOp24::layoutOpPanel(juce::Rectangle<int> area)
         layoutOpAmpCat(rect, rgMode);
 
         layoutOpOptionalCat(rect);
+        layoutOpPannerCat(rect);
         layoutOpSsgEnvCat(rect);
         });
 
@@ -2638,12 +2706,14 @@ void GuiOp24::layoutPanpotCat(juce::Rectangle<int>& rect)
     panToLBtn.setVisible(visible);
     panToCBtn.setVisible(visible);
     panToRBtn.setVisible(visible);
+    opStereoToggle.setVisible(visible);
 
     if (visible)
     {
         layoutMain({ .mainRect = rect, .component = &panpotEnableToggle });
         layoutMain({ .mainRect = rect, .label = &panpotSlider.label, .component = &panpotSlider });
         layoutMainThreeComps({ .rect = rect, .comp1 = &panToLBtn, .comp2 = &panToCBtn, .comp3 = &panToRBtn });
+        layoutMain({ .mainRect = rect, .component = &opStereoToggle });
 
         rect.removeFromTop(CoreGuiValue::Category::gapBelow);
     }
@@ -2703,18 +2773,18 @@ void GuiOp24::setupGlobalGraph()
     // 4.0.0: 横方向の拡大 (x1〜x32、ホイール、右ボタンで送る)
     gGraph.setZoomable(true);
 
-    gGraphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false });
+    gGraphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false, .isRadio = true });
     gGraphBtnAmp.setToggleState(true, juce::dontSendNotification);
     gGraphBtnAmp.onClick = [this] { setGlobalGraphMode(GlobalGraphMode::Amp); };
 
-    gGraphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false });
+    gGraphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false, .isRadio = true });
     gGraphBtnSsg256.onClick = [this] { setGlobalGraphMode(GlobalGraphMode::SsgSw256); };
 
-    gGraphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false });
+    gGraphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false, .isRadio = true });
     gGraphBtnSsgP256.onClick = [this] { setGlobalGraphMode(GlobalGraphMode::SsgSwP256); };
 
     // PARAM ENV[256] (4.3.0)。鳴っている位置も出す
-    gGraphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false });
+    gGraphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false, .isRadio = true });
     gGraphBtnParam.onClick = [this] { setGlobalGraphMode(GlobalGraphMode::ParamEnv256); };
 
     auto repaintGraph = [this]() {
@@ -3189,7 +3259,7 @@ void GuiOp24::updateOpGraph(int opIndex)
         const float peak = alInUse ? juce::jlimit(0.0f, 1.0f, GuiGraphValues::value(apvts, code + CPK::Fm::al)) : 1.0f;
 
         std::vector<GuiEnvelopeGraph::PhaseDef> phases;
-        juce::Colour color = GuiColor::FmEnvGraph::Fill;
+        GuiColor::Ref color = GuiColor::FmEnvGraph::Fill;
         int targetIdx = (int)CurveParams::Target::AmpEnv; // または RegValue
 
         float currentTotalWidth = 0.0f;
@@ -3290,7 +3360,7 @@ void GuiOp24::updateOpGraph(int opIndex)
                 .widthPx = rateToWidth(rrVal, rrMax),
                 .startLevel = releaseStartLevel * tlScale,
                 .endLevel = 0.0f,
-                .color = d2rVal > 0.0f ? GuiColor::FmEnvGraph::Release.get() : color,
+                .color = d2rVal > 0.0f ? GuiColor::Ref(GuiColor::FmEnvGraph::Release) : color,
                 .curveFunc = getCurveFunc(posIdx, targetIdx, (int)CurveParams::TargetAmpEnv::Rr),
                 .moveToStart = true,
                 .startXOffsetPx = noteOffPositionX,
@@ -3331,6 +3401,27 @@ void GuiOp24::layoutOpOptionalCat(juce::Rectangle<int>& rect) {
     }
 }
 
+void GuiOp24::layoutOpPannerCat(juce::Rectangle<int>& rect) {
+    layoutRowCategory({ .rowRect = rect, .component = &catPanner });
+
+    const bool visible = catPanner.isDetailVisible();
+
+    stereoPan.setVisibleWithLabel(visible);
+    stereoDepth.setVisibleWithLabel(visible);
+    stereoUseWidth.setVisible(visible);
+    stereoWidth.setVisibleWithLabel(visible);
+
+    if (visible)
+    {
+        layoutRow({ .rowRect = rect, .label = &stereoPan.label, .component = &stereoPan });
+        layoutRow({ .rowRect = rect, .label = &stereoDepth.label, .component = &stereoDepth });
+        layoutRow({ .rowRect = rect, .component = &stereoUseWidth });
+        layoutRow({ .rowRect = rect, .label = &stereoWidth.label, .component = &stereoWidth });
+
+        rect.removeFromTop(CoreGuiValue::Category::gapBelow);
+    }
+}
+
 void GuiOp24::setLevel(float level) {
     levelComponent.setLevel(level);
 }
@@ -3342,6 +3433,7 @@ void GuiOp24::copyParams(CopyOp24& copyObj) {
     for (int i = 0; i < Op24PrValue::ops; ++i) copyObj.fmBase.feedback[(size_t)i] = getFeedbackValue(i);
     copyObj.panpot.enable = panpotEnableToggle.getToggleState();
     copyObj.panpot.panpot = panpotSlider.getValue();
+    copyObj.opStereo = opStereoToggle.getToggleState();
 
     glLfo.copyParams(copyObj.lfo);
     unisonComponent.copyParams(copyObj.unison);
@@ -3396,6 +3488,10 @@ void GuiOp24::copyOpParams(int p, CopyOp24Op& copyObj) {
     copyObj.ssgEg.ssgEg = se.getSelectedId();
     copyObj.ssgEg.fmSsgEgFreq = seFreq.getValue();
     copyObj.mask.mask = mask.getToggleState();
+    copyObj.stereo.pan = (float)stereoPan.getValue();
+    copyObj.stereo.depth = (float)stereoDepth.getValue();
+    copyObj.stereo.useWidth = stereoUseWidth.getToggleState();
+    copyObj.stereo.width = (float)stereoWidth.getValue();
 
     fix.copyParams(copyObj.fix);
     lfo.copyParams(copyObj.lfo);
@@ -3411,6 +3507,7 @@ void GuiOp24::pasteParams(CopyOp24& copyObj) {
     refreshFeedbackValues();
     panpotEnableToggle.setToggleState(copyObj.panpot.enable, juce::sendNotification);
     panpotSlider.setValue(copyObj.panpot.panpot, juce::sendNotification);
+    opStereoToggle.setToggleState(copyObj.opStereo, juce::sendNotification);
     glLfo.pasteParams(copyObj.lfo);
     unisonComponent.pasteParams(copyObj.unison);
 }
@@ -3464,6 +3561,10 @@ void GuiOp24::pasteOpParams(int p, CopyOp24Op& copyObj) {
     se.setSelectedId(copyObj.ssgEg.ssgEg, juce::sendNotification);
     seFreq.setValue(copyObj.ssgEg.fmSsgEgFreq, juce::sendNotification);
     mask.setToggleState(copyObj.mask.mask, juce::sendNotification);
+    stereoPan.setValue(copyObj.stereo.pan, juce::sendNotification);
+    stereoDepth.setValue(copyObj.stereo.depth, juce::sendNotification);
+    stereoUseWidth.setToggleState(copyObj.stereo.useWidth, juce::sendNotification);
+    stereoWidth.setValue(copyObj.stereo.width, juce::sendNotification);
 
     fix.pasteParams(copyObj.fix);
     lfo.pasteParams(copyObj.lfo);
@@ -3508,6 +3609,8 @@ void GuiOp24::importQualityParam()
 void GuiOp24::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
+
+    CategoryLabel::LoadScope label(qualityComponent.category(), file, qualityFormat.name);
 
 
     // 次回のダイアログ用にディレクトリを保存
@@ -3571,6 +3674,7 @@ void GuiOp24::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(qualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -3757,9 +3861,15 @@ void GuiOp24::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(op24Format);
 
+        presetName.clearCategoryLabels();
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -3775,6 +3885,8 @@ void GuiOp24::applyChParamFile(const juce::File& file) {
     readChParams(*reader);
 
     updateOpGraphs();
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiOp24::exportChParam()
@@ -3845,6 +3957,7 @@ void GuiOp24::applyOpChParamFile(int opIndex, const juce::File& file)
 
         Io::ParamWriter writer(op24OpFormat);
 
+        CategoryLabel::clearAll(ctx, opLabels().key(opIndex) + "_");
         writeOpChFileParams(opIndex, writer);
 
         Io::writeConverted(file, writer);
@@ -3859,7 +3972,11 @@ void GuiOp24::applyOpChParamFile(int opIndex, const juce::File& file)
     // 読み終えてからまとめて描き直す
     GuiRefresh::Batch batch;
 
+    const auto oldLabel = NameLabel::get(ctx, opLabels(), opIndex);
+
     readOpParams(opIndex, *reader);
+
+    NameLabel::afterLoad(ctx, *this, opLabels(), opIndex, oldLabel);
 
     updateOpGraph(opIndex);
 }
@@ -3914,6 +4031,9 @@ void GuiOp24::readChParams(const Io::ParamReader& reader) {
     panpotEnableToggle.setToggleState(reader.getBool("panpotEnable", panpotEnableToggle.getToggleState()), juce::sendNotification);
     panpotSlider.setValue(reader.getFloat("panpot", (float)panpotSlider.getValue()), juce::sendNotification);
 
+    // オペレーター単位のステレオ化 (4.5.0)。前のファイルには無いので、今の値のまま
+    opStereoToggle.setToggleState(reader.getBool("opStereo", opStereoToggle.getToggleState()), juce::sendNotification);
+
     // Components (Global)
     ssgHwEnv.readParams(reader, "ssgHwEnv");
     ssgHwPEnv.readParams(reader, "ssgHwPEnv");
@@ -3938,7 +4058,16 @@ void GuiOp24::readChParams(const Io::ParamReader& reader) {
 //
 // 名前で引くので、他の音源のファイルを読ませても、こちらに無い
 // 項目は勝手に読み飛ばされる。行数を数えて飛ばす細工が要らない。
+// オペレーターに付ける名前のまとまり (4.5.0)
+NameLabel::Group GuiOp24::opLabels()
+{
+    return NameLabel::ops(Op24PrKey::prefix, Op24PrValue::ops);
+}
+
 void GuiOp24::readOpParams(int opIndex, const Io::ParamReader& r) {
+    NameLabel::read(ctx, r, opLabels(), opIndex);
+    CategoryLabel::readAll(ctx, r, opLabels().key(opIndex) + "_");
+
     // Detune / Multiplier
     mulDetune.readParams(r, "mulDetune");
 
@@ -3982,6 +4111,10 @@ void GuiOp24::readOpParams(int opIndex, const Io::ParamReader& r) {
     alEnable.setToggleState(r.getBool("attackLevelEnable", alEnable.getToggleState()), juce::sendNotification);
     attackLevel.setValue(r.getFloat("attackLevel", (float)attackLevel.getValue()), juce::sendNotification);
     mask.setToggleState(r.getBool("mask", mask.getToggleState()), juce::sendNotification);
+    stereoPan.setValue(r.getFloat("stereoPan", (float)stereoPan.getValue()), juce::sendNotification);
+    stereoDepth.setValue(r.getFloat("stereoDepth", (float)stereoDepth.getValue()), juce::sendNotification);
+    stereoUseWidth.setToggleState(r.getBool("stereoUseWidth", stereoUseWidth.getToggleState()), juce::sendNotification);
+    stereoWidth.setValue(r.getFloat("stereoWidth", (float)stereoWidth.getValue()), juce::sendNotification);
 
     // Wave Shape
     ws.setSelectedId(r.getInt("ws", ws.getSelectedId()), juce::sendNotification);
@@ -4058,6 +4191,9 @@ void GuiOp24::readOpParams(int opIndex, const Io::ParamReader& r) {
 }
 
 void GuiOp24::writeOpParams(int opIndex, Io::ParamWriter& w) {
+    NameLabel::write(ctx, w, opLabels(), opIndex);
+    CategoryLabel::writeAll(ctx, w, opLabels().key(opIndex) + "_");
+
     // Detune / Multiplier
     mulDetune.writeParams(w, "mulDetune");
 
@@ -4100,6 +4236,10 @@ void GuiOp24::writeOpParams(int opIndex, Io::ParamWriter& w) {
     w.set("attackLevelEnable", alEnable.getToggleState());
     w.set("attackLevel", (float)attackLevel.getValue());
     w.set("mask", mask.getToggleState());
+    w.set("stereoPan", (float)stereoPan.getValue());
+    w.set("stereoDepth", (float)stereoDepth.getValue());
+    w.set("stereoUseWidth", stereoUseWidth.getToggleState());
+    w.set("stereoWidth", (float)stereoWidth.getValue());
 
     // Wave Shape
     w.set("ws", ws.getSelectedId());
@@ -4195,6 +4335,8 @@ void GuiOp24::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiOp24::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");
@@ -4211,6 +4353,7 @@ void GuiOp24::writeChParams(Io::ParamWriter& writer) {
 	// Panpot
 	writer.set("panpotEnable", panpotEnableToggle.getToggleState());
 	writer.set("panpot", (float)panpotSlider.getValue());
+	writer.set("opStereo", opStereoToggle.getToggleState());
 
 	// Components (Global)
 	ssgHwEnv.writeParams(writer, "ssgHwEnv");
@@ -4500,6 +4643,8 @@ void GuiOp24::importFmParams()
             GuiRefresh::Batch batch;
 
             readChParams(reader);
+
+            presetName.loadChannelLabel({}, &reader);
         },
         [this](Io::ParamWriter& writer) { writeChParams(writer); });
 }

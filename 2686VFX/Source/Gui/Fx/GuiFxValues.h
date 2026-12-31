@@ -51,6 +51,7 @@ namespace FxGuiValue
 		// 左右の余白を引いた 1740px を、メイン 1 列＋残り 5 列で割る。
 		static inline constexpr int SideMargin = 20;
 		static inline constexpr int ColWidth = 281;
+		static inline constexpr int LabelGap = 4;    // ラベルの欄の下 (4.5.0)
 		static inline constexpr int ColGap = 10;
 		static inline constexpr int SectionGap = 8;
 

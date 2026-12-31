@@ -3,7 +3,7 @@
 
 #include "Shared/Core/Synth/SynthHelpers.h"
 
-SsgCore::SsgCore() : SynthCore() {
+SsgCore::SsgCore() : SynthCore(0) {
 }
 
 void SsgCore::prepare(double sampleRate) {

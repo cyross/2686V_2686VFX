@@ -1,4 +1,6 @@
 ﻿#include "./PitchEnv.h"
+
+#include "../FileLabel/FileLabel.h"
 #include "Shared/Core/Gui/GuiGraphValues.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
 
@@ -374,6 +376,8 @@ void GuiComponentPitchEnv::applyParamFile(const juce::File& file)
 {
 	if (!file.existsAsFile()) return;
 
+	CategoryLabel::LoadScope label(cat, file, pitchEnvFormat.name);
+
 	// 次回のダイアログ用にディレクトリを保存
 	ctx.audioProcessor.defaultPitchEnvParamDir = file.getParentDirectory().getFullPathName();
 
@@ -457,6 +461,7 @@ void GuiComponentPitchEnv::writeParamsFile(const juce::File& file)
 	writer.set("endLevelEnable", endLevelEnable.getToggleState());
 	writer.set("keep", keep.getToggleState());
 
+	CategoryLabel::write(cat, writer, file);
 	writer.writeTo(file);
 }
 

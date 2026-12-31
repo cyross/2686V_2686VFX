@@ -65,6 +65,14 @@ namespace Io
 	// 同じく、JSON でも YAML でも読める形で読む。読めなければ空を返す。
 	juce::var readValueFrom(const juce::File& file);
 
+	// プラグインが使うフォルダー。ドキュメントの下の 2686V で、無ければ作る。
+	// 設定・プリセットの索引・お気に入りなど、既定の置き場はすべてこの中。
+	juce::File pluginDirectory();
+
+	// テストが、使っている人のフォルダーを読み書きしないように差し替える置き場。
+	// 空なら差し替えない。
+	juce::File& pluginDirectoryForTests();
+
 	// 拡張子違いで同じ名前のファイルがあり得る置き場から、読むべきものを
 	// 選ぶ。両方あれば新しいほう。どちらも無ければ今の形の名前を返す。
 	juce::File resolveFile(const juce::File& directory, const juce::String& baseName);

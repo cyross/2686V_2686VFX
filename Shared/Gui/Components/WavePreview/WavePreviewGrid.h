@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "./WavePreview.h"
+#include "Shared/Core/Processor/NameLabelStore.h"
 
 // ============================================================================
 // 波形プレビューを並べて 1 つの区画へ描く
@@ -14,7 +15,7 @@
 // 中身は同じ描き方なので、1 つの部品へまとめて格子に並べる。
 //
 // 値は GuiWavePreview と同じく -1.0〜1.0 で受け取る。
-class GuiWavePreviewGrid : public juce::Component, public GuiBaseComponent
+class GuiWavePreviewGrid : public juce::Component, public GuiBaseComponent, public juce::TooltipClient, private juce::ChangeListener
 {
     std::vector<std::vector<float>> m_slots;
 
@@ -23,7 +24,7 @@ class GuiWavePreviewGrid : public juce::Component, public GuiBaseComponent
     std::vector<std::vector<float>> m_mins;
     std::vector<std::vector<float>> m_maxs;
 
-    juce::Colour m_lineColour = GuiColor::WavePreview::WaveMemory;
+    GuiColor::Ref m_lineColour = GuiColor::WavePreview::WaveMemory;
 
     int m_selected = -1;
 
@@ -31,11 +32,27 @@ class GuiWavePreviewGrid : public juce::Component, public GuiBaseComponent
     int m_active = -1;
 
     std::function<void(int)> m_onSlotClicked;
+
+    // スロットに付けた名前 (4.5.0)。入れてあれば「番号: ラベル」で出す
+    NameLabel::Group m_labels;
+
+    void changeListenerCallback(juce::ChangeBroadcaster*) override { repaint(); }
 public:
     GuiWavePreviewGrid(const GuiContext& context) : GuiBaseComponent(context)
     {
         setInterceptsMouseClicks(false, false);
     }
+
+    ~GuiWavePreviewGrid() override;
+
+    // 番号の横に識別用ラベル (4.5.0) を出す。変わればその場で追う
+    void useNameLabels(const NameLabel::Group& group);
+
+    // スロットの左上に出す字。収まらないぶんは描くときに省く
+    juce::String slotText(int slot) const;
+
+    // 名前の付いたスロットに乗せると、「番号: ラベル」を全部出す
+    juce::String getTooltip() override;
 
     // 1 行に並べる数。既定は値の帯と同じ 3。スロットが多いところ (WT+ の
     // WAVE MEMORY は 32 個) では縦に伸びすぎるので、setup で増やせるようにしてある。
@@ -44,7 +61,7 @@ public:
     // 1 つぶんの高さ。GuiWavePreview と同じ。
     static inline constexpr int cellHeight = GuiWavePreview::defaultHeight;
 
-    void setup(juce::Component& parent, juce::Colour lineColour, int slotCount, int columnCount = 3);
+    void setup(juce::Component& parent, GuiColor::Ref lineColour, int slotCount, int columnCount = 3);
 
     // 1 つぶんの波形を差し替える。空を渡すと「データ無し」になる。
     void setPoints(int slot, const std::vector<float>& points);

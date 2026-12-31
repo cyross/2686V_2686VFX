@@ -1,7 +1,7 @@
 # マニュアルがすでに使っている画像と、撮った画像の対応 (tools/screenshots_to_manual.py が読む)
 # マニュアル側のパス (リポジトリの根から)<TAB>撮った画像 (出力先からのパス。<プラグイン名>/…/<名前>.png)
 # 撮った画像が同じ中身で省かれていても、残したほうを辿って写す。
-# 写り方 (切り取る範囲) が今の画像と同じものだけを書く。
+# 3 列目に「x,y,幅,高さ」を書くと、その範囲だけを切り取る。「 + 」でつなぐと縦に並べて 1 枚にする。
 
 # プラグインの全体像
 docs/public/ui/plugin/2686V.png	2686V/2686V.png
@@ -9,10 +9,99 @@ docs/public/ui/plugin/2686VFX.png	2686VFX/2686VFX.png
 docs/public/ui/plugin/2686VLight.png	2686VLight/2686VLight.png
 docs/public/ui/plugin/86V.png	86V/86V.png
 docs/public/ui/plugin/26V.png	26V/26V.png
+docs/public/ui/plugin/OP24V.png	OP24V/OP24V.png
 docs/public/ui/plugin/OPLV.png	OPLV/OPLV.png
 docs/public/ui/plugin/OPMV.png	OPMV/OPMV.png
 docs/public/ui/plugin/OPNV.png	OPNV/OPNV.png
-docs/public/ui/plugin/OPZX7S.png	OPZX7S/OPZX7S.png
+docs/public/ui/plugin/OPZX7SV.png	OPZX7SV/OPZX7SV.png
 docs/public/ui/plugin/PCMV.png	PCMV/PCMV.png
 docs/public/ui/plugin/PULSEV.png	PULSEV/PULSEV.png
 docs/public/ui/plugin/WTV.png	WTV/WTV.png
+
+# チャンネルのタブと、ほかのタブを開いた画面全体
+docs/public/ui/channel/ch_adpcm.png	2686V/ADPCM/2686V_ADPCM_whole.png
+docs/public/ui/channel/ch_adpcm_86.png	86V/PCM/86V_PCM_whole.png
+docs/public/ui/channel/ch_adpcmp.png	2686V/ADPCM+/2686V_ADPCM+_whole.png
+docs/public/ui/channel/ch_beep.png	2686V/BEEP/2686V_BEEP_whole.png
+docs/public/ui/channel/ch_op24.png	OP24V/OP24/OP24V_OP24_whole.png
+docs/public/ui/channel/ch_opl.png	2686V/OPL/2686V_OPL_whole.png
+docs/public/ui/channel/ch_opl3.png	2686V/OPL3/2686V_OPL3_whole.png
+docs/public/ui/channel/ch_opm.png	2686V/OPM/2686V_OPM_whole.png
+docs/public/ui/channel/ch_opn.png	2686V/OPN/2686V_OPN_whole.png
+docs/public/ui/channel/ch_opna.png	2686V/OPNA/2686V_OPNA_whole.png
+docs/public/ui/channel/ch_opzx7s.png	2686V/OPZX7S/2686V_OPZX7S_whole.png
+docs/public/ui/channel/ch_rhythm.png	2686V/RHYTHM/2686V_RHYTHM_whole.png
+docs/public/ui/channel/ch_rhythm_86.png	86V/RHYTHM/86V_RHYTHM_whole.png
+docs/public/ui/channel/ch_ssg.png	2686V/SSG/2686V_SSG_whole.png
+docs/public/ui/channel/ch_wt.png	2686V/WT/2686V_WT_whole.png
+docs/public/ui/channel/ch_wt2.png	2686V/WT2/2686V_WT2_whole.png
+docs/public/ui/channel/ch_wtp.png	2686V/WT+/2686V_WT+_whole.png
+docs/public/ui/channel/tab_curve.png	2686V/ADV/2686V_ADV_whole.png
+docs/public/ui/channel/tab_preset.png	2686V/PRESET/2686V_PRESET_whole.png
+docs/public/ui/channel/tab_settings.png	2686V/SETTINGS/2686V_SETTINGS_whole.png
+
+# ABOUT の中身 (画面の中央を切り取る)
+docs/public/ui/about/2686V.png	2686V/ABOUT/2686V_ABOUT.png	444,40,492,660
+docs/public/ui/about/2686VFX.png	2686VFX/ABOUT/2686VFX_ABOUT.png	644,40,492,660
+docs/public/ui/about/2686VLight.png	2686VLight/ABOUT/2686VLight_ABOUT.png	444,40,492,660
+docs/public/ui/about/26V.png	26V/ABOUT/26V_ABOUT.png	444,40,492,660
+docs/public/ui/about/86V.png	86V/ABOUT/86V_ABOUT.png	444,40,492,660
+docs/public/ui/about/OP24V.png	OP24V/ABOUT/OP24V_ABOUT.png	444,40,492,660
+docs/public/ui/about/OPLV.png	OPLV/ABOUT/OPLV_ABOUT.png	444,40,492,660
+docs/public/ui/about/OPMV.png	OPMV/ABOUT/OPMV_ABOUT.png	444,40,492,660
+docs/public/ui/about/OPNV.png	OPNV/ABOUT/OPNV_ABOUT.png	444,40,492,660
+docs/public/ui/about/OPZX7SV.png	OPZX7SV/ABOUT/OPZX7SV_ABOUT.png	444,40,492,660
+docs/public/ui/about/PCMV.png	PCMV/ABOUT/PCMV_ABOUT.png	444,40,492,660
+docs/public/ui/about/PULSEV.png	PULSEV/ABOUT/PULSEV_ABOUT.png	444,40,492,660
+docs/public/ui/about/WTV.png	WTV/ABOUT/WTV_ABOUT.png	444,40,492,660
+
+# FX の効果
+docs/public/ui/fx/fx_3beq.png	Common/FX/エフェクト/3バンドイコライザー/Common_FX_エフェクト_3バンドイコライザー_open_enabled.png
+docs/public/ui/fx/fx_filter.png	Common/FX/エフェクト/フィルター/Common_FX_エフェクト_フィルター_open_enabled.png
+docs/public/ui/fx/fx_delay.png	Common/FX/エフェクト/ディレイ/Common_FX_エフェクト_ディレイ_open_enabled.png
+docs/public/ui/fx/fx_reverb.png	Common/FX/エフェクト/リバーブ/Common_FX_エフェクト_リバーブ_open_enabled.png
+docs/public/ui/fx/fx_tremollo.png	Common/FX/エフェクト/トレモロ/Common_FX_エフェクト_トレモロ_open_enabled.png
+docs/public/ui/fx/fx_vibrato.png	Common/FX/エフェクト/ビブラート/Common_FX_エフェクト_ビブラート_open_enabled.png
+docs/public/ui/fx/fx_mbc.png	Common/FX/エフェクト/ビットクラッシャー/Common_FX_エフェクト_ビットクラッシャー_open_enabled.png
+docs/public/ui/fx/fx_sfc_echo.png	Common/FX/エフェクト/SFCエコー/Common_FX_エフェクト_SFCエコー_open_enabled.png
+docs/public/ui/fx/fx_pcmbc.png	2686VFX/FX/エフェクト/PCMビットクラッシャー/2686VFX_FX_エフェクト_PCMビットクラッシャー_open_enabled.png
+
+# 2686VFX の変調の区分 (SHOW / HIDE で隠れているところもすべて出したもの)
+docs/public/ui/fx/fx_amp_env.png	2686VFX/FX/AMP-ENV/AMP-ENV/2686VFX_FX_AMP-ENV_AMP-ENV_open_enabled.png
+docs/public/ui/fx/fx_ssg_hw_amp_env.png	2686VFX/FX/SSG-HW-AMP-ENV/SSG-HW-AMP-ENV/2686VFX_FX_SSG-HW-AMP-ENV_SSG-HW-AMP-ENV_open_enabled_shown.png
+docs/public/ui/fx/fx_ssg_sw_amp_env_256.png	2686VFX/FX/SSG-SW-AMP-ENV[256]/SSG-SW-AMP-ENV[256]/2686VFX_FX_SSG-SW-AMP-ENV[256]_SSG-SW-AMP-ENV[256]_open_enabled_shown.png
+docs/public/ui/fx/fx_tap_amp_sequencer.png	2686VFX/FX/AMP-SEQUENCER/TAP-AMP-SEQUENCER/2686VFX_FX_AMP-SEQUENCER_TAP-AMP-SEQUENCER_open_enabled_shown.png
+docs/public/ui/fx/fx_wt_amp_mod.png	2686VFX/FX/WT-AMP-MOD/WT-AMP-MOD/2686VFX_FX_WT-AMP-MOD_WT-AMP-MOD_open_enabled_shown.png + 2686VFX/FX/WT-AMP-MOD/FDS-AMP-TABLE/2686VFX_FX_WT-AMP-MOD_FDS-AMP-TABLE_open.png
+docs/public/ui/fx/fx_pitch_env.png	2686VFX/FX/PITCH-ENV/PITCH-ENV/2686VFX_FX_PITCH-ENV_PITCH-ENV_open_enabled.png
+docs/public/ui/fx/fx_ssg_sw_pitch_env_256.png	2686VFX/FX/SSG-SW-PITCH-ENV[256]/SSG-SW-PITCH-ENV[256]/2686VFX_FX_SSG-SW-PITCH-ENV[256]_SSG-SW-PITCH-ENV[256]_open_enabled_shown.png
+docs/public/ui/fx/fx_tap_pitch_sequencer.png	2686VFX/FX/PITCH-SEQUENCER/TAP-PITCH-SEQUENCER/2686VFX_FX_PITCH-SEQUENCER_TAP-PITCH-SEQUENCER_open_enabled_shown.png
+docs/public/ui/fx/fx_wt_pitch_mod.png	2686VFX/FX/WT-PITCH-MOD/WT-PITCH-MOD/2686VFX_FX_WT-PITCH-MOD_WT-PITCH-MOD_open_enabled_shown.png + 2686VFX/FX/WT-PITCH-MOD/FDS-PITCH-TABLE/2686VFX_FX_WT-PITCH-MOD_FDS-PITCH-TABLE_open.png
+docs/public/ui/fx/fx_lfo.png	2686VFX/FX/LFO/LFO/2686VFX_FX_LFO_LFO_open_shown.png
+docs/public/ui/fx/fx_mul_det.png	2686VFX/FX/MUL・DET/MUL-DET/2686VFX_FX_MUL・DET_MUL-DET_open.png
+docs/public/ui/fx/fx_unison_harmony.png	2686VFX/FX/UNISON・HARMONY/UNISON-HARMONY/2686VFX_FX_UNISON・HARMONY_UNISON-HARMONY_open_shown.png
+docs/public/ui/fx/fx_order.png	2686VFX/FX/メイン/2686VFX_FX_メイン.png	0,268,281,210
+docs/public/ui/fx/fx_single_key_assign.png	2686VFX/FX/キーアサイン/2686VFX_FX_キーアサイン_enabled.png
+docs/public/ui/fx/fx_key_assign.png	2686VFX/FX/2686VFX_FX_key-assign-custom.png	29,519,265,290
+
+# 画面の部品
+docs/public/ui/parts/tab_area.png	2686V/OPNA/2686V_OPNA_whole.png	0,31,1780,889
+docs/public/ui/parts/tabs.png	2686V/2686V.png	0,0,1326,30
+docs/public/ui/parts/buttons.png	2686V/2686V.png	1400,0,380,31
+docs/public/ui/parts/preview_buttons.png	2686V/2686V.png	0,887,182,27
+docs/public/ui/parts/on_off.png	Common/FX/エフェクト/トレモロ/Common_FX_エフェクト_トレモロ_open_enabled.png + Common/FX/エフェクト/トレモロ/Common_FX_エフェクト_トレモロ_open_disabled.png	4,22,150,22
+docs/public/ui/parts/lamp_buttons.png	2686V/WT/2686V_WT_whole.png	10,246,292,20
+docs/public/ui/parts/text_buttons.png	2686V/OPNA/MASK-MML/EDIT/2686V_OPNA_MASK-MML_EDIT_open.png
+docs/public/ui/parts/file_labels.png	2686VFX/FX/メイン/2686VFX_FX_メイン.png	0,0,281,130
+docs/public/ui/parts/settings.png	2686V/SETTINGS/2686V_SETTINGS.png	0,35,1380,386
+docs/public/ui/parts/fx_pane.png	Common/FX/Common_FX.png	0,0,400,268
+docs/public/ui/parts/midi.png	2686V/OPL/OPLチャンネル設定/MIDI/2686V_OPL_OPLチャンネル設定_MIDI_open.png
+docs/public/ui/parts/major_category.png	2686V/SSG/SSGチャンネル設定/OPTIONAL/2686V_SSG_SSGチャンネル設定_OPTIONAL_closed_enabled.png + 2686V/SSG/SSGチャンネル設定/[[AMP-ENV]]/2686V_SSG_SSGチャンネル設定_[[AMP-ENV]]_open.png + 2686V/SSG/SSGチャンネル設定/[[PITCH-ENV]]/2686V_SSG_SSGチャンネル設定_[[PITCH-ENV]]_closed.png + 2686V/SSG/SSGチャンネル設定/[[PARAM-ENV]]/2686V_SSG_SSGチャンネル設定_[[PARAM-ENV]]_closed.png + 2686V/SSG/SSGチャンネル設定/[[TAP-SEQUENCER]]/2686V_SSG_SSGチャンネル設定_[[TAP-SEQUENCER]]_closed.png + 2686V/SSG/SSGチャンネル設定/LFO/2686V_SSG_SSGチャンネル設定_LFO_closed.png
+docs/public/ui/parts/alg_matrix_edit.png	2686V/OPZX7S/2686V_OPZX7S_Mode-1-アルゴリズムマトリックス_編集.png	618,299,544,322
+docs/public/ui/parts/wave_preview.png	2686V/2686V_preview-silent.png	1780,0,248,722
+docs/public/ui/parts/mini_player_view.png	2686V/MiniPlayer/2686V_MiniPlayer.png
+docs/public/ui/parts/minimum_view.png	2686V/Minimum/2686V_Minimum.png
+docs/public/ui/parts/stage_2d.png	2686V/Stage/2686V_Stage_2D-(振幅).png	0,0,1100,611
+docs/public/ui/parts/stage_scope_freq.png	2686V/Stage/2686V_Stage_3D-オシロ-(周波数).png	0,0,1100,611
+docs/public/ui/parts/stage_waterfall.png	2686V/Stage/2686V_Stage_ウォーターフォール.png	0,0,1100,611
+docs/public/ui/parts/wave3d_scope.png	2686V/Wave3D/cycles/2686V_Wave3D_cycles_sounding.png
+docs/public/ui/parts/wave3d_waterfall.png	2686V/Wave3D/waterfall/2686V_Wave3D_waterfall_sounding.png

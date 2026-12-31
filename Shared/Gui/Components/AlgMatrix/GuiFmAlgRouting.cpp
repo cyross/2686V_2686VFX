@@ -254,14 +254,13 @@ int GuiFmAlgGraph::contentHeight(const FmAlgState& s)
     return (int)std::ceil(AlgGraphSize::bottomSpace + AlgGraphSize::topSpace + maxDepth * AlgGraphSize::yStep);
 }
 
-void GuiFmAlgGraph::paint(juce::Graphics& g) {
+GuiFmAlgGraph::Layout GuiFmAlgGraph::computeLayout() const {
     namespace S = AlgGraphSize;
 
-    g.fillAll(GuiColor::AlgRouting::GraphBg);
-
     // OP24 の 24 オペレーターまで入る大きさにしておく (4.5.0)
-    std::array<juce::Point<float>, FmAlgState::maxOps> pos;
-    std::array<int, FmAlgState::maxOps> depths;
+    Layout layout;
+    auto& pos = layout.pos;
+    auto& depths = layout.depths;
     computeDepths(state, depths);
 
     // 4. 深さごとにノードを振り分け
@@ -358,6 +357,47 @@ void GuiFmAlgGraph::paint(juce::Graphics& g) {
             }
         }
     }
+
+    layout.yStep = yStep;
+
+    return layout;
+}
+
+int GuiFmAlgGraph::opAt(juce::Point<float> at) const {
+    // 箱は小さいので、線の太さぶん外側まで拾う
+    constexpr float reach = AlgGraphSize::opHalf + 1.5f;
+
+    const auto layout = computeLayout();
+
+    // 重なったときは、あとから描いた (上に見えている) 方
+    for (int i = state.numOps - 1; i >= 0; --i) {
+        if (layout.depths[(size_t)i] == -1) continue;
+
+        const auto d = at - layout.pos[(size_t)i];
+
+        if (std::abs(d.x) <= reach && std::abs(d.y) <= reach) return i;
+    }
+
+    return -1;
+}
+
+juce::String GuiFmAlgGraph::tooltipAt(juce::Point<float> at) const {
+    const int op = opAt(at);
+
+    if (op < 0) return {};
+
+    return opTip ? opTip(op) : juce::String(op + 1);
+}
+
+void GuiFmAlgGraph::paint(juce::Graphics& g) {
+    namespace S = AlgGraphSize;
+
+    g.fillAll(GuiColor::AlgRouting::GraphBg);
+
+    const auto layout = computeLayout();
+    const auto& pos = layout.pos;
+    const auto& depths = layout.depths;
+    const float yStep = layout.yStep;
 
     // 6. 線の描画
     g.setColour(modColor());
@@ -472,7 +512,7 @@ GuiFmAlgMatrix::GuiFmAlgMatrix(const GuiContext& context, int ops)
     for (auto* sw : { &routingSw, &feedbackSw })
     {
         sw->setup({ .parent = *this, .title = (sw == &routingSw) ? "ROUTING" : "FEEDBACK",
-            .font = juce::Font(juce::FontOptions(11.0f)) });
+            .font = juce::Font(juce::FontOptions(11.0f)), .isRadio = true });
         sw->setRadioGroupId(1, juce::dontSendNotification);
         sw->onClick = [this] { repaint(); };
     }
@@ -658,19 +698,45 @@ void GuiFmAlgMatrix::updateValidity() {
     if (onMatrixChanged) onMatrixChanged(getState());
 }
 
-void GuiFmAlgMatrix::mouseDown(const juce::MouseEvent& e) {
-    const auto pos = e.getPosition();
+std::optional<GuiFmAlgMatrix::Cell> GuiFmAlgMatrix::cellAt(juce::Point<int> pos) const {
     const int chkStartX = gridX + rectRadius + opLabelW;
 
-    if (pos.getX() < chkStartX) return;
-    if (pos.getY() < gridChkStartY || pos.getY() >= gridChkStartY + cellH * numOps) return;
+    if (pos.getX() < chkStartX) return std::nullopt;
+    if (pos.getY() < gridChkStartY || pos.getY() >= gridChkStartY + cellH * numOps) return std::nullopt;
 
     // 横位置からどのオペレータの列かを出す
     const int src = (pos.getX() - chkStartX) / cellW;
 
-    if (src < 0 || src >= numOps) return;
+    if (src >= numOps) return std::nullopt;
 
-    const int row = (pos.getY() - gridChkStartY) / cellH;
+    return Cell{ src, (pos.getY() - gridChkStartY) / cellH };
+}
+
+juce::String GuiFmAlgMatrix::tooltipAt(juce::Point<int> at) const {
+    const auto cell = cellAt(at);
+
+    if (!cell.has_value()) return {};
+
+    auto name = [this](int op) { return opTip ? opTip(op) : juce::String(op + 1); };
+
+    // 一番下の行は「出力へ出すか」
+    if (!isFeedbackShown() && cell->row == numOps - 1) return name(cell->src) + " -> OUT";
+
+    const int dest = isFeedbackShown() ? cell->row : cell->row + 1;
+
+    // チェックボックスの無いマス
+    if (isFeedbackShown() ? cell->src < dest : cell->src >= dest) return {};
+
+    return name(cell->src) + " -> " + name(dest);
+}
+
+void GuiFmAlgMatrix::mouseDown(const juce::MouseEvent& e) {
+    const auto cell = cellAt(e.getPosition());
+
+    if (!cell.has_value()) return;
+
+    const int src = cell->src;
+    const int row = cell->row;
 
     // フィードバックの升目
     if (isFeedbackShown()) {

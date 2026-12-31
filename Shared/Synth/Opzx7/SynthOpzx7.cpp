@@ -328,6 +328,13 @@ void Opzx7Core::setParameters(const SynthCoreParams& params) {
     m_operators[7].m_pitchResetOnLegato = params.pitchResetOnLegato;
     m_opMask[7] = chipParams.op[7].mask;
 
+    // オペレーター単位のステレオ化 (4.5.0)
+    m_stereo.setEnable(chipParams.opStereo);
+
+    if (m_stereo.enable) {
+        for (size_t i = 0; i < (size_t)Opzx7PrValue::ops; ++i) m_stereo.setOp(i, chipParams.op[i].stereo, m_targetRate);
+    }
+
     // アルゴリズムに基づくルーティングのキャッシュを更新
     updateRoutingCache();
 
@@ -371,12 +378,14 @@ void Opzx7Core::noteOn(float freq, float velocity, int midiNote, bool isLegato) 
     m_lfoPhase = 0.0;
     m_rateAccumulator = 0.0;
     m_interp.reset();
+    m_interpR.reset();
  
     m_lfo.noteOn();
     m_ssgHwEnv.noteOn();
     m_ssgHwPEnv.noteOn();
 
     if (!isLegato) {
+        m_stereo.reset();
         m_wtMod.reset();
         m_wtAmpMod.reset();
 
@@ -461,7 +470,18 @@ void Opzx7Core::setModulationWheel(int wheelValue)
     m_wtAmpMod.setModWheel((float)wheelValue / 127.0f);
 }
 
-float Opzx7Core::getSample() {
+float Opzx7Core::getSample()
+{
+    float l = 0.0f;
+    float r = 0.0f;
+
+    renderFrame(l, r);
+
+    return m_stereo.enable ? (l + r) * 0.5f : l;
+}
+
+void Opzx7Core::renderFrame(float& outL, float& outR)
+{
     // ALG ENV。鍵ごとに 1 サンプル進め、段の ALG が変わったら繋ぎ方を組み直す
     if (m_algEnvEnable) {
         m_algEnv.updateTargetSampleRate(m_hostSampleRate);
@@ -507,19 +527,22 @@ float Opzx7Core::getSample() {
         currentOut[6] = 0.0f;
         currentOut[7] = 0.0f;
 
+        // finalOut は左。右 (finalR) は OP STEREO が入っているときだけ使う
         float finalOut = 0.0f;
+        float finalR = 0.0f;
 
         // =================================================================
         // オペレータの評価 (OP1からの正順で計算)
         // テンプレートを用いたループ展開 (Loop Unrolling) によりさらに高速化
         // =================================================================
-        processAllOperators(std::make_index_sequence<Opzx7PrValue::ops>{}, currentOut, finalOut);
+        processAllOperators(std::make_index_sequence<Opzx7PrValue::ops>{}, currentOut, finalOut, finalR);
 
         // 生成中の波形の窓 (4.4.0)。オペレーターごとの音と、足しただけの音を写す
         if (m_probe != nullptr) {
             for (int i = 0; i < Opzx7PrValue::ops; ++i) m_probeOps[(size_t)i] = currentOut[i];
 
             m_probeRaw = finalOut * 2.0f;
+            m_probeRawR = finalR * 2.0f;
         }
 
         // =================================================================
@@ -536,16 +559,22 @@ float Opzx7Core::getSample() {
         m_history1[6] = currentOut[6];
         m_history1[7] = currentOut[7];
 
+        // 包絡は 1 サンプルに 1 回だけ進め、同じ倍率を左右へ掛ける
+        auto applyGain = [&](float gain) {
+            finalOut *= gain;
+            finalR *= gain;
+        };
+
         // SSGハードウェアエンベロープ(SsgHwEnv)処理
-        finalOut *= m_ssgHwEnv.process();
+        applyGain(m_ssgHwEnv.process());
 
         // WT AMP MOD。速さは搬送波との比なので、ノートの位相増分を渡す。
-        finalOut *= m_wtAmpMod.process(notePhaseDelta);
+        applyGain(m_wtAmpMod.process(notePhaseDelta));
 
         // チップ全体の AMP ENV 処理
         if (!m_ampEnvG.isBypass()) {
             m_ampEnvGLevel = m_ampEnvG.process(m_ampEnvGLevel);
-            finalOut *= m_ampEnvGLevel;
+            applyGain(m_ampEnvGLevel);
         }
         else {
             if (m_ampEnvG.isRelease()) m_ampEnvG.bypassedReleasedProcess();
@@ -553,19 +582,20 @@ float Opzx7Core::getSample() {
 
         // SSGソフトウェアエンベロープ(SsgSwEnv256)処理
         if (!m_ssgSwEnv256g.isBypass()) {
-            finalOut *= m_ssgSwEnv256g.process();
+            applyGain(m_ssgSwEnv256g.process());
         }
         else {
             if (m_ssgSwEnv256g.isRelease()) m_ssgSwEnv256g.bypassedReleasedProcess();
         }
 
-        finalOut *= 2.0f; // ゲイン補正
+        applyGain(2.0f); // ゲイン補正
 
         // 量子化 (BIT)。Raw のときは quantizeSample が素通しする
         finalOut = quantizeSample(finalOut, m_quantizeSteps);
 
         m_lastSample = finalOut;
         m_interp.push(m_lastSample);
+        m_interpR.push(m_stereo.enable ? quantizeSample(finalR, m_quantizeSteps) : m_lastSample);
     }
 
     // m_rateAccumulator は直近に生成したサンプルからの進み具合を
@@ -573,7 +603,8 @@ float Opzx7Core::getSample() {
     // prev→last を補間する形なので、出力はソース 1 サンプル分だけ遅れる。
     float fraction = (float)m_rateAccumulator;
 
-    return m_interp.read(m_interpMode, fraction) * m_level;
+    outL = m_interp.read(m_interpMode, fraction) * m_level;
+    outR = m_stereo.enable ? m_interpR.read(m_interpMode, fraction) * m_level : outL;
 }
 
 void Opzx7Core::setPcmBuffer(int opIndex, std::vector<float>* pcmData)
@@ -599,19 +630,28 @@ void Opzx7Core::setWt2Buffer(int opIndex, std::vector<float>* wtData)
 
 void Opzx7Core::renderNextBlock(float* outR, float* outL, int startSample, int sampleIdx, bool& isActive)
 {
-    float sample = getSample();
+    float sampleL = 0.0f;
+    float sampleR = 0.0f;
 
-    probeWrite(sample);
+    renderFrame(sampleL, sampleR);
+
+    // OP STEREO が入っているときだけ、左右を別に写す
+    if (m_stereo.enable) probeWriteStereo(sampleL, sampleR);
+    else probeWrite(sampleL);
 
     // ユニゾン・ハーモニー向けに変更
     float basePanL = m_panpot_l_rate;
     float basePanR = m_panpot_r_rate;
 
     m_unison.applyPan(basePanL, basePanR);
-    sample *= m_unison.getGainComp();
 
-    outL[startSample + sampleIdx] += sample * basePanL;
-    outR[startSample + sampleIdx] += sample * basePanR;
+    const float gainComp = m_unison.getGainComp();
+
+    sampleL *= gainComp;
+    sampleR *= gainComp;
+
+    outL[startSample + sampleIdx] += sampleL * basePanL;
+    outR[startSample + sampleIdx] += sampleR * basePanR;
 
     isActive = isPlaying() || m_probeHold;
 }
@@ -724,7 +764,7 @@ void Opzx7Core::applyRoutingToCache(const AlgRouting& r)
 }
 
 template<size_t I>
-inline void Opzx7Core::processSingleOperator(float* currentOut, float& finalOut)
+inline void Opzx7Core::processSingleOperator(float* currentOut, float& finalOut, float& finalR)
 {
     // 出力へ届かないオペレーターは回さない (4.5.0)。届く OP はどれもこの OP を読まないので、
     // 音は変わらない
@@ -760,7 +800,13 @@ inline void Opzx7Core::processSingleOperator(float* currentOut, float& finalOut)
     if (m_opMask[I]) currentOut[I] = 0.0f;
 
     // 4. そのまま FinalOutput へ加算
-    finalOut += currentOut[I] * routing.outLevel;
+    if (!m_stereo.enable) {
+        finalOut += currentOut[I] * routing.outLevel;
+        return;
+    }
+
+    // オペレーター単位のステレオ化 (4.5.0)。変調は currentOut を読むので、ここで位置を付けても変わらない
+    if (routing.outLevel > 0.0f) m_stereo.add(I, currentOut[I] * routing.outLevel, finalOut, finalR);
 }
 
 // グローバル LFO の倍率。以前は 8 つのオペレーターがそれぞれ同じ式で解いていた (4.5.0)

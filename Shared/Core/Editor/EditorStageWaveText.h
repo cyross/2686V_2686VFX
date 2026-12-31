@@ -11,15 +11,21 @@ namespace EditorGuiText
 {
 	namespace StageWave
 	{
+		// 別の窓のタイトル
 		static inline const I18n::Text windowTitle{ u8"生成過程プレビュー", u8"Build process preview" };
+
+		// エディタの、窓を開くボタンを並べた枠の見出し (3D 波形表示のボタンも並ぶ)
+		static inline const I18n::Text panelTitle{ u8"各種プレビュー表示", u8"Process preview" };
 
 		// エディタに置く、窓を開くボタン
 		static inline const I18n::Text open{ u8"生成過程をプレビュー", u8"Preview build process" };
-		static inline const I18n::Text close{ u8"生成過程のプレビューを閉じる", u8"Close build process preview" };
+		static inline const I18n::Text closeAll{ u8"生成過程プレビュー全閉", u8"Close all previews" };
 		// MIDI ランプの右に置いた写しのボタン (4.5.0)
 		static inline const I18n::Text openShort{ u8"過程", u8"Stages" };
+		static inline const I18n::Text closeAllShort{ u8"全閉", u8"Close" };
+		static inline const I18n::Text closeAllTooltip{ u8"開いている生成過程プレビューの窓を、すべて閉じます。", u8"Closes every open build process preview window." };
 
-		static inline const I18n::Text openTooltip{ u8"音源の中で波形がどう作られていくかを、段ごとに別の窓で見せます。Ctrl+M で開いて作ります。", u8"Shows, in a separate window, how the waveform is built inside the sound source, stage by stage. Ctrl+M opens it and builds." };
+		static inline const I18n::Text openTooltip{ u8"音源の中で波形がどう作られていくかを、段ごとに別の窓で見せます。押すたびに窓が増え、「描画」は窓ごとに選べます。Ctrl+M で開いて作ります。", u8"Shows, in a separate window, how the waveform is built inside the sound source, stage by stage. Every press opens another window, and each window has its own Draw setting. Ctrl+M opens it and builds." };
 
 		static inline const I18n::Text generate{ u8"生成", u8"Generate" };
 		static inline const I18n::Text regenerate{ u8"再生成", u8"Regenerate" };

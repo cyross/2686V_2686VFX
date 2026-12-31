@@ -29,15 +29,11 @@ file(GLOB_RECURSE ALL_SOURCES CONFIGURE_DEPENDS
 )
 
 set(CONST_FILES
-    "Source/Core/Const/ConstMmlKeys.h"
-    "Source/Core/Const/ConstMmlValues.h"
 )
 
 set(SYNTH_FILES
     "Source/Core/Synth/SynthMode.h"
     "Source/Core/Synth/SynthParams.h"
-    "Source/Core/Synth/SynthVoice.h"
-    "Source/Core/Synth/SynthVoice.cpp"
 )
 
 
@@ -58,8 +54,6 @@ set(PROCESSOR_FILES
 )
 
 set(EDITOR_FILES
-    "Source/Core/Editor/EditorGuiText.h"
-    "Source/Core/Editor/EditorGuiValues.h"
     "Source/Core/Editor/PluginEditor.h"
     "Source/Core/Editor/PluginEditor.cpp"
 )
@@ -99,7 +93,7 @@ set(FX_PROCESSOR_FILES
 
 
 set(FX_GUI_FILES
-    "Source/Gui/Fx/GuiFxText.h"
+    "Source/Gui/Fx/GuiFxModText.h"
     "Source/Gui/Fx/GuiFxValues.h"
     "Source/Gui/Fx/GuiFx.h"
     "Source/Gui/Fx/GuiFx.cpp"
@@ -111,8 +105,6 @@ set(FX_GUI_FILES
 set(SETTINGS_GUI_FILES
     "Source/Gui/Settings/GuiSettingsHelpers.h"
     "Source/Gui/Settings/GuiSettingsHelpers.cpp"
-    "Source/Gui/Settings/GuiSettingsText.h"
-    "Source/Gui/Settings/GuiSettingsValues.h"
     "Source/Gui/Settings/SettingsKeys.h"
     "Source/Gui/Settings/SettingsValues.h"
     "Source/Gui/Settings/GuiSettings.h"
@@ -122,15 +114,9 @@ set(SETTINGS_GUI_FILES
 set(COLORS_GUI_FILES
     "Source/Gui/Colors/GuiColors.h"
     "Source/Gui/Colors/GuiColors.cpp"
-    "Source/Gui/Colors/GuiColorsText.h"
-    "Source/Gui/Colors/GuiColorsValues.h"
-    "Source/Gui/Colors/RetroPalette.h"
-    "Source/Gui/Colors/RetroPalette.cpp"
 )
 
 set(ABOUT_GUI_FILES
-    "Source/Gui/About/GuiAboutText.h"
-    "Source/Gui/About/GuiAboutValues.h"
     "Source/Gui/About/GuiAbout.h"
     "Source/Gui/About/GuiAbout.cpp"
 )
@@ -177,6 +163,10 @@ source_group("2686VFX\\Gui\\Pane\\Fx" FILES ${FX_GUI_FILES})
 source_group("2686VFX\\Gui\\Dialog\\Settings" FILES ${SETTINGS_GUI_FILES})
 source_group("2686VFX\\Gui\\Dialog\\About" FILES ${ABOUT_GUI_FILES})
 source_group("2686VFX\\Gui\\Tab\\Colors" FILES ${COLORS_GUI_FILES})
+
+set(CY_VST3_CATEGORIES Fx Modulation)
+
+set(CY_PLUGIN_GROUP Fx)
 
 # 音源ではなく、入力された音を加工するエフェクト。
 # MIDI は受け取る。鍵盤の押し離しでエンベロープや LFO を動かすため。

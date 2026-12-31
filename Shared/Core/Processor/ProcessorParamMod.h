@@ -227,6 +227,11 @@ namespace ParamModCatalog
 			};
 			detail::addMods(x.op);
 
+			// オペレーター単位のステレオ化 (4.5.0)。番号をずらさないよう後ろへ足す
+			x.op.push_back({ CPK::Fm::stereoPan, "STEREO PAN" });
+			x.op.push_back({ CPK::Fm::stereoDepth, "STEREO DEPTH" });
+			x.op.push_back({ CPK::Fm::stereoWidth, "STEREO WIDTH" });
+
 			return x;
 		}();
 

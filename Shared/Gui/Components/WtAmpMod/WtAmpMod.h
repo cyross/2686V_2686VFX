@@ -20,6 +20,7 @@
 #include "../WtMod/WtMod.h"
 #include "../NudgeSlider/NudgeSliderFloat.h"
 #include "../NudgeButtons/NudgeButtons.h"
+#include "../NameLabel/NameLabel.h"
 
 // ==========================================================
 // WT AMP MOD
@@ -63,6 +64,10 @@ class GuiComponentWtAmpMod : public GuiBase {
     GuiTextButton slotWt2Btn;
     GuiTextButton slotClearBtn;
     GuiLabel slotFileNameLabel;
+
+    // 波形に付ける名前 (4.5.0)。SLOT と TARGET のそれぞれの下に置く
+    GuiNameLabelEdit waveSlotName;
+    GuiNameLabelEdit slotTargetName;
     GuiWavePreviewGrid slotPreviews;
 
     // 選んでいる Shape の変調のかかり方を見せるプレビュー
@@ -156,6 +161,8 @@ public:
         slotWt2Btn(context),
         slotClearBtn(context),
         slotFileNameLabel(context),
+        waveSlotName(context),
+        slotTargetName(context),
         slotPreviews(context),
         modPreview(context),
         waveHold(context),
@@ -173,7 +180,7 @@ public:
     // categoryBg は見出しの背景色。実機由来ではなくこちらの追加分なので、
     // 既定はソフトウェア区分の色を使う。
     void setupComponent(juce::Component& parent, const juce::String& code, int& tabOrder,
-        juce::Colour categoryBg = GuiColor::Category::SwAmpBg);
+        GuiColor::Ref categoryBg = GuiColor::Category::SwAmpBg);
     // 束縛先を丸ごと差し替える。TARGET で指し先を切り替えるときに使う。
     void rebind(const juce::String& code);
 

@@ -1,4 +1,6 @@
 ﻿#include "./LfoOp24.h"
+
+#include "../FileLabel/FileLabel.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -434,6 +436,8 @@ void GuiComponentLfoOp24::applyParamsFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(cat, file, opzx7LfoFormat.name);
+
     // 次回のダイアログ用にディレクトリを保存
     ctx.audioProcessor.defaultLfoParamDir = file.getParentDirectory().getFullPathName();
 
@@ -531,6 +535,7 @@ void GuiComponentLfoOp24::writeParamsFile(const juce::File& file)
     pmWaveHold.writeParams(pmHoldW);
     amWaveHold.writeParams(amHoldW);
 
+    CategoryLabel::write(cat, writer, file);
     writer.writeTo(file);
 }
 

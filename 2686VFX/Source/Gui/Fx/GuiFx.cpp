@@ -1,5 +1,7 @@
 ﻿#include "Shared/Core/Gui/GuiI18n.h"
-#include "../../Core/Editor/EditorGuiValues.h"
+
+#include "Shared/Core/Io/IoFxOrder.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "../../Processor/Mod/ProcessorModKeys.h"
 #include <algorithm>
 #include "./GuiFx.h"
@@ -60,6 +62,8 @@ std::vector<SelectItem>& GuiFx::getPcmBitItems() {
 GuiFx::GuiFx(const GuiContext& context) :
     GuiBase(context),
     mainGroup(context),
+    effectLabel(context, GuiColor::EffectLabel::Bg),
+    fxOrderLabel(context, GuiColor::FxOrderLabel::Bg),
     modSwitchSeparator(context),
     envBypassToggle(context),
     lfoBypassToggle(context),
@@ -225,13 +229,20 @@ void GuiFx::setup()
     const juce::String code = FxPrKey::prefix;
     int tabOrder = 1;
     // 枠の地色は系統ごとに分ける。実体は GuiColor にあり、SETTINGS から差し替えられる。
-    const juce::Colour groupBgColour = GuiColor::FxGroup::Fx;
-    const juce::Colour modBgColour = GuiColor::FxGroup::Mod;
-    const juce::Colour lfoBgColour = GuiColor::FxGroup::Lfo;
-    const juce::Colour otherBgColour = GuiColor::FxGroup::Other;
+    const GuiColor::Ref groupBgColour = GuiColor::FxGroup::Fx;
+    const GuiColor::Ref modBgColour = GuiColor::FxGroup::Mod;
+    const GuiColor::Ref lfoBgColour = GuiColor::FxGroup::Lfo;
+    const GuiColor::Ref otherBgColour = GuiColor::FxGroup::Other;
 
     // MainGroup
     mainGroup.setup(*this, FxGuiText::Group::mainGroup);
+
+    // ファイルの名前を持つラベル (4.5.0)
+    addAndMakeVisible(effectLabel);
+    effectLabel.setup(NameLabel::effect(), I18n::pick(u8"エフェクトラベル", u8"Effect label"), tabOrder);
+    addAndMakeVisible(fxOrderLabel);
+    fxOrderLabel.setup(NameLabel::fxOrder(), I18n::pick(u8"FX 順番ラベル", u8"FX order label"), tabOrder);
+
 
     // 出力へ掛ける変調。音源ではチャンネルごとに持っていたものを、
     // ここでは出力に対して 1 組だけ持つ。
@@ -473,7 +484,9 @@ void GuiFx::setup()
     fxGroup.setup(*this, FxGuiText::Group::effectGroup);
     fxGroup.setBackgroundColor(groupBgColour);
 
-    fxFirstChild = getNumChildComponents();
+    // ここまでに作った部品の控え。番号で覚えると、区分の板が背面 (先頭) へ
+    // 回るたびにずれて、メインの部品を巻き込んでしまう
+    const juce::Array<juce::Component*> beforeEffects = getChildren();
 
     // Filter Group
     filterCat.setupFxCategory({ .parent = *this, .title = FxGuiText::Group::fxFilter, .detailVisible = false, .enableChangeDetailVisible = true });
@@ -959,7 +972,12 @@ void GuiFx::setup()
     // RATE は通しているときだけ効く
     nrRateBypassToggle.watchToggle([this] { updateNrEnabled(); });
 
-    fxEndChild = getNumChildComponents();
+    // 効果の部品 = 控えに無いもの。区分の板も入る。並びはいまの重なりのまま
+    juce::Array<juce::Component*> fxChildren;
+
+    for (auto* child : getChildren()) {
+        if (!beforeEffects.contains(child)) fxChildren.add(child);
+    }
 
     // 変調の中身は最初から開いておく。FX タブでは 1 枠が小さく、
     // たたまれていると何が入っているのか分からないため。
@@ -996,18 +1014,15 @@ void GuiFx::setup()
 
     // 効果の部品を「エフェクト」の枠の中身へ移す (4.5.0)。見えているかどうかは
     // そのまま (区分の板は隠れたまま移す)。並びも保つので、板は部品の後ろに残る
-    {
-        juce::Array<juce::Component*> fxChildren;
-
-        for (int i = fxFirstChild; i < fxEndChild; ++i) fxChildren.add(getChildComponent(i));
-
-        for (auto* child : fxChildren) {
-            removeChildComponent(child);
-            fxGroup.contentCanvas.addChildComponent(child);
-        }
+    for (auto* child : fxChildren) {
+        removeChildComponent(child);
+        fxGroup.contentCanvas.addChildComponent(child);
     }
 
     moveToStrip();
+
+    // 区分のラベル (4.5.0)
+    CategoryLabel::attachAll(ctx, *this, nullptr, ModPrKey::prefix + "_");
 
     // 帯の枠の無いところを右クリックすると、枠のチェックリストを出す (4.5.0)
     groupFolds.attachStrip(stripViewport);
@@ -1038,7 +1053,7 @@ void GuiFx::setup()
 void GuiFx::moveToStrip()
 {
     std::set<juce::Component*> keep = {
-        &mainGroup, &bypassToggle, &mainSeparator, &resetBtn,
+        &mainGroup, &effectLabel, &fxOrderLabel, &bypassToggle, &mainSeparator, &resetBtn,
         &modSwitchSeparator, &envBypassToggle, &lfoBypassToggle,
         &pitchBypassToggle, &shiftBypassToggle,
         &routeSeparator, &showRouteBtn, &fileSeparator,
@@ -1216,6 +1231,9 @@ void GuiFx::layout(juce::Rectangle<int> content)
     auto mRect = mainArea.reduced(FxGuiValue::Group::Padding::width, FxGuiValue::Group::Padding::height);
 
     mRect.removeFromTop(FxGuiValue::Group::TitlePaddingTop);
+
+    effectLabel.place(mRect, FxGuiValue::Fx::LabelGap);
+    fxOrderLabel.place(mRect, FxGuiValue::Fx::LabelGap);
 
     layoutMain({ .mainRect = mRect, .component = &bypassToggle });
 
@@ -1798,7 +1816,7 @@ void GuiFx::importFxOrder()
         defaultDir = pluginOf(ctx).getPluginDirectory();
     }
 
-    fileChooser = std::make_unique<juce::FileChooser>(Io::Dialog::Title::importFxOrderFile, defaultDir, Io::ExtensionGlob::fxOrder);
+    fileChooser = std::make_unique<juce::FileChooser>(Io::Dialog::Title::importFxOrderFile, defaultDir, Io::ExtensionGlob::fxOrderImport);
     fileChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
         [this](const juce::FileChooser& fc) { applyFxOrderFile(fc.getResult()); });
 }
@@ -1808,6 +1826,9 @@ void GuiFx::importFxOrder()
 void GuiFx::applyFxOrderFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
+
+    // .2fx も選べるので、エフェクトの設定のファイルなら知らせてやめる (4.5.0)
+    if (!FxOrderFile::check(file)) return;
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultFxOrderDir = file.getParentDirectory().getFullPathName();
@@ -1834,6 +1855,8 @@ void GuiFx::applyFxOrderFile(const juce::File& file)
         writeFxOrder(writer);
 
         Io::writeConverted(file, writer);
+
+        FileLabel::afterLoad(ctx, fxOrderLabel, *fxOrderLabel.slot(), file, std::nullopt);
 
         return;
     }
@@ -1864,6 +1887,8 @@ void GuiFx::applyFxOrderFile(const juce::File& file)
     pluginOf(ctx).updateFxOrder(normalizeFxOrder(newOrders, NumEffects));
 
     updateFxOrder();
+
+    FileLabel::afterLoad(ctx, fxOrderLabel, *fxOrderLabel.slot(), file, *reader);
 }
 
 void GuiFx::exportFxOrder()
@@ -1885,6 +1910,9 @@ void GuiFx::exportFxOrder()
                 // 1行目にサンプル数
                 Io::ParamWriter writer(fxOrderFormat);
                 writeFxOrder(writer);
+
+                FileLabel::setFile(ctx, *fxOrderLabel.slot(), file);
+                FileLabel::write(ctx, writer, *fxOrderLabel.slot());
 
                 writer.writeTo(file);
             }
@@ -1935,6 +1963,8 @@ void GuiFx::applyFxParamFile(const juce::File& file)
 
         Io::writeConverted(file, writer);
 
+        FileLabel::afterLoad(ctx, effectLabel, *effectLabel.slot(), file, std::nullopt);
+
         return;
     }
 
@@ -1946,6 +1976,8 @@ void GuiFx::applyFxParamFile(const juce::File& file)
     GuiRefresh::Batch batch;
 
     readFxParams(*reader);
+
+    FileLabel::afterLoad(ctx, effectLabel, *effectLabel.slot(), file, *reader);
 }
 
 void GuiFx::exportFxParam()
@@ -1966,6 +1998,9 @@ void GuiFx::exportFxParam()
 
                 Io::ParamWriter writer(fxParamFormat);
                 writeFxParams(writer);
+
+                FileLabel::setFile(ctx, *effectLabel.slot(), file);
+                FileLabel::write(ctx, writer, *effectLabel.slot());
 
                 writer.writeTo(file);
             }
@@ -2113,6 +2148,8 @@ void GuiFx::setImportingFxParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiFx::writeFxParams(Io::ParamWriter& writer) {
+    CategoryLabel::writeAll(ctx, writer, ModPrKey::prefix + "_");
+
     writer.set("bypass", bypassToggle.getToggleState());
 
     // 出力の音量。3.6.2 から。
@@ -2233,6 +2270,8 @@ void GuiFx::writeFxParams(Io::ParamWriter& writer) {
 
 void GuiFx::readFxParams(const Io::ParamReader& reader)
 {
+    CategoryLabel::readAll(ctx, reader, ModPrKey::prefix + "_");
+
     bypassToggle.setToggleState(reader.getBool("bypass", bypassToggle.getToggleState()), juce::sendNotification);
 
     // 持たない古いファイルでは、いまの値のまま

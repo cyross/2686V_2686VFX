@@ -29,4 +29,6 @@ file(GLOB_RECURSE ALL_SOURCES CONFIGURE_DEPENDS
 # IDE で元の木の形のまま並べる
 source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}/Source" PREFIX "PULSEV" FILES ${ALL_SOURCES})
 
+set(CY_PLUGIN_GROUP Legacy)
+
 create_cyross_plugin("PULSEV" "PLSV")

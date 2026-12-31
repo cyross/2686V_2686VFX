@@ -2,7 +2,7 @@
 
 #include <JuceHeader.h>
 #include <vector>
-#include "./GuiWt2Values.h"
+#include "Shared/Gui/Const/GuiWt2Values.h"
 
 struct RowConfigWt2WaveValueUpdate {
     juce::Rectangle<int>& rect;

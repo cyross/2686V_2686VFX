@@ -143,6 +143,15 @@ public:
 	// 作り始め・作り終わりを知らせる (窓がローディング画面を出し入れする)
 	std::function<void(bool busy)> onBusyChanged;
 
+	// 窓をいくつも開けるようになった (4.5.0) ので、設定を変えたらほかの窓へ知らせる
+	std::function<void()> onSettingsChanged;
+
+	// ほかの窓の設定に揃える。描き方 (描画) と再生の位置・倍率は窓ごとに持つので写さない
+	void adoptSettings(const GuiStageWave& other);
+
+	// 設定に加えて、作ってある波形も写す (2 つめからの窓を開いたとき)
+	void adoptAll(const GuiStageWave& other);
+
 	// 鳴らしている音源の種類が変わっていないかを見直す
 	void refreshInfo();
 
@@ -199,46 +208,55 @@ private:
 
 	juce::Label keyLabel;
 	juce::Slider keySlider;
+	GuiSliderSkin keySliderSkin{ keySlider };
 
 	juce::Label fpsLabel;
 	juce::ComboBox fpsBox;
+	GuiComboSkin fpsBoxSkin{ fpsBox };
 
 	// 描画 (2D / ウォーターフォール / 3D オシロ。4.5.0)
 	juce::Label drawStyleLabel;
 	juce::ComboBox drawStyleBox;
+	GuiComboSkin drawStyleBoxSkin{ drawStyleBox };
 
 	juce::Label tempoLabel;
 	juce::Slider tempoSlider;
+	GuiSliderSkin tempoSliderSkin{ tempoSlider };
 	juce::ComboBox tempoPresetBox;
-	juce::ToggleButton followDawToggle;
+	GuiComboSkin tempoPresetBoxSkin{ tempoPresetBox };
+	GuiSwitchToggle followDawToggle;
 
 	// 1 小節の拍 (音符と数)。テンポと小節のあいだに置く
 	juce::Label beatLabel;
 	juce::ComboBox beatNoteBox;
+	GuiComboSkin beatNoteBoxSkin{ beatNoteBox };
 	juce::Slider beatCountSlider;
+	GuiSliderSkin beatCountSliderSkin{ beatCountSlider };
 
 	juce::Label barsLabel;
 	juce::ComboBox barsBox;
+	GuiComboSkin barsBoxSkin{ barsBox };
 
 	struct NoteControls
 	{
 		juce::Label label;
 		juce::ComboBox division;
-		juce::ToggleButton triplet;
-		juce::ToggleButton dotted;
+		GuiComboSkin divisionSkin{ division };
+		GuiSwitchToggle triplet;
+		GuiSwitchToggle dotted;
 	};
 
 	NoteControls intervalControls;
 	NoteControls lengthControls;
 
 	// 最後のリリースを反映するか
-	juce::ToggleButton releaseTailToggle;
+	GuiSwitchToggle releaseTailToggle;
 
 	juce::Label switchesLabel;
-	std::array<juce::ToggleButton, StageSwitch::count> moduleToggles;
+	std::array<GuiSwitchToggle, StageSwitch::count> moduleToggles;
 
 	juce::Label padsLabel;
-	std::array<juce::ToggleButton, StageProbe::maxOps> padToggles;
+	std::array<GuiSwitchToggle, StageProbe::maxOps> padToggles;
 
 	GuiStageInfo m_info;
 	StageWaveRender::Result m_result;
@@ -269,7 +287,10 @@ private:
 
 	void drawHover(juce::Graphics& g) const;
 
-	Wave3DStyle drawStyle() const { return wave3DStyleFromIndex(ctx.audioProcessor.stageDrawStyle); }
+	// 窓ごとの描き方 (4.5.0)。最後に選んだものはプロセッサにも残し、次に開く窓の初めの値にする
+	int m_drawStyle = 0;
+
+	Wave3DStyle drawStyle() const { return wave3DStyleFromIndex(m_drawStyle); }
 
 	// 窓の壁紙 (4.5.0。SETTINGS で選ぶ)。描くたびに場所を見て、変わっていれば読み直す
 	GuiWallpaper m_wallpaper;
@@ -280,7 +301,13 @@ private:
 	juce::uint32 m_generatedTouches = 0;
 
 	// この窓の打鍵の並びを触った。自動生成の履歴に載せる
-	void touch() { ctx.audioProcessor.paramTouches.touch(); }
+	void touch()
+	{
+		ctx.audioProcessor.paramTouches.touch();
+		settingsChanged();
+	}
+
+	void settingsChanged() { if (onSettingsChanged) onSettingsChanged(); }
 
 	// 自動生成の頃合いなら作る
 	void checkAutoGenerate();
@@ -366,11 +393,17 @@ private:
 class GuiStageWaveWindow : public juce::DocumentWindow
 {
 public:
-	GuiStageWaveWindow(const GuiContext& context, std::function<void()> onClose);
+	// number はタイトルに「[n]」と付ける通し番号 (4.5.0)
+	GuiStageWaveWindow(const GuiContext& context, int number, std::function<void()> closed);
+
+	// 閉じるボタンを押されたとき
+	std::function<void()> onClose;
 
 	GuiStageWave& content() { return *m_content; }
 
-	void closeButtonPressed() override { if (m_onClose) m_onClose(); }
+	int number() const { return m_number; }
+
+	void closeButtonPressed() override { if (onClose) onClose(); }
 
 	// 開いた直後は窓そのものがキー入力を受けるので、中身へ渡す (4.5.0)
 	bool keyPressed(const juce::KeyPress& key) override { return m_content->keyPressed(key) || juce::DocumentWindow::keyPressed(key); }
@@ -378,7 +411,7 @@ public:
 
 private:
 	GuiStageWave* m_content = nullptr;
-	std::function<void()> m_onClose;
+	int m_number = 1;
 
 	// 窓の地も COLORS の変更に付いていく
 	GuiColor::Refresher m_colourRefresher{ [this] { setBackgroundColour(GuiColor::GenWave::WindowBg); } };

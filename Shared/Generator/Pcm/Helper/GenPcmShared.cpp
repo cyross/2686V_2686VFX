@@ -2,8 +2,21 @@
 
 #include "../../../Core/Synth/SynthHelpers.h"
 
+namespace
+{
+    // 素材に付ける番号。プラグインをいくつ立てても重ならない
+    uint64_t nextId()
+    {
+        static std::atomic<uint64_t> last{ 0 };
+
+        return ++last;
+    }
+}
+
 void PcmSharedStore::setSource(const std::vector<float>& src, double rate)
 {
+    const std::lock_guard<std::mutex> lock(m_masterLock);
+
     m_master.raw = src;
     m_master.sourceRate = rate;
 
@@ -11,12 +24,15 @@ void PcmSharedStore::setSource(const std::vector<float>& src, double rate)
     m_master.encoded.clear();
     m_master.qualityMode = -1;
     m_master.rateIndex = -1;
+    m_master.id = nextId();
 
     publish();
 }
 
 void PcmSharedStore::clear()
 {
+    const std::lock_guard<std::mutex> lock(m_masterLock);
+
     m_master = PcmSharedData{};
 
     publish();
@@ -24,6 +40,8 @@ void PcmSharedStore::clear()
 
 void PcmSharedStore::rebuildIfNeeded(int qualityMode, int rateIndex, bool cleanResample, double defaultRate)
 {
+    const std::lock_guard<std::mutex> lock(m_masterLock);
+
     if (m_master.raw.empty()) return;
 
     // まだ一度も指定を受け取っていない (音源が ADPCM になったことがない)。
@@ -48,6 +66,7 @@ void PcmSharedStore::rebuildIfNeeded(int qualityMode, int rateIndex, bool cleanR
     m_master.qualityMode = qualityMode;
     m_master.rateIndex = rateIndex;
     m_master.cleanResample = cleanResample;
+    m_master.id = nextId();
 
     publish();
 }

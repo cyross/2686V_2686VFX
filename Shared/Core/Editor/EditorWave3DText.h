@@ -11,14 +11,14 @@ namespace EditorGuiText
 {
 	namespace Wave3D
 	{
-		static inline const I18n::Text windowTitle{ u8"3D 波形表示", u8"3D waveform view" };
+		static inline const I18n::Text windowTitle{ u8"3D 波形プレビュー", u8"3D waveform preview" };
 
 		// エディタに置く、窓を開くボタン
-		static inline const I18n::Text open{ u8"3D 波形表示を開く", u8"Open 3D waveform view" };
+		static inline const I18n::Text open{ u8"3D 波形プレビューを開く", u8"Open 3D waveform preview" };
 		// MIDI ランプの右に置いた写しのボタン (4.5.0)
 		static inline const juce::String openShort = "3DV";
 
-		static inline const I18n::Text close{ u8"3D 波形表示を閉じる", u8"Close 3D waveform view" };
+		static inline const I18n::Text close{ u8"3D 波形プレビューを閉じる", u8"Close 3D waveform preview" };
 		static inline const I18n::Text openTooltip{ u8"ウェーブテーブル・ウォーターフォール (3D スペクトル)・周期を重ねたオシロを、別の窓で立体的に見せます。", u8"Shows the wavetable, a waterfall (3D spectrum) and stacked cycles in 3D, in a separate window." };
 
 		// 表示 (絵の選択)

@@ -21,12 +21,12 @@
 #include "Shared/Gui/Components/ParamBrowser/ParamBrowser.h"
 #include "Shared/Core/Gui/GuiBase.h"
 #include "Shared/Core/Gui/GuiComponents.h"
-#include "Gui/Settings/GuiSettingsText.h"
+#include "Shared/Gui/Const/GuiSettingsText.h"
 #include "./EditorTestAccess.h"
 #include "Shared/Core/Editor/EditorStageWaveText.h"
 #include "Shared/Core/Editor/EditorWave3DText.h"
 #include "Shared/Core/Gui/GuiColor.h"
-#include "Core/Editor/EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 
 namespace
 {
@@ -358,7 +358,7 @@ TEST_CASE("3D 波形表示・生成過程プレビュー: キーで再生・停�
 
 	// 生成過程プレビュー
 	{
-		GuiStageWaveWindow window(context, [] {});
+		GuiStageWaveWindow window(context, 1, [] {});
 		auto& stage = window.content();
 
 		CHECK(noChildTakesKeys(stage));

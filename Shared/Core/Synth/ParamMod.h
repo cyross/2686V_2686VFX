@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <vector>
 
 #include "Shared/Effect/Envelope/Step/EnvStep.h"
 
@@ -97,6 +98,13 @@ namespace ParamMod
 	class Runtime
 	{
 	public:
+		// ops は音源のオペレーター (パッド) の数。エンベロープはチャンネルのぶんと合わせて
+		// その数だけ持つ (1 本 7KB ほどあり、全音源が上限の数を持つと、声の数だけ膨らむ)
+		explicit Runtime(int ops)
+			: envs((size_t)(1 + std::clamp(ops, 0, maxOps))), slots(envs.size()), tapPairs((size_t)maxPairs * envs.size())
+		{
+		}
+
 		void prepare(double sampleRate)
 		{
 			for (auto& e : envs) e.prepare(0, -1, sampleRate);
@@ -110,14 +118,14 @@ namespace ParamMod
 		// 毎ブロック。エンベロープの値を受け取る。指し先が変わったら走らせ直すまで使わない
 		void configure(const ChipParams& p)
 		{
-			count = std::clamp(p.envCount, 0, maxEnvs);
+			count = std::clamp(p.envCount, 0, (int)envs.size());
 			arpIndex = p.arpIndex;
 			arpMin = p.arpMin;
 			arpMax = p.arpMax;
 
 			for (int i = 0; i < count; ++i) {
 				const auto& src = p.envs[(size_t)i];
-				auto& c = config[(size_t)i];
+				auto& c = slots[(size_t)i].config;
 
 				// 走っていたものは止める (グラフの縦線も消える)
 				if (src.enable != c.enable || src.scope != c.scope || src.index != c.index) stopEnv(i);
@@ -131,31 +139,36 @@ namespace ParamMod
 				if (c.enable) envs[(size_t)i].setParameters(src.env);
 			}
 
-			for (int i = count; i < maxEnvs; ++i) {
-				config[(size_t)i].enable = false;
+			for (int i = count; i < (int)slots.size(); ++i) {
+				slots[(size_t)i].config.enable = false;
 				stopEnv(i);
 			}
 		}
 
-		void setTap(const TapStep& step) { tap = step; }
+		void setTap(const TapStep& step)
+		{
+			tapCount = std::clamp(step.count, 0, (int)tapPairs.size());
+
+			std::copy_n(step.pairs.begin(), (size_t)tapCount, tapPairs.begin());
+		}
 
 		bool hasEnvs() const
 		{
-			for (int i = 0; i < count; ++i) if (config[(size_t)i].enable) return true;
+			for (int i = 0; i < count; ++i) if (slots[(size_t)i].config.enable) return true;
 
 			return false;
 		}
 
-		bool active() const { return tap.count > 0 || hasEnvs(); }
+		bool active() const { return tapCount > 0 || hasEnvs(); }
 
 		// 押したときに決まる値 (MUL・DT・FIX など) を、鳴らしている最中に動かしているか。
 		// ほかの指し先は毎ブロック置き換えるので、周波数を読み直さなくてよい
 		bool envRunning() const
 		{
 			for (int i = 0; i < count; ++i) {
-				const auto& c = config[(size_t)i];
+				const auto& c = slots[(size_t)i].config;
 
-				if (c.enable && c.live && started[(size_t)i]) return true;
+				if (c.enable && c.live && slots[(size_t)i].started) return true;
 			}
 
 			return false;
@@ -165,23 +178,23 @@ namespace ParamMod
 		void noteOn(bool isLegato)
 		{
 			for (int i = 0; i < count; ++i) {
-				if (!config[(size_t)i].enable) continue;
-				if (isLegato && started[(size_t)i]) continue;
+				if (!slots[(size_t)i].config.enable) continue;
+				if (isLegato && slots[(size_t)i].started) continue;
 
 				// 指し先が変わって走らせ直すところ。前の指し先の値から START NOW で始めないよう、止めておく
-				if (!started[(size_t)i]) envs[(size_t)i].stop();
+				if (!slots[(size_t)i].started) envs[(size_t)i].stop();
 
 				envs[(size_t)i].noteOn();
-				started[(size_t)i] = true;
-				last[(size_t)i] = envs[(size_t)i].value();
-				sinceApply[(size_t)i] = 0;
+				slots[(size_t)i].started = true;
+				slots[(size_t)i].last = envs[(size_t)i].value();
+				slots[(size_t)i].sinceApply = 0;
 			}
 		}
 
 		void noteOff()
 		{
 			for (int i = 0; i < count; ++i) {
-				if (config[(size_t)i].enable && started[(size_t)i]) envs[(size_t)i].noteOff();
+				if (slots[(size_t)i].config.enable && slots[(size_t)i].started) envs[(size_t)i].noteOff();
 			}
 		}
 
@@ -193,24 +206,24 @@ namespace ParamMod
 			bool changed = false;
 
 			for (int i = 0; i < count; ++i) {
-				const auto& c = config[(size_t)i];
+				const auto& c = slots[(size_t)i].config;
 
-				if (!c.enable || !started[(size_t)i]) continue;
+				if (!c.enable || !slots[(size_t)i].started) continue;
 
 				auto& env = envs[(size_t)i];
 				float v = env.value();
 
 				for (int k = 0; k < n; ++k) v = env.process();
 
-				auto& since = sinceApply[(size_t)i];
+				auto& since = slots[(size_t)i].sinceApply;
 
 				since += n;
 
-				if (v == last[(size_t)i]) continue;
+				if (v == slots[(size_t)i].last) continue;
 
-				if (!c.stepped && since < continuousInterval && std::abs(v - last[(size_t)i]) < bigJump) continue;
+				if (!c.stepped && since < continuousInterval && std::abs(v - slots[(size_t)i].last) < bigJump) continue;
 
-				last[(size_t)i] = v;
+				slots[(size_t)i].last = v;
 				since = 0;
 				changed = true;
 			}
@@ -223,14 +236,14 @@ namespace ParamMod
 		{
 			int n = 0;
 
-			for (int i = 0; i < tap.count && n < maxOverrides; ++i) out[(size_t)n++] = tap.pairs[(size_t)i];
+			for (int i = 0; i < tapCount && n < maxOverrides; ++i) out[(size_t)n++] = tapPairs[(size_t)i];
 
 			for (int i = 0; i < count && n < maxOverrides; ++i) {
-				const auto& c = config[(size_t)i];
+				const auto& c = slots[(size_t)i].config;
 
-				if (!c.enable || !started[(size_t)i]) continue;
+				if (!c.enable || !slots[(size_t)i].started) continue;
 
-				out[(size_t)n++] = { c.scope, c.index, std::clamp(last[(size_t)i], 0.0f, 1.0f) };
+				out[(size_t)n++] = { c.scope, c.index, std::clamp(slots[(size_t)i].last, 0.0f, 1.0f) };
 			}
 
 			return n;
@@ -268,28 +281,36 @@ namespace ParamMod
 			bool live = false;
 		};
 
+		// エンベロープ 1 本ぶんの進み具合
+		struct Slot
+		{
+			Config config;
+			bool started = false;
+			float last = 0.0f;
+			int sinceApply = 0;
+		};
+
 		void stopEnv(int i)
 		{
-			if (started[(size_t)i]) envs[(size_t)i].stop();
+			if (slots[(size_t)i].started) envs[(size_t)i].stop();
 
-			started[(size_t)i] = false;
+			slots[(size_t)i].started = false;
 		}
 
 		// 斜めに動く値を読み直す間隔 (サンプル) と、待たずに読み直す跳び幅
 		static constexpr int continuousInterval = 64;
 		static constexpr float bigJump = 0.05f;
 
-		std::array<StepEnv, maxEnvs> envs;
-		std::array<Config, maxEnvs> config{};
-		std::array<bool, maxEnvs> started{};
-		std::array<float, maxEnvs> last{};
-		std::array<int, maxEnvs> sinceApply{};
+		// 数は作ったときに決まり、あとから変わらない (音のスレッドで取らない)
+		std::vector<StepEnv> envs;
+		std::vector<Slot> slots;
 		int count = 0;
 
 		int arpIndex = -1;
 		int arpMin = 0;
 		int arpMax = 0;
 
-		TapStep tap;
+		std::vector<Override> tapPairs;
+		int tapCount = 0;
 	};
 }

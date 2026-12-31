@@ -148,16 +148,18 @@ private:
 
 	juce::Label modeLabel;
 	juce::ComboBox modeBox;
+	GuiComboSkin modeBoxSkin{ modeBox };
 
 	// ウェーブテーブルを選んでいるあいだだけ出す「対象」(4.5.0)
 	juce::ComboBox sourceBox;
+	GuiComboSkin sourceBoxSkin{ sourceBox };
 
 	GuiWave3DTable m_table;
 	Wave3DTable::Source m_source = Wave3DTable::Source::wtPlus;
 	juce::TextButton pauseBtn;
 
 	// 山と谷に値を添えるか (4.5.0)
-	juce::ToggleButton peakToggle;
+	GuiSwitchToggle peakToggle;
 
 	// 縦の倍率 (4.5.0)
 	juce::Label zoomLabel;

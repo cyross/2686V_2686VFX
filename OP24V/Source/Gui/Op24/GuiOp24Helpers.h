@@ -2,7 +2,7 @@
 
 #include <JuceHeader.h>
 #include <vector>
-#include "./GuiOp24Values.h"
+#include "Shared/Gui/Const/GuiOp24Values.h"
 
 struct RowConfigOp24File {
     juce::Rectangle<int>& rect;

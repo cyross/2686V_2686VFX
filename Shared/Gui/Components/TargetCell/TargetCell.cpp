@@ -37,6 +37,9 @@ void GuiTargetCell::setup(juce::Component& parent, int index, const juce::String
 
     titleLabel.setup({ .parent = *this, .title = title });
 
+    // 収まらない見出しは縮めず、後ろを省く (4.5.0)
+    titleLabel.setMinimumHorizontalScale(1.0f);
+
     if (hasPreview) m_preview.setup(*this, GuiColor::WavePreview::AudioFile);
 
     addAndMakeVisible(&m_graph);
@@ -67,6 +70,29 @@ void GuiTargetCell::layout(juce::Rectangle<int> rect)
     }
 
     m_graph.setBounds(area);
+}
+
+void GuiTargetCell::useNameLabels(const NameLabel::Group& group)
+{
+    m_labels = group;
+
+    ctx.audioProcessor.nameLabels.addChangeListener(this);
+
+    updateTitle();
+}
+
+void GuiTargetCell::updateTitle()
+{
+    if (m_labels.count > 0) showTitle(ctx.audioProcessor.nameLabels.text(m_labels, m_index));
+}
+
+void GuiTargetCell::showTitle(const juce::String& title)
+{
+    titleLabel.setText(title, juce::dontSendNotification);
+
+    // 大きな枠は絵がマウスを受けるので、絵にも同じ吹き出しを持たせる
+    setTooltip(title);
+    m_graph.setTooltip(title);
 }
 
 void GuiTargetCell::setActive(bool active)
@@ -108,7 +134,7 @@ void GuiTargetCell::timerCallback()
     // 見えていないあいだは写さない (見えたときの次の回で写す)
     if (m_source == nullptr || !isShowing()) return;
 
-    titleLabel.setText(m_source->titleLabel.getText(), juce::dontSendNotification);
+    if (titleLabel.getText() != m_source->titleLabel.getText()) showTitle(m_source->titleLabel.getText());
 
     // 写し元が変わっていなければ写さない。写すと描き直しになり、エンベロープの絵は重い
     const auto& graph = m_source->m_graph;

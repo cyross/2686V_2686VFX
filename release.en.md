@@ -4,6 +4,12 @@
 
 - **Added OP24V, an FM synth with 24 operators**
   - A plugin that carries only OP24, our own chip based on OPZX7. It has 24 operators, and its algorithm is built with a 24 × 24 matrix
+- **Changed plugin names**
+  - For the sake of naming convention consistency, "OPZX7S" was changed to "OPZX7SV"
+- **Set the plugin categories shown in DAWs**
+  - PCMV is Sampler; 2686V, 2686VLight and 86V are Synth and Sampler; 2686VFX is Modulation; the rest are Synth
+- **The ABOUT tab shows which group the plugin belongs to**
+  - A line such as "2686V Family [Multi]" appears above the plugin name. The groups are Multi / Legacy / Modern / Fx
 - **Added the 3D waveform view**
   - A separate window shows the wavetable (the row of slots), a waterfall (the level per frequency) or a 3D scope (the shape of one cycle) in 3D. It has vertical zoom, pause, peak values, a wallpaper and keyboard control
   - Every plugin except 2686VFX
@@ -17,7 +23,14 @@
 - **The file browser's row height can be chosen** (five sizes, or a number from 49 to 400px). File and folder names are also larger
 - **Added "73 ★★ PSG/SSG" to the operator waveform (WAVE SHAPE)**
   - FM operators can use the same waveforms as the SSG channel (pulse / triangle-saw plus noise)
-  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24V
+  - OPZX7 (2686V, 2686VLight, OPZX7SV) and OP24V
+- **Added "OP STEREO", which places operators left to right and front to back**
+  - The "PANNER" section (below OPTIONAL) sets a position in metres for each operator: PAN (left to right) and DEPTH (front to back), both from -10 to 10
+  - WIDTH sets how wide the source itself is (0 to 10 metres). It works only for operators with "USE WIDTH" on (off by default). The same width sounds narrower farther away
+  - The farther away, the quieter and duller, and duller behind than in front. It applies only where a carrier is output; modulation stays mono
+  - "STEREO PAN", "STEREO DEPTH" and "STEREO WIDTH" were added to the TARGET list of PARAM ENV and TAP PARAM SEQUENCER
+  - While it is on, "1 Raw" and "2 After core" in the build process preview also show the L and R lines
+  - Works only while "OP STEREO" in PANPOT is on (off by default). OPZX7 (2686V, 2686VLight, OPZX7SV) and OP24V
 - **PCM: added "Fixed speed", "Tone mode" and "1 sec mode"**
   - Fixed speed: the sample plays at its own speed whichever key is pressed (OPZX7 and OP24 operators only)
   - Tone mode: the sample is treated as one cycle and repeated at the pitch of the key. "Fit" offers seven ways to fit a long sample into one cycle
@@ -26,12 +39,59 @@
 - **Envelopes and sequencers now have "patterns"**
   - Up to 32 sets of settings, switched with PATTERN while playing (automation included). "RESET TO CHANGE" chooses whether a switch starts again from the top
   - SSG HW AMP / PITCH ENV, SSG SW AMP / PITCH ENV[256], TAP AMP / PITCH SEQUENCER and UNISON/HARMONY. Every plugin except 2686VFX
+- **Added "labels" to tell things apart**
+  - Operators, RHYTHM pads, WT+ / ADPCM+ slots and WT AMP / PITCH MOD waves can each be given a name. Type it to the right of TARGET (operators and pads) or below SLOT and TARGET (waves), then press Enter or click outside the box
+  - Frames and waveforms show "number: label". A label that does not fit is shortened, and hovering shows all of it
+  - Loading a file into a pad or a wave slot names it after the file. If another one already has the same label, you are asked before it changes
+  - Hovering an operator in an algorithm graph shows "number: label", and hovering a cell of the algorithm matrix shows "number: label -> number: label"
+  - Saved in presets and parameter files (`NAME_LABEL`). Every plugin except 2686VFX
+- **Channels can be labelled too**
+  - The box is right below the preset name. Loading a channel parameter file asks whether to switch to the file's label (or its file name if it has none). An empty label is filled in without asking
+  - Saved in presets and channel parameter files (`CHANNEL_LABEL`). The file browser has a new "Channel label" column
+  - The background colour is `ChannelLabel.Bg` in COLORS. Every plugin except 2686VFX
+- **The channel label row looks different**. It is now 24px high including 3px of padding above and below, and its background spans the full width
+- **Wave memory, effects, the FX order and categories can be labelled too**
+  - The box is at the top of the wave memory group (WT and WT2), the Effects group (the Main group in 2686VFX), the Main category, and every category that can import or export a parameter file. Press Enter or click outside the box to confirm, or ESC to go back
+  - Hovering shows "label(file name)". Importing or exporting a file remembers its name
+  - Loading a file asks whether to switch to the file's label (or its file name if it has none). An empty label is filled in without asking
+  - Saved in presets and in each parameter file (`WT_CUSTOM_LABEL`, `EFFECT_LABEL`, `FX_ORDER_LABEL` and `CATEGORY_(name)_LABEL`, each with a matching `_FILENAME`). Categories of FM operators keep one label per operator
+  - The background colours are `WaveMemoryLabel.Bg`, `EffectLabel.Bg`, `FxOrderLabel.Bg` and `CategoryLabel.Bg` in COLORS. Every plugin including 2686VFX
+- **The label boxes of operators and pads are twice as wide**
+- **Importing an FX order can also pick `.2fx`, `.2fx.json` and `.2fx.yaml`**. If the file does not hold an order, you are told so and nothing changes
+- **Buttons, tabs and category titles now use pastel colours**
+  - Hues are unchanged and the text is off-black throughout. Saved colour settings still work. Every plugin
+  - Off-black is now a deeper `#010405`, and the "Preview build process" button is a pastel blue (`#a8a8ff`)
+- **Colours are loaded automatically at startup**
+  - `init_colors.ccolor.json`, directly under the `2686V` folder, is read at every start and created from the current colours if missing. Colours in the settings file take priority. Every plugin
+- **Added 21 ready-made colour files**
+  - They are created directly under the colour settings folder at startup, only where missing. Pick one with "Import" in COLORS. Every plugin
+  - The defaults `default_colors`, `vivid`, OS colours `win95_sys`, `win11_sys` and `mac_sys`, and the standard web colours `web`
+  - `red`, `blue`, `green`, `yellow`, `pink` and `purple`, each with a vivid version such as `vivid_red`
+  - `high_contrast`, `monochrome`, and `mono`, which has stronger light and dark than `monochrome`
+  - Files you have edited are never overwritten. Untouched ones are remade when a new version changes the colours (so is `init_colors`)
+- **Changing colours now also updates the tabs you have already opened**
+  - When colour setting files were loaded one after another, the buttons, category titles, frames and so on of tabs opened earlier kept the colours they were opened with. Every plugin
+- **Added an Alpha (opacity) slider to the colour editor**. Colours written without alpha (6 digits) are read as opaque (`FF`). Every plugin
+- **Toggles are now ON/OFF switches instead of check boxes**. The knob is on the left for ON and on the right for OFF. The colours are `ToggleButton.Track`, `ToggleButton.Knob` and `ToggleButton.Edge` (the rim) in COLORS. Every plugin
+  - Buttons that pick one of several, such as the graph buttons (AMP, PITCH and so on) and ROUTING / FEEDBACK in the algorithm matrix, are now square buttons that light up as a whole
+- **Sliders share one look**
+  - The zoom sliders of the graphs, the waveform preview and the 3D waveform view, the key and similar sliders of the build process preview and the file browser, and the RGB and Alpha sliders now match the parameter sliders. Every plugin
+- **Combo boxes, popup menus and standard text buttons share one look**. The shadow and the black outline are gone, and the corner radius is 4 px. Every plugin
+  - The combo boxes in the graphs, the waveform windows, the file browser and the colour dialog have the same shape and colours
+  - Standard buttons placed side by side (such as Dry, 50% and Wet in FX) are joined and divided by a black line. Coloured buttons are unchanged
+  - The colours are `ComboBox.`, `PopupMenu.` and `TextButton.` in COLORS, and all 21 colour templates include them
+- **The buttons at the top right are smaller** (by 8 px each way). They are packed to the right, except that the button that closes the waveform preview sits at the preview's left edge. Every plugin
+- **Closed up the gap between TARGET and the name of an operator or pad**
+- **Several build process preview windows can be open at once**
+  - Every press of "Preview build process" or "Stages" opens another window. Each window has its own Draw setting, so amplitude and frequency can be compared side by side. Tempo, key and the other settings stay the same in all windows
+  - Window titles carry a number in the order they were opened: "[1]", "[2]" and so on. It goes back to 1 once all of them are closed
+  - Added "Close all previews" and "Close" to close them all. Every plugin except 2686VFX
 - **AMP ENV now has "AL", the level the attack climbs to** (only while "USE AL" is on)
   - The AMP ENV of channels and RHYTHM pads, and of OPZX7 and OP24 operators
 - **The algorithm matrix is edited in a dialog**
   - It has buttons that set or clear checks in bulk. The OP graph in the main group sizes itself to the routing (or drag it)
   - The routing and FB amounts can be saved to and loaded from parameter files (`.algmatrix`)
-  - OPZX7 (2686V, 2686VLight, OPZX7S) and OP24V
+  - OPZX7 (2686V, 2686VLight, OPZX7SV) and OP24V
 - **Added a "copy dialog" for operator parameters**
   - Choose several source and destination pairs, and copy whole operators or just one section. Every plugin with an FM chip
 - **MIDI settings can be saved to and loaded from files**
@@ -41,6 +101,7 @@
   - Render voices on several CPU threads: splits the playing voices between CPU threads. Every plugin except 2686VFX ("CPU threads" on OP24V)
   - Load reduction mode, and features on/off: plugins with OPZX7 or OP24
   - Use GPU: plays OPZX7 and OP24 voices on an NVIDIA RTX GPU (Windows and Linux)
+- **Lower memory use**. The room set aside for PARAM ENV (added in 4.3.0) now matches the number of operators of each sound source
 - **OPZX7 is lighter** (the sound is unchanged). Operators that never reach the output are not computed; the default patch takes about half the time
 - **SETTINGS has "Match FM rates and DT to the hardware"** (off by default)
   - The length of RR 0 and 1 and of the fastest rates, and the direction and amount of OPNA / OPN DT and OPM DT1, follow the hardware

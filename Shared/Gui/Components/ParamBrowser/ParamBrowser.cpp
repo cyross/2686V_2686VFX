@@ -1,4 +1,5 @@
 ﻿#include "./ParamBrowser.h"
+#include "../NameLabel/NameLabel.h"
 
 #include <algorithm>
 #include <array>
@@ -436,31 +437,11 @@ void GuiParamBrowser::syncCustomFromHost()
 void GuiParamBrowser::applyCustomColours()
 {
     for (auto* label : { &tempoLabel, &barsLabel, &intervalControls.label, &lengthControls.label, &keyLabel, &cyclesLabel, &zoomLabel, &fpsLabel, &drawStyleLabel, &rowHeightLabel })
-        label->setColour(juce::Label::textColourId, GuiColor::ParamBrowser::LabelText);
-
-    for (auto* box : { &barsBox, &intervalControls.division, &lengthControls.division, &cyclesBox, &zoomBox, &fpsBox, &drawStyleBox, &rowHeightBox })
-    {
-        box->setColour(juce::ComboBox::backgroundColourId, GuiColor::ParamBrowser::FieldBg);
-        box->setColour(juce::ComboBox::textColourId, GuiColor::ParamBrowser::Text);
-        box->setColour(juce::ComboBox::outlineColourId, GuiColor::ParamBrowser::Border);
-        box->setColour(juce::ComboBox::arrowColourId, GuiColor::ParamBrowser::Text);
-    }
-
-    for (auto* slider : { &tempoSlider, &keySlider, &rowHeightSlider })
-    {
-        slider->setColour(juce::Slider::textBoxBackgroundColourId, GuiColor::ParamBrowser::FieldBg);
-        slider->setColour(juce::Slider::textBoxTextColourId, GuiColor::ParamBrowser::Text);
-        slider->setColour(juce::Slider::textBoxOutlineColourId, GuiColor::ParamBrowser::Border);
-        slider->setColour(juce::Slider::backgroundColourId, GuiColor::ParamBrowser::FieldBg);
-        slider->setColour(juce::Slider::trackColourId, GuiColor::GenWave::WindowControlAccent);
-        slider->setColour(juce::Slider::thumbColourId, GuiColor::GenWave::WindowControlAccent);
-    }
+        GuiColor::bind(*label, juce::Label::textColourId, GuiColor::ParamBrowser::LabelText);
 
     for (auto* t : { &followDawToggle, &intervalControls.triplet, &intervalControls.dotted, &lengthControls.triplet, &lengthControls.dotted })
     {
-        t->setColour(juce::ToggleButton::textColourId, GuiColor::ParamBrowser::Text);
-        t->setColour(juce::ToggleButton::tickColourId, GuiColor::GenWave::WindowControlAccent);
-        t->setColour(juce::ToggleButton::tickDisabledColourId, GuiColor::ParamBrowser::Border);
+        GuiColor::bind(*t, juce::ToggleButton::textColourId, GuiColor::ParamBrowser::Text);
     }
 }
 
@@ -627,9 +608,9 @@ void GuiParamBrowser::open(juce::Component& parent, const Request& request)
     // ブラウザごと閉じられたほうが早い。Return は onReturnKey が先に
     // 呼ばれるので、通しても書き出しの確定は効く。
     keyword.setEscapeAndReturnKeysConsumed(false);
-    keyword.setColour(juce::TextEditor::backgroundColourId, GuiColor::ParamBrowser::FieldBg);
-    keyword.setColour(juce::TextEditor::textColourId, GuiColor::ParamBrowser::Text);
-    keyword.setColour(juce::TextEditor::outlineColourId, GuiColor::ParamBrowser::Border);
+    GuiColor::bind(keyword, juce::TextEditor::backgroundColourId, GuiColor::ParamBrowser::FieldBg);
+    GuiColor::bind(keyword, juce::TextEditor::textColourId, GuiColor::ParamBrowser::Text);
+    GuiColor::bind(keyword, juce::TextEditor::outlineColourId, GuiColor::ParamBrowser::Border);
     addAndMakeVisible(keyword);
 
     collect();
@@ -662,24 +643,24 @@ void GuiParamBrowser::open(juce::Component& parent, const Request& request)
     addAndMakeVisible(newFolderBtn);
 
     deleteFolderBtn.setButtonText(EditorGuiText::ParamBrowser::deleteFolder);
-    deleteFolderBtn.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::DeleteBg);
-    deleteFolderBtn.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::DeleteText);
-    deleteFolderBtn.setColour(juce::TextButton::textColourOnId, GuiColor::GenWave::DeleteText);
+    GuiColor::bind(deleteFolderBtn, juce::TextButton::buttonColourId, GuiColor::GenWave::DeleteBg);
+    GuiColor::bind(deleteFolderBtn, juce::TextButton::textColourOffId, GuiColor::GenWave::DeleteText);
+    GuiColor::bind(deleteFolderBtn, juce::TextButton::textColourOnId, GuiColor::GenWave::DeleteText);
     deleteFolderBtn.onClick = [this] { deleteSelectedFolder(); };
     addAndMakeVisible(deleteFolderBtn);
 
     // 設定で決めてある置き場へ一息で戻る。潜っていったフォルダから
     // 「上へ」を何度も押さずに済むように。
     homeBtn.setButtonText(EditorGuiText::ParamBrowser::homeFolder);
-    homeBtn.setColour(juce::TextButton::buttonColourId, GuiColor::ParamBrowser::HomeBg);
-    homeBtn.setColour(juce::TextButton::textColourOffId, GuiColor::ParamBrowser::HomeText);
-    homeBtn.setColour(juce::TextButton::textColourOnId, GuiColor::ParamBrowser::HomeText);
+    GuiColor::bind(homeBtn, juce::TextButton::buttonColourId, GuiColor::ParamBrowser::HomeBg);
+    GuiColor::bind(homeBtn, juce::TextButton::textColourOffId, GuiColor::ParamBrowser::HomeText);
+    GuiColor::bind(homeBtn, juce::TextButton::textColourOnId, GuiColor::ParamBrowser::HomeText);
     homeBtn.onClick = [this] { goHome(); };
     addAndMakeVisible(homeBtn);
 
-    playAllBtn.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
-    playAllBtn.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
-    playAllBtn.setColour(juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
+    GuiColor::bind(playAllBtn, juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
+    GuiColor::bind(playAllBtn, juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
+    GuiColor::bind(playAllBtn, juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
     playAllBtn.onClick = [this] { toggleAllPlayback(); };
     updatePlayAllText();
     addAndMakeVisible(playAllBtn);
@@ -687,23 +668,23 @@ void GuiParamBrowser::open(juce::Component& parent, const Request& request)
     // 全部のプレビューを頭へ戻す。止めているものは止めたまま頭のコマを出す
     rewindAllBtn.setButtonText(EditorGuiText::ParamBrowser::rewindAllIcon);
     rewindAllBtn.setTooltip(EditorGuiText::ParamBrowser::rewindAll);
-    rewindAllBtn.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
-    rewindAllBtn.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
-    rewindAllBtn.setColour(juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
+    GuiColor::bind(rewindAllBtn, juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
+    GuiColor::bind(rewindAllBtn, juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
+    GuiColor::bind(rewindAllBtn, juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
     rewindAllBtn.onClick = [this] { rewindAllPlayback(); };
     addAndMakeVisible(rewindAllBtn);
 
     bulkGenerateBtn.setButtonText(EditorGuiText::ParamBrowser::bulkGenerate);
-    bulkGenerateBtn.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
-    bulkGenerateBtn.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
-    bulkGenerateBtn.setColour(juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
+    GuiColor::bind(bulkGenerateBtn, juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
+    GuiColor::bind(bulkGenerateBtn, juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
+    GuiColor::bind(bulkGenerateBtn, juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
     bulkGenerateBtn.onClick = [this] { startBulkGenerate(); };
     addAndMakeVisible(bulkGenerateBtn);
 
     bulkDeleteBtn.setButtonText(EditorGuiText::ParamBrowser::bulkDelete);
-    bulkDeleteBtn.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::DeleteBg);
-    bulkDeleteBtn.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::DeleteText);
-    bulkDeleteBtn.setColour(juce::TextButton::textColourOnId, GuiColor::GenWave::DeleteText);
+    GuiColor::bind(bulkDeleteBtn, juce::TextButton::buttonColourId, GuiColor::GenWave::DeleteBg);
+    GuiColor::bind(bulkDeleteBtn, juce::TextButton::textColourOffId, GuiColor::GenWave::DeleteText);
+    GuiColor::bind(bulkDeleteBtn, juce::TextButton::textColourOnId, GuiColor::GenWave::DeleteText);
     bulkDeleteBtn.onClick = [this] { deleteAllPreviews(); };
     addAndMakeVisible(bulkDeleteBtn);
 
@@ -713,18 +694,18 @@ void GuiParamBrowser::open(juce::Component& parent, const Request& request)
     // 書くときに拡張子がもう一度付いて「名前.param.x.足した字json.param.x.json」
     // のような長い名前になる
     nameEditor.setText(withoutSaveExtension(request.defaultName), juce::dontSendNotification);
-    nameEditor.setColour(juce::TextEditor::backgroundColourId, GuiColor::ParamBrowser::FieldBg);
-    nameEditor.setColour(juce::TextEditor::textColourId, GuiColor::ParamBrowser::Text);
-    nameEditor.setColour(juce::TextEditor::outlineColourId, GuiColor::ParamBrowser::Border);
+    GuiColor::bind(nameEditor, juce::TextEditor::backgroundColourId, GuiColor::ParamBrowser::FieldBg);
+    GuiColor::bind(nameEditor, juce::TextEditor::textColourId, GuiColor::ParamBrowser::Text);
+    GuiColor::bind(nameEditor, juce::TextEditor::outlineColourId, GuiColor::ParamBrowser::Border);
     nameEditor.onReturnKey = [this] { commitSave(); };
     nameEditor.setEscapeAndReturnKeysConsumed(false);
     nameEditor.setVisible(m_mode == Mode::save);
     addChildComponent(nameEditor);
 
     saveBtn.setButtonText(EditorGuiText::ParamBrowser::save);
-    saveBtn.setColour(juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
-    saveBtn.setColour(juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
-    saveBtn.setColour(juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
+    GuiColor::bind(saveBtn, juce::TextButton::buttonColourId, GuiColor::GenWave::GenerateBg);
+    GuiColor::bind(saveBtn, juce::TextButton::textColourOffId, GuiColor::GenWave::GenerateText);
+    GuiColor::bind(saveBtn, juce::TextButton::textColourOnId, GuiColor::GenWave::GenerateText);
     saveBtn.onClick = [this] { commitSave(); };
     saveBtn.setVisible(m_mode == Mode::save);
     addChildComponent(saveBtn);
@@ -938,6 +919,12 @@ void GuiParamBrowser::rebuildView()
 
     if (m_sort != Sort::none)
     {
+        // ラベルで並べるときは、出す前に全部を読む
+        if (m_sortColumn == Column::label)
+        {
+            for (int i : files) loadLabel(m_items[(size_t)i]);
+        }
+
         const bool up = (m_sort == Sort::ascending);
         const Column column = m_sortColumn;
         const auto* items = &m_items;
@@ -951,6 +938,7 @@ void GuiParamBrowser::rebuildView()
                 {
                 case Column::category: return item.category;
                 case Column::format: return item.format;
+                case Column::label: return item.label;
                 default: return item.name;
                 }
             };
@@ -982,6 +970,15 @@ void GuiParamBrowser::rebuildView()
     const int maxScroll = juce::jmax(0, (int)m_view.size() - visibleRows());
 
     m_scroll = juce::jlimit(0, maxScroll, m_scroll);
+}
+
+void GuiParamBrowser::loadLabel(Item& item)
+{
+    if (item.labelLoaded) return;
+
+    item.labelLoaded = true;
+
+    if (!item.isFolder && item.kind == Kind::param) item.label = ChannelLabel::readFrom(item.file);
 }
 
 // プレビューは行を出すときに用意する。作り方は種類ごとに違う。
@@ -1792,12 +1789,13 @@ juce::Rectangle<int> GuiParamBrowser::rowArea(int viewIndex) const
 juce::Rectangle<int> GuiParamBrowser::columnArea(juce::Rectangle<int> row, Column column) const
 {
     const int nameWidth = juce::jmax(80,
-        row.getWidth() - categoryWidth - formatWidth - previewWidth - actionWidth);
+        row.getWidth() - labelWidth - categoryWidth - formatWidth - previewWidth - actionWidth);
 
     switch (column)
     {
-    case Column::category: return { row.getX() + nameWidth, row.getY(), categoryWidth, row.getHeight() };
-    case Column::format: return { row.getX() + nameWidth + categoryWidth, row.getY(), formatWidth, row.getHeight() };
+    case Column::label: return { row.getX() + nameWidth, row.getY(), labelWidth, row.getHeight() };
+    case Column::category: return { row.getX() + nameWidth + labelWidth, row.getY(), categoryWidth, row.getHeight() };
+    case Column::format: return { row.getX() + nameWidth + labelWidth + categoryWidth, row.getY(), formatWidth, row.getHeight() };
     default: return { row.getX(), row.getY(), nameWidth, row.getHeight() };
     }
 }
@@ -1959,7 +1957,7 @@ void GuiParamBrowser::mouseDown(const juce::MouseEvent& event)
 
     if (header.contains(at))
     {
-        for (Column column : { Column::name, Column::category, Column::format })
+        for (Column column : { Column::name, Column::label, Column::category, Column::format })
         {
             if (columnArea(header.withTrimmedRight(scrollBarWidth), column).contains(at))
             {
@@ -2325,6 +2323,7 @@ void GuiParamBrowser::drawHeader(juce::Graphics& g)
 
     const HeadRow heads[] = {
         { Column::name, EditorGuiText::ParamBrowser::columnName },
+        { Column::label, EditorGuiText::ParamBrowser::columnLabel },
         { Column::category, EditorGuiText::ParamBrowser::columnCategory },
         { Column::format, EditorGuiText::ParamBrowser::columnFormat },
     };
@@ -2377,7 +2376,11 @@ void GuiParamBrowser::drawRows(juce::Graphics& g)
 
     // 貯めてあるものは、出す行のぶんだけ見に行く。開いた時点で全部を
     // 見に行くと、件数の多いフォルダで待たされる。
-    for (int i = m_scroll; i < last; ++i) loadPreview(m_view[(size_t)i]);
+    for (int i = m_scroll; i < last; ++i)
+    {
+        loadPreview(m_view[(size_t)i]);
+        loadLabel(m_items[(size_t)m_view[(size_t)i]]);
+    }
 
     for (int i = m_scroll; i < last; ++i) drawRow(g, i);
 }
@@ -2425,6 +2428,8 @@ void GuiParamBrowser::drawRow(juce::Graphics& g, int viewIndex)
     g.drawText(item.name, nameCell, juce::Justification::centredLeft, true);
 
     g.setFont(juce::FontOptions(13.0f));
+    g.drawText(item.label, columnArea(row, Column::label).reduced(6, 0),
+        juce::Justification::centredLeft, true);
     g.drawText(item.category, columnArea(row, Column::category).reduced(6, 0),
         juce::Justification::centredLeft, false);
     g.drawText(item.format, columnArea(row, Column::format).reduced(6, 0),

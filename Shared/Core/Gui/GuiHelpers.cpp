@@ -171,6 +171,8 @@ void layoutMainCategory(const MainConfigCategory& c)
             c.mainRect.setWidth(c.mainRect.getWidth() - pad * 2);
             c.mainRect.removeFromTop(pad);
         }
+
+        category->layoutLabelRow(c.mainRect);
     }
 }
 
@@ -228,6 +230,8 @@ void layoutRowCategory(const RowConfigCategory& c)
             c.rowRect.setWidth(c.rowRect.getWidth() - pad * 2);
             c.rowRect.removeFromTop(pad);
         }
+
+        category->layoutLabelRow(c.rowRect);
     }
 }
 

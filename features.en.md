@@ -84,6 +84,7 @@
       - Bypasses the amp envelope.
       - Used when you want the SSG software envelope to take priority.
   - As hardware features, a sound effect mode and an operator mask per operator.
+  - As a software feature, OP STEREO places the sound of each carrier operator left to right and front to back, and can widen it (OPZX7 and OP24 only, v4.5.0 and later).
   - As software features, envelopes per operator
     - SSG software amp envelope (6-tap / **11-tap**)
     - Pitch envelope (3-tap / **11-tap**)
@@ -292,7 +293,7 @@
   - Setting the number of loops with CNT
   - Delaying the start with DELAY (per channel, operator and pad)
   - Envelope KEEP (holding each stage) and ENDL (the level after release)
-- Extended settings and Curve Edit Mode (2686V/OPZX7S)
+- Extended settings and Curve Edit Mode (2686V/OPZX7SV)
   - A mode that gives you flexible control over how register values and envelope levels change
     - A switch returns you to the traditional mode.
     - OPZX7 uses Curve Edit Mode as standard (it cannot be switched back).

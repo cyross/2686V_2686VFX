@@ -79,6 +79,9 @@ public:
     AudioPlugin2686V();
     ~AudioPlugin2686V() override;
 
+    // 識別用ラベル (4.5.0) は音源のためのもの。2686VFX の WT AMP / PITCH MOD には出さない
+    bool usesNameLabels() const override { return false; }
+
     static inline constexpr int previewBufferSize = 200;
 
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
@@ -309,12 +312,7 @@ public:
     // 既定の保存先はすべてこの中にする。
     juce::File getPluginDirectory() const override
     {
-        auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-            .getChildFile(Io::Folder::asset);
-
-        if (!dir.exists()) dir.createDirectory();
-
-        return dir;
+        return Io::pluginDirectory();
     }
 
     // 起動時に読む設定ファイル。JSON と YAML のどちらで保存されていても

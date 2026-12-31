@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "Shared/Core/Gui/GuiGroupFolds.h"
-#include "../../Core/Editor/EditorGuiValues.h"
+#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "./GuiSettings.h"
 
 #include "../../Core/Editor/PluginEditor.h"
@@ -16,8 +16,8 @@
 
 #include "Shared/Core/Gui/GuiI18n.h"
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiSettingsValues.h"
-#include "./GuiSettingsText.h"
+#include "Shared/Gui/Const/GuiSettingsValues.h"
+#include "Shared/Gui/Const/GuiSettingsText.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "./GuiSettingsHelpers.h"
 #include "../../Core/Gui/GuiPluginContext.h"
@@ -139,7 +139,7 @@ void GuiSettings::setup()
 
     // 大区分をすべて開く「<>」・閉じる「><」(4.5.0)。形は、枠をすべて開く・閉じるボタン
     // (GuiGroupFolds) と同じ。開くほうが先で濃い緑、閉じるほうは濃い青
-    for (auto [btn, title, tooltip, open, bg] : std::initializer_list<std::tuple<GuiTextButton*, juce::String, juce::String, bool, juce::Colour>>{
+    for (auto [btn, title, tooltip, open, bg] : std::initializer_list<std::tuple<GuiTextButton*, juce::String, juce::String, bool, GuiColor::Ref>>{
         { &openAllMajorsBtn, SettingsGuiText::openAllMajors, SettingsGuiText::openAllMajorsTooltip, true, GuiColor::GroupFoldBtn::OpenBg },
         { &closeAllMajorsBtn, SettingsGuiText::closeAllMajors, SettingsGuiText::closeAllMajorsTooltip, false, GuiColor::GroupFoldBtn::CloseBg } }) {
         btn->setup({ .parent = mainGroup.contentCanvas, .title = title, .textColor = GuiColor::GroupFoldBtn::Text, .textOnColor = GuiColor::GroupFoldBtn::Text, .bgColor = bg, .isReset = false });
@@ -162,7 +162,7 @@ void GuiSettings::setup()
     auto setupRow = [&](GuiLabel& lbl, juce::String title, GuiLabel& pathLbl, GuiTextButton& btn, juce::String btnText = SettingsGuiText::chooseFile) {
 		lbl.setup({ .parent = mainGroup.contentCanvas, .title = title });
 		pathLbl.setup({ .parent = mainGroup.contentCanvas, .title = Io::empty });
-        pathLbl.setColour(juce::Label::outlineColourId, GuiColor::SettingsTab::PathOutline);
+        GuiColor::bind(pathLbl, juce::Label::outlineColourId, GuiColor::SettingsTab::PathOutline);
         pathLbl.setJustificationType(juce::Justification::centredLeft);
 		btn.setup({ .parent = mainGroup.contentCanvas, .title = btnText, .isReset = false });
     };
@@ -170,7 +170,7 @@ void GuiSettings::setup()
     auto setupFolderRow = [&](GuiLabel& lbl, juce::String title, GuiLabel& pathLbl, GuiTextButton& btn, juce::String btnText = SettingsGuiText::chooseFolder) {
         lbl.setup({ .parent = mainGroup.contentCanvas, .title = title });
         pathLbl.setup({ .parent = mainGroup.contentCanvas, .title = Io::empty });
-        pathLbl.setColour(juce::Label::outlineColourId, GuiColor::SettingsTab::PathOutline);
+        GuiColor::bind(pathLbl, juce::Label::outlineColourId, GuiColor::SettingsTab::PathOutline);
         pathLbl.setJustificationType(juce::Justification::centredLeft);
         btn.setup({ .parent = mainGroup.contentCanvas, .title = btnText, .isReset = false });
         };

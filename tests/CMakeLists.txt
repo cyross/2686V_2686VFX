@@ -267,6 +267,9 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
         "${CMAKE_CURRENT_SOURCE_DIR}/gui/HoverTest.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/gui/AlgMatrixDialogTest.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/gui/AlgFbFileTest.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/gui/FileLabelTest.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/gui/ColourDialogTest.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/gui/ColourReloadTest.cpp"
     )
 
     target_include_directories(${CY_GUI_TEST} PRIVATE
@@ -291,6 +294,16 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/Op24FileTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/Op24GpuTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/Op24MainGroupTest.cpp")
+    endif()
+
+    # オペレーター単位のステレオ化。OPZX7 か OP24 を持つ本だけ
+    if(CY_PLUGIN MATCHES "^(2686V|2686VLight|OPZX7S|OP24V)$")
+        target_sources(${CY_GUI_TEST} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/gui/OpStereoTest.cpp")
+    endif()
+
+    # GPU で鳴らしている途中で失敗したとき。エンジンは OPZX7 と OP24 に 1 つずつある
+    if(CY_PLUGIN STREQUAL "OP24V" OR CY_PLUGIN STREQUAL "OPZX7S")
+        target_sources(${CY_GUI_TEST} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/gui/GpuFailureTest.cpp")
     endif()
 
     # 2686VFX にしかない機能 (変調を動かす鍵盤の割り当て、出力の LEVEL と全体のバイパス)
@@ -319,7 +332,8 @@ foreach(CY_PLUGIN IN LISTS CY_GUI_TEST_PLUGINS)
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/StageWaveTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/AttackLevelGuiTest.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/gui/Wave3DTest.cpp"
-            "${CMAKE_CURRENT_SOURCE_DIR}/gui/MidiFileTest.cpp")
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/MidiFileTest.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/gui/NameLabelTest.cpp")
     endif()
 
     # SETTINGS の「声を CPU スレッドで分けて鳴らす」。OP24V は OP24 の負荷の画面で分け方を持つので

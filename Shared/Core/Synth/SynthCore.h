@@ -13,6 +13,9 @@
 class SynthCore
 {
 public:
+    // ops は音源のオペレーター (パッド) の数。持たない音源は 0 (PARAM ENV はチャンネルの 1 本だけ)
+    explicit SynthCore(int ops) : m_paramMod(ops) {}
+
     bool m_pitchResetOnLegato = false;
     UnisonState m_unison;
 
@@ -127,6 +130,7 @@ public:
     bool m_probeHold = false;
 
     float m_probeRaw = 0.0f;
+    float m_probeRawR = 0.0f; // OP STEREO が入っているときだけ書く (4.5.0)
     std::array<float, StageProbe::maxOps> m_probeOps{};
 
     void setStageProbe(StageProbe* probe, bool noModulation)
@@ -146,6 +150,21 @@ public:
     // 1 サンプルぶん書く。ユニゾンは 1 本目だけ
     void probeWrite(float coreValue)
     {
+        probeWriteFrame(m_probeRaw, m_probeRaw, coreValue, coreValue);
+    }
+
+    // 左右が違うコア (OP STEREO) から書く。加工前の右は m_probeRawR (4.5.0)
+    void probeWriteStereo(float coreL, float coreR)
+    {
+        if (m_probe != nullptr) m_probe->stereoSeen = true;
+
+        probeWriteFrame(m_probeRaw, m_probeRawR, coreL, coreR);
+    }
+
+
+private:
+    void probeWriteFrame(float rawL, float rawR, float coreL, float coreR)
+    {
         if (m_probe == nullptr) return;
 
         m_probe->unisonSeen = std::max(m_probe->unisonSeen, m_unison.getTotal());
@@ -155,9 +174,10 @@ public:
             return;
         }
 
-        m_probe->write(m_probeRaw, coreValue, m_probeOps.data(), stageOpCount());
+        m_probe->write(rawL, rawR, coreL, coreR, m_probeOps.data(), stageOpCount());
     }
 
+public:
     // 全コアが override せず、この既定実装を使う
     void virtual setUnisonParams(int index, int total, float detune, float spread,
                                  float paraDetune = 0.0f, float paraDistance = 0.0f) {

@@ -16,6 +16,7 @@ R"CL(
 #pragma OPENCL FP_CONTRACT OFF
 
 #define OPS 8
+#define WIDE_STATE 21 // FmOpWide::stateSize
 #define MAX_SEGMENTS 16
 
 #define FLAG_START 1
@@ -81,6 +82,12 @@ typedef struct {
 	float coreAmp;
 	int interpMode;
 	float tapGain;
+	float opGainL[OPS];
+	float opGainR[OPS];
+	float opLpfCoef[OPS];
+	float opWide[OPS];
+	int opStereo;
+	int stereoPad;
 } VoiceParams;
 
 typedef struct {
@@ -96,6 +103,9 @@ typedef struct {
 	float pitchCents[OPS];
 	float pitchReleaseStart[OPS];
 	float interp[4];
+	float interpR[4];
+	float opLpf[OPS];
+	float opWideState[OPS][WIDE_STATE];
 	float lastSample;
 	float prevSample;
 	int envState[OPS];
@@ -112,6 +122,25 @@ typedef struct {
 	float bend;
 	int initIndex;
 } Segment;
+
+// FmOpWide。同じ音から、位相が 90 度違う 2 本を作る
+__constant float WIDE_COEF[2][4] = {
+	{ 0.47940086558884f, 0.87621849353931f, 0.97659758950819f, 0.99749925593555f },
+	{ 0.16175849836770f, 0.73302893234149f, 0.94534970032911f, 0.99059915668453f }
+};
+
+float widePass(float x, int path, float* h)
+{
+	for (int s = 0; s < 4; ++s) {
+		const float y = WIDE_COEF[path][s] * (x + h[s * 2 + 3]) - h[s * 2 + 1];
+		h[s * 2 + 1] = h[s * 2];
+		h[s * 2] = x;
+		x = y;
+	}
+	h[9] = h[8];
+	h[8] = x;
+	return x;
+}
 
 // CurveCore::processAudio。カーブが切なら進み具合をそのまま返す。
 // 入っていて線形 (Linear) なら、両端のごく近くだけ 0・1 へ寄せる (CurveCore::processRawWith と同じ)
@@ -541,6 +570,7 @@ void coreTick(__global const VoiceParams* vp, VoiceState* s, float bend)
 	for (int i = 0; i < OPS; ++i) cur[i] = 0.0f;
 
 	float finalOut = 0.0f;
+	float finalR = 0.0f;
 
 	for (int d = 0; d < OPS; ++d) {
 		__global const OpParams* p = &vp->op[d];
@@ -564,7 +594,27 @@ void coreTick(__global const VoiceParams* vp, VoiceState* s, float bend)
 
 		if (p->flags & OP_MASK) cur[d] = 0.0f;
 
-		finalOut += cur[d] * vp->outLevel[d];
+		if (!vp->opStereo) {
+			finalOut += cur[d] * vp->outLevel[d];
+		}
+		else if (vp->outLevel[d] > 0.0f) {
+			// FmOpStereo::add
+			float carrier = cur[d] * vp->outLevel[d];
+			if (vp->opLpfCoef[d] < 1.0f) {
+				s->opLpf[d] += vp->opLpfCoef[d] * (carrier - s->opLpf[d]);
+				carrier = s->opLpf[d];
+			}
+			float side = 0.0f;
+			if (vp->opWide[d] >= 0.0f) {
+				float* h = s->opWideState[d];
+				const float m = widePass(carrier, 0, h);
+				side = widePass(carrier, 1, h + 10) * vp->opWide[d];
+				carrier = h[20];
+				h[20] = m;
+			}
+			finalOut += (carrier + side) * vp->opGainL[d];
+			finalR += (carrier - side) * vp->opGainR[d];
+		}
 	}
 
 	finalOut *= vp->coreAmp;
@@ -577,6 +627,21 @@ void coreTick(__global const VoiceParams* vp, VoiceState* s, float bend)
 	s->interp[1] = s->interp[2];
 	s->interp[2] = s->interp[3];
 	s->interp[3] = finalOut;
+
+	// OP STEREO の右。切のあいだは左と同じ値を入れておく
+	if (vp->opStereo) {
+		finalR *= vp->coreAmp;
+		finalR *= 2.0f;
+		if (vp->quantSteps > 0.0f) finalR = round(finalR * vp->quantSteps) / vp->quantSteps;
+	}
+	else {
+		finalR = finalOut;
+	}
+
+	s->interpR[0] = s->interpR[1];
+	s->interpR[1] = s->interpR[2];
+	s->interpR[2] = s->interpR[3];
+	s->interpR[3] = finalR;
 }
 
 // SynthInterp::process
@@ -618,10 +683,10 @@ float interpProcess(int mode, float s_m1, float s_0, float s_1, float s_2, float
 	}
 }
 
-float interpRead(int mode, const VoiceState* s, float frac)
+float interpRead(int mode, const float* h, float frac)
 {
-	if (mode == 2 || mode == 5 || mode == 6) return interpProcess(mode, s->interp[0], s->interp[1], s->interp[2], s->interp[3], frac);
-	return interpProcess(mode, s->interp[1], s->interp[2], s->interp[3], s->interp[3], frac);
+	if (mode == 2 || mode == 5 || mode == 6) return interpProcess(mode, h[0], h[1], h[2], h[3], frac);
+	return interpProcess(mode, h[1], h[2], h[3], h[3], frac);
 }
 
 int anyPlaying(__global const VoiceParams* vp, const VoiceState* s)
@@ -668,6 +733,16 @@ __kernel void render(__global VoiceState* states,
 
 		if (g.flags & FLAG_START) s = inits[g.initIndex];
 
+		// 切のあいだは、フィルターの古い状態を残さない
+		if (!vp->opStereo) {
+			for (int i = 0; i < OPS; ++i) s.opLpf[i] = 0.0f;
+		}
+
+		for (int i = 0; i < OPS; ++i) {
+			if (vp->opStereo && vp->opWide[i] >= 0.0f) continue;
+			for (int h = 0; h < WIDE_STATE; ++h) s.opWideState[i][h] = 0.0f;
+		}
+
 		if (g.flags & FLAG_RELEASE) {
 			for (int i = 0; i < OPS; ++i) {
 				const int f = vp->op[i].flags;
@@ -695,12 +770,19 @@ __kernel void render(__global VoiceState* states,
 			}
 
 			const float frac = (float)s.rateAcc;
-			float sample = interpRead(vp->interpMode, &s, frac) * vp->level;
+			float sample = interpRead(vp->interpMode, s.interp, frac) * vp->level;
 
 			sample *= vp->gainComp;
 
+			float sampleR = sample;
+
+			if (vp->opStereo) {
+				sampleR = interpRead(vp->interpMode, s.interpR, frac) * vp->level;
+				sampleR *= vp->gainComp;
+			}
+
 			outL[k] += (sample * vp->panL) * vp->tapGain;
-			outR[k] += (sample * vp->panR) * vp->tapGain;
+			outR[k] += (sampleR * vp->panR) * vp->tapGain;
 
 			s.alive = anyPlaying(vp, &s);
 		}

@@ -52,6 +52,7 @@
 #include "Shared/Gui/Components/RatioEnv/RatioEnv.h"
 #include "Shared/Gui/Components/WavePreview/WavePreview.h"
 #include "Shared/Gui/Components/TargetCell/TargetCell.h"
+#include "Shared/Gui/Components/NameLabel/NameLabel.h"
 #include "Shared/Gui/Components/SsgHwEnv/SsgHwEnv.h"
 #include "Shared/Gui/Components/SsgHwPEnv/SsgHwPEnv.h"
 #include "Shared/Gui/Components/NudgeButtons/NudgeButtons.h"
@@ -104,6 +105,9 @@ class GuiOpzx7 : public GuiBase
     GuiTextButton panToLBtn;
     GuiTextButton panToCBtn;
     GuiTextButton panToRBtn;
+
+    // オペレーター単位のステレオ化の入り切り (4.5.0)。位置は PANNER の区分で決める
+    GuiToggleButton opStereoToggle;
 
     // LFO
     GuiComponentLfoOpzx7 glLfo;
@@ -193,7 +197,9 @@ class GuiOpzx7 : public GuiBase
     std::unique_ptr<juce::FileChooser> fileChooser;
 
     // 今指しているオペレータの名前。TARGET の隣に出す。
-    GuiLabel opNameLabel;
+    // ラベル (4.5.0) はここで付ける。枠の見出しにも同じものが出る
+    GuiNameLabelEdit opNameLabel;
+    static NameLabel::Group opLabels();
     NormalSeparator opTargetSeparator;
 
     // 一番上の帯の背後へ敷く板。壁紙の上でも読めるようにする
@@ -328,6 +334,16 @@ class GuiOpzx7 : public GuiBase
     GuiComponentSsgHwEnv ssgHwEnvOp;
     GuiComponentWtMod wtModOp;
 
+    // 左右と前後の位置と、横幅 (メートル, 4.5.0)。キャリアとして出力へ足すときだけ効く
+    GuiCategoryLabel catPanner;
+    GuiSlider stereoPan;
+    GuiSlider stereoDepth;
+    GuiToggleButton stereoUseWidth;
+    GuiSlider stereoWidth;
+
+    // OP STEREO が入っていて、OP がキャリアのときだけ動かせる
+    void updateStereoEnabled();
+
     GuiCategoryLabel catMask;
     GuiToggleButton mask; // Mask
     NormalSeparator mmlSeparator;
@@ -402,6 +418,9 @@ class GuiOpzx7 : public GuiBase
     // つまみは TARGET のぶんしか無くなったので、押せるかどうかで
     // 判じられない。鍵で番号を押したときの入り口で見る。
     std::array<bool, Opzx7PrValue::ops> opActive{};
+
+    // 出力へ直に音を足しているオペレーター (キャリア)
+    std::array<bool, Opzx7PrValue::ops> opCarrier{};
 
     // MML の窓へ出す案内。札からも鍵からも同じものを使う。
     static inline const juce::String mmlHint =
@@ -527,6 +546,7 @@ public:
     void updateSePreview();
     void layoutOpSsgEnvCat(juce::Rectangle<int>& rect);
     void layoutOpOptionalCat(juce::Rectangle<int>& rect);
+    void layoutOpPannerCat(juce::Rectangle<int>& rect);
     void layoutOpKsCat(juce::Rectangle<int>& rect, bool rgMode);
     void layoutOpAmpCat(juce::Rectangle<int>& rect, bool rgMode);
     void layoutOpWsCat(juce::Rectangle<int>& rect, int selectedWs);

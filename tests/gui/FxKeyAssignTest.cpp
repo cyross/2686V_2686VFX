@@ -12,6 +12,7 @@
 
 #include <cmath>
 #include <functional>
+#include <map>
 #include <vector>
 
 #include "Core/Processor/PluginProcessor.h"
@@ -419,6 +420,11 @@ TEST_CASE("キーアサイン: 一覧はカスタマイズのときだけ出る"
 // 時計が回らないので、ここから直に呼ぶ。GuiFx が friend にしている。
 struct GuiFxTestAccess
 {
+    static std::vector<juce::Component*> fileButtons(GuiFx& fx)
+    {
+        return { &fx.importFxOrderBtn, &fx.exportFxOrderBtn, &fx.importFxParamBtn, &fx.exportFxParamBtn };
+    }
+
     static void refreshTitles(GuiFx& fx) { fx.updateKeyAssignTitles(); }
 };
 
@@ -542,6 +548,72 @@ TEST_CASE("キーアサイン: カスタマイズでは、割り当てた鍵盤�
     CHECK_FALSE(amp->isTitleIdle());
     CHECK_FALSE(lfo->isTitleIdle());
     CHECK_FALSE(pitch->isTitleIdle());
+
+    editor.reset();
+    processor.releaseResources();
+}
+
+// 効果の部品を「エフェクト」の枠へ移すとき、メインの部品を巻き込まず、
+// 区分の板を置き去りにもしないこと。区分の板は背面 (子の先頭) へ回るので、
+// 子の番号で範囲を覚えると板の数だけずれる。
+TEST_CASE("FX タブ: メインの部品はメインに残り、区分の板は見出しと同じところにある")
+{
+    AudioPlugin2686V processor;
+
+    processor.setPlayConfigDetails(2, 2, kRate, kBlock);
+    processor.prepareToPlay(kRate, kBlock);
+
+    std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+
+    REQUIRE(editor != nullptr);
+
+    std::vector<juce::Component*> all;
+
+    std::function<void(juce::Component*)> collect = [&](juce::Component* parent) {
+        for (auto* c : parent->getChildren()) {
+            all.push_back(c);
+            collect(c);
+        }
+    };
+
+    collect(editor.get());
+
+    GuiFx* fx = nullptr;
+
+    for (auto* c : all) {
+        if (auto* f = dynamic_cast<GuiFx*>(c)) fx = f;
+    }
+
+    REQUIRE(fx != nullptr);
+
+    // 1. キーアサインの一覧とファイルのボタンは、この画面の直接の子のまま
+    int numKeys = 0;
+
+    for (auto* c : all) {
+        for (const auto& target : KA::targets) {
+            if (c->getComponentID() != modId(target.key)) continue;
+
+            ++numKeys;
+            CHECK_MESSAGE(c->getParentComponent() == fx, c->getComponentID().toStdString());
+        }
+    }
+
+    CHECK(numKeys == (int)KA::NumTargets);
+
+    for (auto* button : GuiFxTestAccess::fileButtons(*fx)) CHECK(button->getParentComponent() == fx);
+
+    // 2. 見出しと板は 1 つずつ組なので、どの親でも数が揃う
+    std::map<juce::Component*, int> labels, backdrops;
+
+    for (auto* c : all) {
+        if (!fx->isParentOf(c)) continue;
+
+        if (dynamic_cast<GuiCategoryLabel*>(c) != nullptr) ++labels[c->getParentComponent()];
+        if (dynamic_cast<GuiCategoryBackdrop*>(c) != nullptr) ++backdrops[c->getParentComponent()];
+    }
+
+    CHECK_FALSE(labels.empty());
+    CHECK(labels == backdrops);
 
     editor.reset();
     processor.releaseResources();

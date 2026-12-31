@@ -32,6 +32,9 @@ struct Op24Params
     QualityParams quality;
     UnisonParams unison;
     PanpotParams panpot;
+
+    // オペレーター単位のステレオ化 (4.5.0)
+    bool opStereo = false;
     AmpAdsrParams ampEnvG;
     WtModParams wtMod;
     WtAmpModParams wtAmpMod;

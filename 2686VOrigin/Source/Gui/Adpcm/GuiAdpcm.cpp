@@ -1,4 +1,4 @@
-﻿#include "../../Core/Editor/EditorGuiValues.h"
+﻿#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "./GuiAdpcm.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -25,8 +25,8 @@ namespace
 #include "Shared/Processor/Adpcm/ProcessorAdpcmValues.h"
 
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiAdpcmValues.h"
-#include "./GuiAdpcmText.h"
+#include "Shared/Gui/Const/GuiAdpcmValues.h"
+#include "Shared/Gui/Const/GuiAdpcmText.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "./GuiAdpcmHelpers.h"
 #include "../../Core/Gui/GuiPluginContext.h"
@@ -45,9 +45,9 @@ void GuiAdpcm::setup()
     const juce::String code = AdpcmPrKey::prefix;
     int tabOrder = 1;
 
-    mainGroup.setup(*this, AdpcmGuiText::Group::mainGroup);
+    mainGroup.setup(*this, AdpcmGuiText::Group::mainGroupPcm);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     formCat.setupHwCategory({ .parent = mainGroup.contentCanvas, .title = AdpcmGuiText::Category::form, .detailVisible = true, .enableChangeDetailVisible = true });
 
@@ -257,7 +257,7 @@ void GuiAdpcm::setup()
 
     samplePreview.setup(mainGroup.contentCanvas, GuiColor::WavePreview::AudioFile);
     fileNameLabel.setJustificationType(juce::Justification::centredLeft);
-    fileNameLabel.setColour(juce::Label::outlineColourId, GuiColor::FileLabel::Outline);
+    GuiColor::bind(fileNameLabel, juce::Label::outlineColourId, GuiColor::FileLabel::Outline);
 
     // 音声ファイルのアンロード
     clearButton.setup({ .parent = mainGroup.contentCanvas, .title = AdpcmGuiText::File::clear, .textColor = GuiColor::Button::ClearText, .bgColor = GuiColor::Button::ClearBg, .isReset = false });
@@ -374,6 +374,9 @@ void GuiAdpcm::setup()
 
     setupGraph();
     updateGraph();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiAdpcm::layout(juce::Rectangle<int> content)
@@ -771,22 +774,22 @@ void GuiAdpcm::setupGraph()
     // 4.0.0: 横方向の拡大 (x1〜x32、ホイール、右ボタンで送る)
     graph.setZoomable(true);
 
-    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false });
+    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnAmp.setToggleState(true, juce::dontSendNotification); // デフォルトON
     graphBtnAmp.onClick = [this] { setGraphMode(GraphMode::Amp); };
 
-    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false });
+    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnPitch.onClick = [this] { setGraphMode(GraphMode::Pitch); };
 
 
-    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false });
+    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsg256.onClick = [this] { setGraphMode(GraphMode::SsgSw256); };
 
-    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false });
+    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsgP256.onClick = [this] { setGraphMode(GraphMode::SsgSwP256); };
 
     // PARAM ENV[256] (4.3.0)。鳴っている位置も出す
-    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false });
+    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnParam.onClick = [this] { setGraphMode(GraphMode::ParamEnv256); };
 
     auto repaintGraph = [this]() {
@@ -903,6 +906,8 @@ void GuiAdpcm::applyToneNoiseParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(formCat, file, toneNoiseFormat.name);
+
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultToneNoiseParamDir = file.getParentDirectory().getFullPathName();
@@ -969,6 +974,7 @@ void GuiAdpcm::writeToneNoiseParamFile(const juce::File& file)
     Io::ParamWriter writer(toneNoiseFormat);
     writeToneNoiseParams(writer);
 
+    CategoryLabel::write(formCat, writer, file);
     writer.writeTo(file);
 }
 
@@ -986,6 +992,8 @@ void GuiAdpcm::importQualityParam()
 void GuiAdpcm::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
+
+    CategoryLabel::LoadScope label(qualityPcmComponent.category(), file, pcmQualityFormat.name);
 
 
     // 次回のダイアログ用にディレクトリを保存
@@ -1051,6 +1059,7 @@ void GuiAdpcm::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(pcmQualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityPcmComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -1181,9 +1190,15 @@ void GuiAdpcm::applyChParamFile(const juce::File& file) {
 
         Io::ParamWriter writer(adpcmFormat);
 
+        presetName.clearCategoryLabels();
         writeChParams(writer);
 
+        // 今のラベルは読んだファイルのものではないので残さない (読むとファイル名になる)
+        writer.remove(NameLabel::channelFileKey);
+
         Io::writeConverted(file, writer);
+
+        presetName.loadChannelLabel(file);
 
         return;
     }
@@ -1266,6 +1281,8 @@ void GuiAdpcm::applyChParamFile(const juce::File& file) {
 
     modComponent.readParams(*reader, "wtMod");
     ampModComponent.readParams(*reader, "wtAmpMod");
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiAdpcm::exportChParam()
@@ -1353,6 +1370,8 @@ void GuiAdpcm::setImportingChParams(juce::StringArray& lines, int& index) {
 
 // 書き出す中身。エクスポートと変換の両方から使う。
 void GuiAdpcm::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	// Level
 	levelComponent.writeParams(writer, "level");
 	tapAmpSeq.writeParams(writer, "tapAmp");

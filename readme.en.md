@@ -15,7 +15,8 @@ The "2686V" family is made up of the following plugins.
 - **OPNV**: the OPN-family channels lifted out of 2686V
 - **OPLV**: the OPL-family channels lifted out of 2686V
 - **OPMV**: the OPM-family channels lifted out of 2686V
-- **OPZX7S**: a plugin positioned as a modern FM synthesis operator
+- **OPZX7SV**: a plugin positioned as a modern FM synthesis operator
+- **OP24V**: a plugin for "OP24", our own FM synth with 24 operators (v4.5.0 onwards)
 - **PULSEV**: the pulse channels (SSG, BEEP) lifted out of 2686V
 - **WTV**: the wave memory channels (WT/WT2/WT+) lifted out of 2686V
 - **PCMV**: the PCM channels (RHYTHM/ADPCM/ADPCM+) lifted out of 2686V
@@ -66,10 +67,15 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
   - The OPM-family channels lifted out of 2686V.
   - Carries OPM.
   - Curve Edit Mode can be switched on and off.
-- **OPZX7S**:
+- **OPZX7SV**:
   - A plugin positioned as a modern FM synthesis operator.
   - The OPZX7S channel and Curve Edit Mode extracted from 2686V, with a lower load.
   - Curve Edit Mode applies by default (the traditional linear mode is omitted).
+- **OP24V**:
+  - A plugin for "OP24", our own FM synth with 24 operators, based on OPZX7SV (v4.5.0 onwards).
+  - Carries OP24.
+  - The algorithm is built in a 24 x 24 matrix.
+  - *It is extremely demanding to run, so we recommend using it together with an NVIDIA GPU if possible.*
 - **PULSEV**:
   - The pulse channels (SSG, BEEP) lifted out of 2686V.
   - Carries SSG and BEEP.
@@ -127,6 +133,18 @@ I wanted to write tracks in my DAW that sounded like they came off a "26" or a "
 
 Please refer to [features.en.md](features.en.md) in the same directory.
 
+### 4-1. Notes on processing load (v4.5.0 onwards)
+
+- Render voices on several CPU threads ("CPU threads" on OP24V)
+  - It helps when the PC's CPU has room to spare.
+  - When other software is already using nearly all of the CPU, splitting the voices can make the sound break up more, not less. The smaller the audio buffer (128 samples, for example), the more likely this is.
+  - If the sound breaks up, use a larger buffer, lower the number of threads, or turn the setting off.
+- Tone mode for PCM
+  - With the five "Fit" choices from "Compress (mean)" down, the waveform to play is built ahead of time.
+  - In the cases below it is built when the key is pressed, so the sound may break up. Longer samples and more operators in tone mode make this more likely.
+    - Right after changing the sample or the settings
+    - While PARAM ENV, automation or the like is moving P.OFFSET or P.RATIO
+
 ## 5. Supported OS
 
 - Windows 11 (x64/ARM64) or later
@@ -165,117 +183,103 @@ Please refer to [features.en.md](features.en.md) in the same directory.
 - Windows
   - x86-64
     - VST3
-      - 2686V.vst3 : the "2686V" synth plugin
-      - 2686VLight.vst3 : the "2686VLight" synth plugin
-      - 26V.vst3 : the "26V" synth plugin
-      - 86V.vst3 : the "86V" synth plugin
-      - OPNV.vst3 : the "OPNV" synth plugin
-      - OPLV.vst3 : the "OPLV" synth plugin
-      - OPMV.vst3 : the "OPMV" synth plugin
-      - OPZX7S.vst3 : the "OPZX7S" synth plugin
-      - PULSEV.vst3 : the "PULSEV" synth plugin
-      - WTV.vst3 : the "WTV" synth plugin
-      - PCMV.vst3 : the "PCMV" synth plugin
-      - 2686VFX.vst3 : the "2686VFX" effect plugin
+      - Multi : Multi Channel Plugin Folder
+          - 2686V.vst3 : the "2686V" synth plugin
+          - 2686VLight.vst3 : the "2686VLight" synth plugin
+          - 26V.vst3 : the "26V" synth plugin
+          - 86V.vst3 : the "86V" synth plugin
+      - Legacy: Legacy Channel Plugin Folder
+          - OPNV.vst3 : the "OPNV" synth plugin
+          - OPLV.vst3 : the "OPLV" synth plugin
+          - OPMV.vst3 : the "OPMV" synth plugin
+          - PULSEV.vst3 : the "PULSEV" synth plugin
+          - WTV.vst3 : the "WTV" synth plugin
+          - PCMV.vst3 : the "PCMV" synth plugin
+      - Modern: Modern Channel Plugin Folder
+          - OPZX7SV.vst3 : the "OPZX7SV" synth plugin
+          - OP24V.vst3 : the "OP24V" synth plugin
+      - Fx: Effect Plugin Folder
+          - 2686VFX.vst3 : the "2686VFX" effect plugin
     - Standalone
-      - 2686V.exe : the standalone program for 2686V
-      - 2686VLight.exe : the standalone program for 2686VLight
-      - 26V.exe : the standalone program for 26V
-      - 86V.exe : the standalone program for 86V
-      - OPNV.exe : the standalone program for OPNV
-      - OPLV.exe : the standalone program for OPLV
-      - OPMV.exe : the standalone program for OPMV
-      - OPZX7S.exe : the standalone program for OPZX7S
-      - PULSEV.exe : the standalone program for PULSEV
-      - WTV.exe : the standalone program for WTV
-      - PCMV.exe : the standalone program for PCMV
-      - 2686VFX.exe : the standalone program for 2686VFX
+      - Multi : Multi Channel Plugin Folder
+          - 2686V.exe : the standalone program for 2686V
+          - 2686VLight.exe : the standalone program for 2686VLight
+          - 26V.exe : the standalone program for 26V
+          - 86V.exe : the standalone program for 86V
+      - Legacy: Legacy Channel Plugin Folder
+          - OPNV.exe : the standalone program for OPNV
+          - OPLV.exe : the standalone program for OPLV
+          - OPMV.exe : the standalone program for OPMV
+          - PULSEV.exe : the standalone program for PULSEV
+          - WTV.exe : the standalone program for WTV
+          - PCMV.exe : the standalone program for PCMV
+      - Modern: Modern Channel Plugin Folder
+          - OPZX7SV.exe : the standalone program for OPZX7SV
+          - OP24V.exe : the standalone program for OP24V
+      - Fx: Effect Plugin Folder
+          - 2686VFX.exe : the standalone program for 2686VFX
   - ARM64
     - VST3
-      - 2686V.vst3 : the "2686V" synth plugin
-      - 2686VLight.vst3 : the "2686VLight" synth plugin
-      - 26V.vst3 : the "26V" synth plugin
-      - 86V.vst3 : the "86V" synth plugin
-      - OPNV.vst3 : the "OPNV" synth plugin
-      - OPLV.vst3 : the "OPLV" synth plugin
-      - OPMV.vst3 : the "OPMV" synth plugin
-      - OPZX7S.vst3 : the "OPZX7S" synth plugin
-      - PULSEV.vst3 : the "PULSEV" synth plugin
-      - WTV.vst3 : the "WTV" synth plugin
-      - PCMV.vst3 : the "PCMV" synth plugin
-      - 2686VFX.vst3 : the "2686VFX" effect plugin
+      - Multi : Multi Channel Plugin Folder
+          - 2686V.vst3 : the "2686V" synth plugin
+          - 2686VLight.vst3 : the "2686VLight" synth plugin
+          - 26V.vst3 : the "26V" synth plugin
+          - 86V.vst3 : the "86V" synth plugin
+      - Legacy: Legacy Channel Plugin Folder
+          - OPNV.vst3 : the "OPNV" synth plugin
+          - OPLV.vst3 : the "OPLV" synth plugin
+          - OPMV.vst3 : the "OPMV" synth plugin
+          - PULSEV.vst3 : the "PULSEV" synth plugin
+          - WTV.vst3 : the "WTV" synth plugin
+          - PCMV.vst3 : the "PCMV" synth plugin
+      - Modern: Modern Channel Plugin Folder
+          - OPZX7SV.vst3 : the "OPZX7SV" synth plugin
+          - OP24V.vst3 : the "OP24V" synth plugin
+      - Fx: Effect Plugin Folder
+          - 2686VFX.vst3 : the "2686VFX" effect plugin
     - Standalone
-      - 2686V.exe : the standalone program for 2686V
-      - 2686VLight.exe : the standalone program for 2686VLight
-      - 26V.exe : the standalone program for 26V
-      - 86V.exe : the standalone program for 86V
-      - OPNV.exe : the standalone program for OPNV
-      - OPLV.exe : the standalone program for OPLV
-      - OPMV.exe : the standalone program for OPMV
-      - OPZX7S.exe : the standalone program for OPZX7S
-      - PULSEV.exe : the standalone program for PULSEV
-      - WTV.exe : the standalone program for WTV
-      - PCMV.exe : the standalone program for PCMV
-      - 2686VFX.exe : the standalone program for 2686VFX
+      - Multi : Multi Channel Plugin Folder
+          - 2686V.exe : the standalone program for 2686V
+          - 2686VLight.exe : the standalone program for 2686VLight
+          - 26V.exe : the standalone program for 26V
+          - 86V.exe : the standalone program for 86V
+      - Legacy: Legacy Channel Plugin Folder
+          - OPNV.exe : the standalone program for OPNV
+          - OPLV.exe : the standalone program for OPLV
+          - OPMV.exe : the standalone program for OPMV
+          - PULSEV.exe : the standalone program for PULSEV
+          - WTV.exe : the standalone program for WTV
+          - PCMV.exe : the standalone program for PCMV
+      - Modern: Modern Channel Plugin Folder
+          - OPZX7SV.exe : the standalone program for OPZX7SV
+          - OP24V.exe : the standalone program for OP24V
+      - Fx: Effect Plugin Folder
+          - 2686VFX.exe : the standalone program for 2686VFX
 - Readme.md : brief documentation
 - Readme.en.md : brief documentation (English)
 - COPYING.txt : the GPLv3 licence terms
 - [Dir]Assets : the asset file folder
   - [Dir]2686V
     - [Dir]Presets                 : the preset file folder for 2686V
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
       - [Dir]OPLL Roms             : OPLL ROM preset voices (before using these, please be sure to read "About the presets in the OPLL Roms folder"!)
       - [Dir]SSG Drums             : the preset files the drum samples used by "SSG RHYTHM Sample.xml" were made from
       - [Dir]WT Samples            : reference preset files for wave memory
       - SSG RHYTHM Sample.xml      : a preset for the rhythm sound source sample
       - Tekitou PSG.xml            : a rough-and-ready PSG preset, for reference
       - M-M-Pro                    : presets for the rhythm and ADPCM (DPCM quality) channels doing the voice synthesis from a certain baseball game
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
     - [Dir]2686VLPresets           : the preset file folder for 2686VLight
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
     - [Dir]26VPresets              : the preset file folder for 26V
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
     - [Dir]2686VOPresets           : the preset file folder for 86V
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
-    - [Dir]OPZX7Presets            : the preset file folder for OPZX7S
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
+    - [Dir]OPZX7Presets            : the preset file folder for OPZX7SV
+    - [Dir]OP24Presets             : the preset file folder for OP24
     - [Dir]OPNVPresets             : the preset file folder for OPNV
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
     - [Dir]OPLVPresets             : the preset file folder for OPLV
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
     - [Dir]OPMVPresets             : the preset file folder for OPMV
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
     - [Dir]WTVPresets              : the preset file folder for WTV
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
     - [Dir]PCMVPresets             : the preset file folder for PCMV
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
     - [Dir]PULSEVPresets           : the preset file folder for PULSEV
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
     - [Dir]Resources               : resource files (**never rename, edit or delete this folder or its contents!**)
     - [Dir]Samples                 : the folder for the initial sample (audio) files
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
       - [Dir]M-Pro                 : voice synthesis from a certain baseball game (feat. a certain virtual singer)
       - Noise Close HiHat.wav      : a drum sample file used by "SSG RHYTHM Sample.xml"
       - Noise Open HiHat.wav       : a drum sample file used by "SSG RHYTHM Sample.xml"
@@ -284,77 +288,22 @@ Please refer to [features.en.md](features.en.md) in the same directory.
       - SSG Kick.wav               : a drum sample file used by "SSG RHYTHM Sample.xml"
       - SSG Perc.wav               : a drum sample file used by "SSG RHYTHM Sample.xml"
     - [Dir]AmpEnvParams            : the parameter file folder for the global Amp Env
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
     - [Dir]ChannelParams           : the parameter file folder for each channel
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
     - [Dir]CustomizeColorSettings  : the folder for colour customisation files
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
     - [Dir]DetuneParams            : the parameter file folder for MUL/DET
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
     - [Dir]FxOrders                : the folder for files that store the effect order
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
     - [Dir]FxParams                : the folder for files that store the effect parameters
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
     - [Dir]LfoParams               : the folder for files that store the LFO parameters
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCC3               : the folder of files made for me by Claude Code (v3.3.0 onwards)
     - [Dir]PcmPlayParams           : the parameter file folder for the PCM playback position and so on
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
     - [Dir]PitchEnvParams          : the parameter file folder for pitch envelopes
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-        - [Dir]PitchEnv            : the parameter file folder for the traditional pitch envelope
-        - [Dir]SsgSwPenv11         : for SSG SW Pitch ENV11; replaced with the [256] form (.ssgSwPEnv256) in v4.0.0
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
-        - [Dir]SsgSwPEnv256        : for SSG SW PITCH ENV[256] (Arp / Vibrato / Trill / Se / Bend) (-ch is for a channel's head, -op for operators and pads, because the ON/OFF direction is reversed)
-        - [Dir]TapPitch            : for TAP PITCH SEQUENCER
     - [Dir]QualityParams           : the parameter file folder for audio quality
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
     - [Dir]SsgHwEnvParams          : the parameter file folder for SSG HW AMP ENV and SSG HW PITCH ENV
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCC3               : the folder of files made for me by Claude Code (v3.3.0 onwards)
     - [Dir]SsgSwEnvParams          : the parameter file folder for step envelopes such as SSG SW AMP ENV[256] and for TAP AMP SEQUENCER
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-        - [Dir]SsgSwEnv            : for the traditional 6-step SSG SW AMP ENV; replaced with the [256] form (.ssgSwEnv256) in v4.0.0
-        - [Dir]SsgSwEnv11          : for SSG SW AMP ENV(11); replaced with the [256] form (.ssgSwEnv256) in v4.0.0
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCCv4              : the folder of files made for me by Claude Code (v4.0.0 onwards, using v4.0.0 features)
-        - [Dir]SsgSwEnv256         : for SSG SW AMP ENV[256] (Amp: echoes, NES-style decays, gates, tremolos and more) (-ch is for a channel's head, -op for operators and pads, because the ON/OFF direction is reversed)
-        - [Dir]DutyEnv             : for DUTY RATIO ENVELOPE
-        - [Dir]PeakEnv             : for PEAK RATIO ENVELOPE
-        - [Dir]TlEnv               : for TL ENV (-tl127 for OPNA / OPN / OPM, -tl63 for OPL / OPL3 / OPZX7S). From v4.3.0 they load into the operator PARAM ENV[256] with TARGET set to TL
-        - [Dir]AlgEnv              : for ALG ENV (-alg8 for chips with 8 ALGs, -alg2 for OPL)
-        - [Dir]TapAmp              : for TAP AMP SEQUENCER
     - [Dir]CurveParams             : the parameter file folder for curve editing (only on plugins that have it)
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
     - [Dir]ToneNoiseParams         : the parameter file folder for the Tone/Noise mix and so on
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
     - [Dir]UnisonParams            : the parameter file folder for UNISON/HARMONY
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
     - [Dir]Wavetables              : the waveform file folder
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-        - [Dir]wt                  : the `.wt` files
-        - [Dir]wt2                 : the `.wt2` files
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
     - [Dir]WtModParams             : the parameter file folder for WT PITCH MOD and WT AMP MOD
-      - [Dir]fromCC                : the folder of files made for me by Claude Code
-      - [Dir]fromCC2               : the folder of files made for me by Claude Code (v3.2.0 onwards)
-      - [Dir]fromCC3               : the folder of files made for me by Claude Code (v3.3.0 onwards)
     - sample_bg.png                : a sample wallpaper
     - sample_bg01.png              : a sample wallpaper (the same as sample_bg.png)
     - sample_bg02.png              : a sample wallpaper (edited with Adobe Firefly)

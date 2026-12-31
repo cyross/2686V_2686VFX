@@ -11,6 +11,7 @@
 #include "../GenWave/GenWavePlayer.h"
 #include "../GenWave/GenWaveRender.h"
 #include "../Wave3D/Wave3DRows.h"
+#include "Shared/Core/Gui/GuiComponents.h"
 #include "Shared/Core/Gui/GuiContext.h"
 
 // ============================================================================
@@ -80,6 +81,7 @@ public:
     void setRowHeight(int height);
     static constexpr int scrollBarWidth = 18;
 
+    static constexpr int labelWidth = 160; // チャンネルラベル (4.5.0)
     static constexpr int categoryWidth = 110;
     static constexpr int formatWidth = 80;
     static constexpr int previewWidth = 220;
@@ -133,7 +135,7 @@ public:
     enum class Sort { none = 0, ascending = 1, descending = 2 };
 
     // 並べ替えできる列
-    enum class Column { name = 0, category = 1, format = 2 };
+    enum class Column { name = 0, category = 1, format = 2, label = 3 };
 
     // 読むために開くのか、書き出す先を決めるために開くのか
     enum class Mode { open = 0, save = 1 };
@@ -151,6 +153,10 @@ public:
         juce::String name;      // 拡張子を落とした表示名
         juce::String category;  // 区分 (OPNA / OPM / 波形(WT) …)
         juce::String format;    // JSON / YAML / (無印)
+
+        // チャンネルラベル (4.5.0)。ファイルを開いて読むので、出す行のぶんだけ用意する
+        juce::String label;
+        bool labelLoaded = false;
 
         // フォルダの行。isParent は一番上の「上へ」。
         bool isFolder = false;
@@ -256,7 +262,9 @@ private:
 
     juce::TextEditor keyword;
     juce::ComboBox categoryFilter;
+    GuiComboSkin categoryFilterSkin{ categoryFilter };
     juce::ComboBox formatFilter;
+    GuiComboSkin formatFilterSkin{ formatFilter };
     juce::TextButton folderBtn;
     juce::TextButton newFolderBtn;
     juce::TextButton deleteFolderBtn;
@@ -275,17 +283,20 @@ private:
     // ---- 作り方・見せ方の行 (4.4.1)。値はプロセッサ (browserBpm など) が持つ
     juce::Label tempoLabel;
     juce::Slider tempoSlider;
-    juce::ToggleButton followDawToggle;
+    GuiSliderSkin tempoSliderSkin{ tempoSlider };
+    GuiSwitchToggle followDawToggle;
 
     juce::Label barsLabel;
     juce::ComboBox barsBox;
+    GuiComboSkin barsBoxSkin{ barsBox };
 
     struct NoteControls
     {
         juce::Label label;
         juce::ComboBox division;
-        juce::ToggleButton triplet;
-        juce::ToggleButton dotted;
+        GuiComboSkin divisionSkin{ division };
+        GuiSwitchToggle triplet;
+        GuiSwitchToggle dotted;
     };
 
     NoteControls intervalControls;
@@ -293,24 +304,31 @@ private:
 
     juce::Label keyLabel;
     juce::Slider keySlider;
+    GuiSliderSkin keySliderSkin{ keySlider };
 
     juce::Label cyclesLabel;
     juce::ComboBox cyclesBox;
+    GuiComboSkin cyclesBoxSkin{ cyclesBox };
 
     juce::Label zoomLabel;
     juce::ComboBox zoomBox;
+    GuiComboSkin zoomBoxSkin{ zoomBox };
 
     juce::Label fpsLabel;
     juce::ComboBox fpsBox;
+    GuiComboSkin fpsBoxSkin{ fpsBox };
 
     // 描画 (2D / ウォーターフォール / 3D オシロ。4.5.0)
     juce::Label drawStyleLabel;
     juce::ComboBox drawStyleBox;
+    GuiComboSkin drawStyleBoxSkin{ drawStyleBox };
 
     // 行の高さ (4.5.0)。選択肢と、数値の入力
     juce::Label rowHeightLabel;
     juce::ComboBox rowHeightBox;
+    GuiComboSkin rowHeightBoxSkin{ rowHeightBox };
     juce::Slider rowHeightSlider;
+    GuiSliderSkin rowHeightSliderSkin{ rowHeightSlider };
 
     // 3D の段を作る道具 (行で使い回す)
     Wave3DRowMaker m_rowMaker;
@@ -407,6 +425,7 @@ private:
     void rebuildView();
     void refillCategoryFilter();
     void loadPreview(int itemIndex);
+    void loadLabel(Item& item);
     void dropOldPreviews();
     void loadWavePoints(Item& item);
     void loadAudioShape(Item& item);

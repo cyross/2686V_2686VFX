@@ -35,6 +35,7 @@
 #include "Shared/Gui/Components/WtAmpMod/WtAmpMod.h"
 #include "Shared/Gui/Components/WavePreview/WavePreview.h"
 #include "Shared/Gui/Components/WavePreview/WavePreviewGrid.h"
+#include "Shared/Gui/Components/NameLabel/NameLabel.h"
 #include "Shared/Gui/Components/SsgSwEnv256/SsgSwEnv256.h"
 #include "Shared/Gui/Components/SsgSwPEnv256/SsgSwPEnv256.h"
 #include "Shared/Gui/Components/SsgHwEnv/SsgHwEnv.h"
@@ -109,6 +110,10 @@ class GuiWtPlus : public GuiBase {
     GuiTextButton slotWt2Btn;
     GuiTextButton slotClearBtn;
     GuiLabel slotFileNameLabel;
+
+    // 波形に付ける名前 (4.5.0)。SLOT と TARGET のそれぞれの下に置く
+    GuiNameLabelEdit slotName;
+    GuiNameLabelEdit slotTargetName;
     GuiWavePreviewGrid slotPreviews;
 
     // ---------------- MODULATION ----------------
@@ -212,6 +217,8 @@ public:
         slotWt2Btn(context),
         slotClearBtn(context),
         slotFileNameLabel(context),
+        slotName(context),
+        slotTargetName(context),
         slotPreviews(context),
         modComponent(context),
         ampModComponent(context),

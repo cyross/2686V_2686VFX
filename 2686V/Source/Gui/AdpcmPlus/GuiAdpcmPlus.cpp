@@ -1,4 +1,4 @@
-﻿#include "../../Core/Editor/EditorGuiValues.h"
+﻿#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "./GuiAdpcmPlus.h"
 
 #include "Shared/Core/Gui/GuiRefresh.h"
@@ -25,8 +25,8 @@ namespace
 #include "Shared/Processor/AdpcmPlus/ProcessorAdpcmPlusValues.h"
 
 #include "Shared/Core/Gui/GuiHelpers.h"
-#include "./GuiAdpcmPlusValues.h"
-#include "./GuiAdpcmPlusText.h"
+#include "Shared/Gui/Const/GuiAdpcmPlusValues.h"
+#include "Shared/Gui/Const/GuiAdpcmPlusText.h"
 #include "Shared/Core/Gui/GuiStructs.h"
 #include "../Adpcm/GuiAdpcmHelpers.h"
 #include "../../Core/Gui/GuiPluginContext.h"
@@ -60,7 +60,7 @@ void GuiAdpcmPlus::setup()
     mainGroup.setup(*this, AdpcmPlusGuiText::Group::mainGroup);
     pcmGroup.setup(*this, AdpcmPlusGuiText::Group::pcmGroup);
 
-    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName);
+    presetName.setupComponent(*this, tabOrder, pluginOf(ctx).presetName, code);
 
     formCat.setupHwCategory({ .parent = pcmGroup.contentCanvas, .title = AdpcmPlusGuiText::Category::form, .detailVisible = true, .enableChangeDetailVisible = true });
 
@@ -70,7 +70,13 @@ void GuiAdpcmPlus::setup()
     slotSlider.setup({ .parent = pcmGroup.contentCanvas, .id = code + CPK::AdpcmPlus::slot, .title = AdpcmPlusGuiText::Adpcm::slot, .isReset = true });
     slotSlider.setWantsKeyboardFocus(true);
     slotSlider.setExplicitFocusOrder(++tabOrder);
-    slotSlider.onValueChange = [this] { slotPreviews.setActive((int)slotSlider.getValue()); };
+    slotSlider.onValueChange = [this] {
+        slotPreviews.setActive((int)slotSlider.getValue());
+        slotName.setIndex((int)slotSlider.getValue());
+    };
+
+    slotName.setup(pcmGroup.contentCanvas, NameLabel::adpcmPlusSlots(), false, tabOrder);
+    slotName.setIndex((int)slotSlider.getValue());
 
     // いま画面へ出す PCM。値の置き場所を切り替えるだけで、音には効かない。
     slotTarget.setup({ .parent = pcmGroup.contentCanvas, .title = AdpcmPlusGuiText::Adpcm::target, .isReset = false });
@@ -79,6 +85,8 @@ void GuiAdpcmPlus::setup()
     slotTarget.setWantsKeyboardFocus(true);
     slotTarget.setExplicitFocusOrder(++tabOrder);
     slotTarget.onValueChange = [this] { applySlotTarget(); };
+
+    slotTargetName.setup(pcmGroup.contentCanvas, NameLabel::adpcmPlusSlots(), false, tabOrder);
 
     // 出力レベル
     levelComponent.setupComponent(mainGroup.contentCanvas, tabOrder, code);
@@ -287,13 +295,14 @@ void GuiAdpcmPlus::setup()
     // 32 個あるので 1 行 3 個では縦に伸びすぎる。8 個ずつ 4 行に収める。
     slotPreviews.setup(pcmGroup.contentCanvas, GuiColor::WavePreview::AudioFile,
         Global::AdpcmPlus::slots, 8);
+    slotPreviews.useNameLabels(NameLabel::adpcmPlusSlots());
 
     // プレビューのスロットを押すと、そのスロットを TARGET にする (4.5.0)
     slotPreviews.setOnSlotClicked([this](int slot) {
         if (slotTarget.isEnabled()) slotTarget.setValue(slot, juce::sendNotificationSync);
     });
     fileNameLabel.setJustificationType(juce::Justification::centredLeft);
-    fileNameLabel.setColour(juce::Label::outlineColourId, GuiColor::FileLabel::Outline);
+    GuiColor::bind(fileNameLabel, juce::Label::outlineColourId, GuiColor::FileLabel::Outline);
 
     // 音声ファイルのアンロード
     clearButton.setup({ .parent = pcmGroup.contentCanvas, .title = AdpcmPlusGuiText::File::clear, .textColor = GuiColor::Button::ClearText, .bgColor = GuiColor::Button::ClearBg, .isReset = false });
@@ -419,6 +428,9 @@ void GuiAdpcmPlus::setup()
 
     setupGraph();
     updateGraph();
+
+    // 区分のラベル (4.5.0)。読み込み・書き出しのつなぎが済んでから付ける
+    CategoryLabel::attachAll(ctx, *this, &mainGroup, code + "_");
 }
 
 void GuiAdpcmPlus::layout(juce::Rectangle<int> content)
@@ -560,7 +572,9 @@ void GuiAdpcmPlus::layout(juce::Rectangle<int> content)
     // SLOT と TARGET は畳めない場所へ置く。下の区分をすべて束ねるつまみなので、
     // 隠れてしまうと選び直せなくなる。
     layoutMain({ .mainRect = pRect, .label = &slotSlider.label, .component = &slotSlider });
+    layoutMain({ .mainRect = pRect, .component = &slotName });
     layoutMain({ .mainRect = pRect, .label = &slotTarget.label, .component = &slotTarget });
+    layoutMain({ .mainRect = pRect, .component = &slotTargetName });
 
     pRect.removeFromTop(CoreGuiValue::Category::gapBelow);
 
@@ -641,6 +655,19 @@ void GuiAdpcmPlus::applySlotTarget()
     updateSlotFileName(targetSlot());
 
     slotPreviews.setSelected(targetSlot());
+    slotTargetName.setIndex(targetSlot());
+}
+
+void GuiAdpcmPlus::loadSlotFile(int slot, const juce::File& file)
+{
+    const auto labels = NameLabel::adpcmPlusSlots();
+    const auto oldLabel = NameLabel::get(ctx, labels, slot);
+
+    pluginOf(ctx).loadAdpcmPlusFile(slot, file);
+
+    updateSlotFileName(slot);
+
+    NameLabel::afterLoad(ctx, *this, labels, slot, oldLabel);
 }
 
 // 読み込んだ PCM の名前を出す。出すのは画面に出ているスロットだけ。
@@ -952,22 +979,22 @@ void GuiAdpcmPlus::setupGraph()
     // 4.0.0: 横方向の拡大 (x1〜x32、ホイール、右ボタンで送る)
     graph.setZoomable(true);
 
-    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false });
+    graphBtnAmp.setup({ .parent = *this, .title = "AMP", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnAmp.setToggleState(true, juce::dontSendNotification); // デフォルトON
     graphBtnAmp.onClick = [this] { setGraphMode(GraphMode::Amp); };
 
-    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false });
+    graphBtnPitch.setup({ .parent = *this, .title = "PIT", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnPitch.onClick = [this] { setGraphMode(GraphMode::Pitch); };
 
 
-    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false });
+    graphBtnSsg256.setup({ .parent = *this, .title = "S256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsg256.onClick = [this] { setGraphMode(GraphMode::SsgSw256); };
 
-    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false });
+    graphBtnSsgP256.setup({ .parent = *this, .title = "P256", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnSsgP256.onClick = [this] { setGraphMode(GraphMode::SsgSwP256); };
 
     // PARAM ENV[256] (4.3.0)。鳴っている位置も出す
-    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false });
+    graphBtnParam.setup({ .parent = *this, .title = "PRM", .isReset = false, .isResized = false, .isRadio = true });
     graphBtnParam.onClick = [this] { setGraphMode(GraphMode::ParamEnv256); };
 
     auto repaintGraph = [this]() {
@@ -1089,6 +1116,8 @@ void GuiAdpcmPlus::applyToneNoiseParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
 
+    CategoryLabel::LoadScope label(formCat, file, toneNoiseFormat.name);
+
 
     // 次回のダイアログ用にディレクトリを保存
     pluginOf(ctx).defaultToneNoiseParamDir = file.getParentDirectory().getFullPathName();
@@ -1154,6 +1183,7 @@ void GuiAdpcmPlus::writeToneNoiseParamFile(const juce::File& file)
     Io::ParamWriter writer(toneNoiseFormat);
     writeToneNoiseParams(writer);
 
+    CategoryLabel::write(formCat, writer, file);
     writer.writeTo(file);
 }
 
@@ -1171,6 +1201,8 @@ void GuiAdpcmPlus::importQualityParam()
 void GuiAdpcmPlus::applyQualityParamFile(const juce::File& file)
 {
     if (!file.existsAsFile()) return;
+
+    CategoryLabel::LoadScope label(qualityPcmComponent.category(), file, pcmQualityFormat.name);
 
 
     // 次回のダイアログ用にディレクトリを保存
@@ -1236,6 +1268,7 @@ void GuiAdpcmPlus::writeQualityParamFile(const juce::File& file)
     Io::ParamWriter writer(pcmQualityFormat);
     writeQualityParams(writer);
 
+    CategoryLabel::write(qualityPcmComponent.category(), writer, file);
     writer.writeTo(file);
 }
 
@@ -1385,6 +1418,9 @@ void GuiAdpcmPlus::applyChParamFile(const juce::File& file) {
             pluginOf(ctx).loadAdpcmPlusFile(i, juce::File(path));
         }
 
+        // 名前 (4.5.0)。無いファイルでは、読み込んだ音声のファイル名のまま
+        NameLabel::read(ctx, r, NameLabel::adpcmPlusSlots(), i);
+
         setParamValue(slotPrefix + CPK::Tn::tone,
             r.getFloat("tone", getParamValue(slotPrefix + CPK::Tn::tone)));
         setParamValue(slotPrefix + CPK::Tn::noise,
@@ -1454,6 +1490,8 @@ void GuiAdpcmPlus::applyChParamFile(const juce::File& file) {
 
     modComponent.readParams(*reader, "wtMod");
     ampModComponent.readParams(*reader, "wtAmpMod");
+
+    presetName.loadChannelLabel(file, &*reader);
 }
 
 void GuiAdpcmPlus::exportChParam()
@@ -1482,6 +1520,8 @@ void GuiAdpcmPlus::writeChParamFile(const juce::File& file)
 }
 
 void GuiAdpcmPlus::writeChParams(Io::ParamWriter& writer) {
+	presetName.writeChannelLabel(writer);
+
 	            // Level
 	            levelComponent.writeParams(writer, "level");
 	            tapAmpSeq.writeParams(writer, "tapAmp");
@@ -1500,6 +1540,8 @@ void GuiAdpcmPlus::writeChParams(Io::ParamWriter& writer) {
 
         // 名前ではなく場所を残す。読み戻すときに File を作れるようにするため。
         w.set("filePath", pluginOf(ctx).toStoredPath(pluginOf(ctx).adpcmPlusFilePaths[(size_t)i], pluginOf(ctx).defaultSampleDir, false));
+
+        NameLabel::write(ctx, w, NameLabel::adpcmPlusSlots(), i);
 
         w.set("tone", getParamValue(slotPrefix + CPK::Tn::tone));
         w.set("noise", getParamValue(slotPrefix + CPK::Tn::noise));

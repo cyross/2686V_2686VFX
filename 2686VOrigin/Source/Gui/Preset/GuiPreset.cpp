@@ -1,4 +1,4 @@
-﻿#include "../../Core/Editor/EditorGuiValues.h"
+﻿#include "Shared/Core/Editor/EditorGuiValues.h"
 #include "./GuiPreset.h"
 
 #include "../../Core/Processor/PluginProcessor.h"
@@ -10,10 +10,10 @@
 #include "./PresetKeys.h"
 #include "./PresetValues.h"
 
-#include "./GuiPresetValues.h"
-#include "./GuiPresetText.h"
+#include "Shared/Gui/Const/GuiPresetValues.h"
+#include "Shared/Gui/Const/GuiPresetText.h"
 #include "Shared/Core/Gui/GuiStructs.h"
-#include "../../Core/Editor/EditorGuiText.h"
+#include "Shared/Core/Editor/EditorGuiText.h"
 
 #include <algorithm>
 #include "../../Core/Gui/GuiPluginContext.h"
@@ -32,7 +32,7 @@ namespace
         case OscMode::OPNA: return EditorGuiText::Tab::opna;
         case OscMode::SSG: return EditorGuiText::Tab::ssg;
         case OscMode::RHYTHM: return EditorGuiText::Tab::rhythm;
-        case OscMode::ADPCM: return EditorGuiText::Tab::adpcm;
+        case OscMode::ADPCM: return EditorGuiText::Tab::pcm;
         default: break;
         }
 
@@ -62,9 +62,9 @@ public:
 	// 色は部品へ写るので、行を差し替えるたびに写し直す
 	void applyColours()
 	{
-		button.setColour(juce::TextButton::textColourOffId, GuiColor::TextButton::Text);
-		button.setColour(juce::TextButton::textColourOnId, GuiColor::TextButton::TextOn);
-		button.setColour(juce::TextButton::buttonColourId, GuiColor::TextButton::Bg);
+		GuiColor::bind(button, juce::TextButton::textColourOffId, GuiColor::TextButton::Text);
+		GuiColor::bind(button, juce::TextButton::textColourOnId, GuiColor::TextButton::TextOn);
+		GuiColor::bind(button, juce::TextButton::buttonColourId, GuiColor::TextButton::Bg);
 	}
 
 	void resized() override
@@ -109,7 +109,7 @@ void GuiPreset::setup()
 
     pathLabel.setup({ .parent = *this, .title = currentFolder.getFullPathName()});
     pathLabel.setJustificationType(juce::Justification::left);
-    pathLabel.setColour(juce::Label::backgroundColourId, GuiColor::PresetTab::PathBg);
+    GuiColor::bind(pathLabel, juce::Label::backgroundColourId, GuiColor::PresetTab::PathBg);
     pathLabel.setWantsKeyboardFocus(false);
 
     /********************
@@ -423,7 +423,7 @@ void GuiPreset::setup()
 
     filePathEditor.setup({ .parent = *this, .title = PresetKey::MetaData::Label::filePath, .isMultiLine = false });
     filePathEditor.setText(pluginOf(ctx).presetFilePath);
-    filePathEditor.setColour(juce::TextEditor::backgroundColourId, GuiColor::PresetTab::FilePathBg);
+    GuiColor::bind(filePathEditor, juce::TextEditor::backgroundColourId, GuiColor::PresetTab::FilePathBg);
     filePathEditor.setReadOnly(true); // ユーザーには手打ちさせない
     filePathEditor.setWantsKeyboardFocus(false);
 

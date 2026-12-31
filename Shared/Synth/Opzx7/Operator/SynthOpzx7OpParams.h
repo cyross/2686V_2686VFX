@@ -13,6 +13,7 @@
 #include "Shared/Generator/Fm/Fix/FmFixParams.h"
 #include "Shared/Core/Synth/CommonParams.h"
 #include "Shared/Generator/WtMod/GenWtAmpModulator.h"
+#include "Shared/Core/Fm/FmOpStereo.h"
 #include "Shared/Core/Fm/FmSsgWaveParams.h"
 
 struct Opzx7OpParams
@@ -53,4 +54,7 @@ struct Opzx7OpParams
 
     // --- Mask ---
     bool mask = false;
+
+    // 左右と前後の位置。キャリアとして出力へ足すときだけ効く (4.5.0)
+    FmOpStereoParams stereo;
 };
