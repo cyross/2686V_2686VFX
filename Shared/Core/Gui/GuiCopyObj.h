@@ -402,6 +402,8 @@ struct CopyPanpot {
 struct CopyOpStereo {
 	float pan;
 	float depth;
+	bool useWidth;
+	float width;
 };
 
 struct CopyPcm {

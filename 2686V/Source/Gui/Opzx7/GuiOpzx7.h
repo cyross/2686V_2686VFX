@@ -334,10 +334,12 @@ class GuiOpzx7 : public GuiBase
     GuiComponentSsgHwEnv ssgHwEnvOp;
     GuiComponentWtMod wtModOp;
 
-    // 左右と前後の位置 (メートル, 4.5.0)。キャリアとして出力へ足すときだけ効く
+    // 左右と前後の位置と、横幅 (メートル, 4.5.0)。キャリアとして出力へ足すときだけ効く
     GuiCategoryLabel catPanner;
     GuiSlider stereoPan;
     GuiSlider stereoDepth;
+    GuiToggleButton stereoUseWidth;
+    GuiSlider stereoWidth;
 
     // OP STEREO が入っていて、OP がキャリアのときだけ動かせる
     void updateStereoEnabled();

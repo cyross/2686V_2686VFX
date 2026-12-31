@@ -400,6 +400,7 @@ namespace Opzx7Gpu
 			p.opGainL[i] = c.m_stereo.gainL[(size_t)i];
 			p.opGainR[i] = c.m_stereo.gainR[(size_t)i];
 			p.opLpfCoef[i] = c.m_stereo.lpfCoef[(size_t)i];
+			p.opWide[i] = c.m_stereo.wide[(size_t)i];
 		}
 	}
 
@@ -435,7 +436,10 @@ namespace Opzx7Gpu
 			s.interpR[k] = c.m_interpR.s[k];
 		}
 
-		for (int i = 0; i < ops; ++i) s.opLpf[i] = c.m_stereo.lpfState[(size_t)i];
+		for (int i = 0; i < ops; ++i) {
+			s.opLpf[i] = c.m_stereo.lpfState[(size_t)i];
+			std::memcpy(s.opWideState[i], c.m_stereo.wideState[(size_t)i].state.data(), sizeof(s.opWideState[i]));
+		}
 
 		s.lastSample = c.m_lastSample;
 		s.prevSample = c.m_prevSample;

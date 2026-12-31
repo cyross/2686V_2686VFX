@@ -132,6 +132,8 @@ void Opzx7Processor::init(juce::AudioProcessorValueTreeState& apvts, WtModWaveSt
         pOpMask[op] = PrHelper::setupOpMaskPtr(apvts, p);
         pOpStereoPan[op] = apvts.getRawParameterValue(p + CPK::Fm::stereoPan);
         pOpStereoDepth[op] = apvts.getRawParameterValue(p + CPK::Fm::stereoDepth);
+        pOpStereoUseWidth[op] = apvts.getRawParameterValue(p + CPK::Fm::stereoUseWidth);
+        pOpStereoWidth[op] = apvts.getRawParameterValue(p + CPK::Fm::stereoWidth);
 
         PrHelper::setupOpSsgWavePtrs(apvts, p, pOpSsgWave[op]);
         ValueEnv::setupPtrs(apvts, p, ValueEnv::duty(), pOpSsgDutyEnv[op], stepTables);
@@ -223,6 +225,8 @@ void Opzx7Processor::applyOp(Opzx7Params& p, int op)
     p.op[op].mask = PrHelper::getBool(pOpMask[op]);
     p.op[op].stereo.pan = PrHelper::getFloat(pOpStereoPan[op]);
     p.op[op].stereo.depth = PrHelper::getFloat(pOpStereoDepth[op]);
+    p.op[op].stereo.useWidth = PrHelper::getBool(pOpStereoUseWidth[op]);
+    p.op[op].stereo.width = PrHelper::getFloat(pOpStereoWidth[op]);
     p.op[op].delay = PrHelper::getFloat(pOpDelay[op]);
 
     limitOp(p, op);

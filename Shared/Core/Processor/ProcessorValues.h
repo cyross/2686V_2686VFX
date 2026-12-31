@@ -1037,6 +1037,18 @@ namespace CPV
 			inline constexpr float max = 10.0f;
 			inline constexpr float initial = 0.0f;
 		}
+
+		namespace UseWidth
+		{
+			inline constexpr bool initial = false;
+		}
+
+		namespace Width
+		{
+			inline constexpr float min = 0.0f;
+			inline constexpr float max = 10.0f;
+			inline constexpr float initial = 0.0f;
+		}
 	}
 
 	namespace OplRg

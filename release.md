@@ -27,8 +27,9 @@
   - OPZX7 (2686V・2686VLight・OPZX7SV)・OP24V
 - **オペレーターを左右・前後に置く「OP STEREO」を追加**
   - 「PANNER」区分 (OPTIONAL の下) で、オペレーターごとに PAN (左右) と DEPTH (前後) の位置をメートルで決める (どちらも -10〜10)
+  - WIDTH で、音源そのものの横幅を決める (0〜10m)。「USE WIDTH」を入れたオペレーターだけに効く (初期値は切)。同じ幅でも、遠いほど狭く聞こえる
   - 離れるほど小さく、こもった音になる。後ろは前よりこもる。効くのはキャリアが音を出すときだけで、変調はモノラルのまま
-  - PARAM ENV と TAP PARAM SEQUENCER の TARGET に「STEREO PAN」「STEREO DEPTH」を追加
+  - PARAM ENV と TAP PARAM SEQUENCER の TARGET に「STEREO PAN」「STEREO DEPTH」「STEREO WIDTH」を追加
   - 生成過程プレビューの「① 加工前」「② 音源の加工後」にも、入のときだけ L・R の線を出す
   - PANPOT の「OP STEREO」を入れたときだけ効く (初期値は切)。OPZX7 (2686V・2686VLight・OPZX7SV)・OP24V
 - **PCM に「等速」「音色モード」「1秒モード」を追加**

@@ -210,6 +210,8 @@ namespace CPK
 		static inline const juce::String opStereo = "_STEREO_EN";
 		static inline const juce::String stereoPan = "_ST_PAN";
 		static inline const juce::String stereoDepth = "_ST_DEPTH";
+		static inline const juce::String stereoUseWidth = "_ST_WIDTH_EN";
+		static inline const juce::String stereoWidth = "_ST_WIDTH";
 
 		static inline const juce::String rgEn = "_R_EN";
 		static inline const juce::String rgAr = "_R_AR";

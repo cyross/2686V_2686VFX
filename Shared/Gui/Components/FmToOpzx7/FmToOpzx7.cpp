@@ -213,6 +213,8 @@ namespace
         op.set("mask", env.mask);
         op.set("stereoPan", CPV::OpStereo::Pan::initial);
         op.set("stereoDepth", CPV::OpStereo::Depth::initial);
+        op.set("stereoUseWidth", CPV::OpStereo::UseWidth::initial);
+        op.set("stereoWidth", CPV::OpStereo::Width::initial);
 
         // レジスタ側は OPZX7S の初期値のまま
         op.set("rgAr", CPV::Opzx7Rg::Ar::initial);
@@ -470,6 +472,8 @@ namespace
         op.set("mask", false);
         op.set("stereoPan", CPV::OpStereo::Pan::initial);
         op.set("stereoDepth", CPV::OpStereo::Depth::initial);
+        op.set("stereoUseWidth", CPV::OpStereo::UseWidth::initial);
+        op.set("stereoWidth", CPV::OpStereo::Width::initial);
 
         Notes ignored;
 

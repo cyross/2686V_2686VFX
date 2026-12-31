@@ -6,6 +6,8 @@
 
 #include <cstdint>
 
+#include "Shared/Core/Fm/FmOpStereo.h"
+
 namespace Op24Gpu
 {
 	inline constexpr int ops = 24; // Op24PrValue::ops と同じ (4.5.0 で 8 から 24 へ)
@@ -95,6 +97,7 @@ namespace Op24Gpu
 		float opGainL[ops];
 		float opGainR[ops];
 		float opLpfCoef[ops];     // 1.0 は素通し
+		float opWide[ops];        // 広がり。負は切
 		std::int32_t opStereo;    // 0: 切
 		std::int32_t stereoPad;
 	};
@@ -116,6 +119,7 @@ namespace Op24Gpu
 		float interp[4];
 		float interpR[4];             // OP STEREO の右。切のあいだは interp と同じ
 		float opLpf[ops];             // OP STEREO の、高域を削るフィルターの状態
+		float opWideState[ops][FmOpWide::stateSize]; // OP STEREO の、位相をずらすフィルターの状態
 		float lastSample;
 		float prevSample;
 		std::int32_t envState[ops];  // 0: Idle 1: Attack 2: Decay 3: Sustain 4: Release
@@ -138,4 +142,5 @@ namespace Op24Gpu
 	static_assert(sizeof(OpParams) % 8 == 0);
 	static_assert(sizeof(VoiceParams) % 8 == 0);
 	static_assert(sizeof(VoiceState) % 8 == 0);
+	static_assert(FmOpWide::stateSize == 21); // カーネルの WIDE_STATE
 }

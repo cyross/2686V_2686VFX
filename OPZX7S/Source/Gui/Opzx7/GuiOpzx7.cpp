@@ -532,6 +532,8 @@ GuiOpzx7::GuiOpzx7(const GuiContext& context) :
     catPanner(context),
     stereoPan(context),
     stereoDepth(context),
+    stereoUseWidth(context),
+    stereoWidth(context),
     catMask(context),
     mask(context),
     mmlSeparator(context),
@@ -1501,7 +1503,7 @@ void GuiOpzx7::setup()
     bypass.setWantsKeyboardFocus(true);
     bypass.setExplicitFocusOrder(++tabOrder);
 
-    // 左右と前後の位置 (4.5.0)。OPTIONAL の下に置く
+    // 左右と前後の位置と、横幅 (4.5.0)。OPTIONAL の下に置く
     catPanner.setupSwCategory({ .parent = colAmp.contentCanvas, .title = Opzx7GuiText::Category::panner, .enableChangeDetailVisible = true });
 
     stereoPan.setup(GuiSlider::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::stereoPan, .title = Opzx7GuiText::Fm::Op::StereoPan, .isReset = true });
@@ -1515,6 +1517,17 @@ void GuiOpzx7::setup()
     stereoDepth.setValueBoxSample(Opzx7GuiText::Fm::Op::StereoWidest);
     stereoDepth.setWantsKeyboardFocus(true);
     stereoDepth.setExplicitFocusOrder(++tabOrder);
+
+    stereoUseWidth.setup(GuiToggleButton::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::stereoUseWidth, .title = Opzx7GuiText::Fm::Op::StereoUseWidth, .isReset = true });
+    stereoUseWidth.setWantsKeyboardFocus(true);
+    stereoUseWidth.setExplicitFocusOrder(++tabOrder);
+    stereoUseWidth.watchToggle([this] { updateStereoEnabled(); });
+
+    stereoWidth.setup(GuiSlider::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::stereoWidth, .title = Opzx7GuiText::Fm::Op::StereoWidth, .isReset = true });
+    stereoWidth.setTextValueSuffix(Opzx7GuiText::Fm::Op::StereoUnit);
+    stereoWidth.setValueBoxSample(Opzx7GuiText::Fm::Op::StereoWidest);
+    stereoWidth.setWantsKeyboardFocus(true);
+    stereoWidth.setExplicitFocusOrder(++tabOrder);
 
     catSsgEnv.setupSwCategory({ .parent = colAmp.contentCanvas, .title = Opzx7GuiText::Category::ssgEnv, .enableChangeDetailVisible = true });
 
@@ -2107,6 +2120,8 @@ void GuiOpzx7::updateStereoEnabled()
 
     stereoPan.setEnabledWithLabel(enable);
     stereoDepth.setEnabledWithLabel(enable);
+    stereoUseWidth.setEnabled(enable);
+    stereoWidth.setEnabledWithLabel(enable && stereoUseWidth.getToggleState());
 }
 
 // AL は USE AL が入っていて、TARGET のオペレーターが使われているときだけ動かせる (4.5.0)
@@ -2421,6 +2436,8 @@ void GuiOpzx7::rebind(int opIndex)
 
     stereoPan.rebind(code + CPK::Fm::stereoPan);
     stereoDepth.rebind(code + CPK::Fm::stereoDepth);
+    stereoUseWidth.rebind(code + CPK::Fm::stereoUseWidth);
+    stereoWidth.rebind(code + CPK::Fm::stereoWidth);
     updateStereoEnabled();
 
     pitchEnv.rebind(code);
@@ -3655,11 +3672,15 @@ void GuiOpzx7::layoutOpPannerCat(juce::Rectangle<int>& rect) {
 
     stereoPan.setVisibleWithLabel(visible);
     stereoDepth.setVisibleWithLabel(visible);
+    stereoUseWidth.setVisible(visible);
+    stereoWidth.setVisibleWithLabel(visible);
 
     if (visible)
     {
         layoutRow({ .rowRect = rect, .label = &stereoPan.label, .component = &stereoPan });
         layoutRow({ .rowRect = rect, .label = &stereoDepth.label, .component = &stereoDepth });
+        layoutRow({ .rowRect = rect, .component = &stereoUseWidth });
+        layoutRow({ .rowRect = rect, .label = &stereoWidth.label, .component = &stereoWidth });
 
         rect.removeFromTop(CoreGuiValue::Category::gapBelow);
     }
@@ -3741,6 +3762,8 @@ void GuiOpzx7::copyOpParams(int p, CopyOpzx7Op& copyObj) {
     copyObj.mask.mask = mask.getToggleState();
     copyObj.stereo.pan = (float)stereoPan.getValue();
     copyObj.stereo.depth = (float)stereoDepth.getValue();
+    copyObj.stereo.useWidth = stereoUseWidth.getToggleState();
+    copyObj.stereo.width = (float)stereoWidth.getValue();
 
     fix.copyParams(copyObj.fix);
     lfo.copyParams(copyObj.lfo);
@@ -3820,6 +3843,8 @@ void GuiOpzx7::pasteOpParams(int p, CopyOpzx7Op& copyObj) {
     mask.setToggleState(copyObj.mask.mask, juce::sendNotification);
     stereoPan.setValue(copyObj.stereo.pan, juce::sendNotification);
     stereoDepth.setValue(copyObj.stereo.depth, juce::sendNotification);
+    stereoUseWidth.setToggleState(copyObj.stereo.useWidth, juce::sendNotification);
+    stereoWidth.setValue(copyObj.stereo.width, juce::sendNotification);
 
     fix.pasteParams(copyObj.fix);
     lfo.pasteParams(copyObj.lfo);
@@ -4379,6 +4404,8 @@ void GuiOpzx7::readOpParams(int opIndex, const Io::ParamReader& r) {
     mask.setToggleState(r.getBool("mask", mask.getToggleState()), juce::sendNotification);
     stereoPan.setValue(r.getFloat("stereoPan", (float)stereoPan.getValue()), juce::sendNotification);
     stereoDepth.setValue(r.getFloat("stereoDepth", (float)stereoDepth.getValue()), juce::sendNotification);
+    stereoUseWidth.setToggleState(r.getBool("stereoUseWidth", stereoUseWidth.getToggleState()), juce::sendNotification);
+    stereoWidth.setValue(r.getFloat("stereoWidth", (float)stereoWidth.getValue()), juce::sendNotification);
 
     // Wave Shape
     ws.setSelectedId(r.getInt("ws", ws.getSelectedId()), juce::sendNotification);
@@ -4502,6 +4529,8 @@ void GuiOpzx7::writeOpParams(int opIndex, Io::ParamWriter& w) {
     w.set("mask", mask.getToggleState());
     w.set("stereoPan", (float)stereoPan.getValue());
     w.set("stereoDepth", (float)stereoDepth.getValue());
+    w.set("stereoUseWidth", stereoUseWidth.getToggleState());
+    w.set("stereoWidth", (float)stereoWidth.getValue());
 
     // Wave Shape
     w.set("ws", ws.getSelectedId());

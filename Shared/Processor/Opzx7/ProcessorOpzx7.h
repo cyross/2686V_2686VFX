@@ -62,6 +62,8 @@ class Opzx7Processor : public PrBase, public ParamMod::Applier
     std::atomic<float>* pOpStereo = nullptr;
     std::array<std::atomic<float>*, Opzx7PrValue::ops> pOpStereoPan = { nullptr };
     std::array<std::atomic<float>*, Opzx7PrValue::ops> pOpStereoDepth = { nullptr };
+    std::array<std::atomic<float>*, Opzx7PrValue::ops> pOpStereoUseWidth = { nullptr };
+    std::array<std::atomic<float>*, Opzx7PrValue::ops> pOpStereoWidth = { nullptr };
 
     // TAP AMP / PITCH SEQUENCER
     TapSeq::Ptrs pTapAmp;

@@ -101,6 +101,8 @@ namespace Opzx7GuiText
 			static inline const juce::String Mask = u8"MASK";
 			static inline const juce::String StereoPan = u8"PAN";
 			static inline const juce::String StereoDepth = u8"DEPTH";
+			static inline const juce::String StereoUseWidth = u8"USE WIDTH";
+			static inline const juce::String StereoWidth = u8"WIDTH";
 			static inline const juce::String StereoUnit = u8" m";
 			static inline const juce::String StereoWidest = u8"-9.9999 m"; // 数値の枠の幅を決める、いちばん長い値
 			static inline const juce::String Fix = u8"Enable";

@@ -26,8 +26,9 @@
   - OPZX7 (2686V, 2686VLight, OPZX7SV) and OP24V
 - **Added "OP STEREO", which places operators left to right and front to back**
   - The "PANNER" section (below OPTIONAL) sets a position in metres for each operator: PAN (left to right) and DEPTH (front to back), both from -10 to 10
+  - WIDTH sets how wide the source itself is (0 to 10 metres). It works only for operators with "USE WIDTH" on (off by default). The same width sounds narrower farther away
   - The farther away, the quieter and duller, and duller behind than in front. It applies only where a carrier is output; modulation stays mono
-  - "STEREO PAN" and "STEREO DEPTH" were added to the TARGET list of PARAM ENV and TAP PARAM SEQUENCER
+  - "STEREO PAN", "STEREO DEPTH" and "STEREO WIDTH" were added to the TARGET list of PARAM ENV and TAP PARAM SEQUENCER
   - While it is on, "1 Raw" and "2 After core" in the build process preview also show the L and R lines
   - Works only while "OP STEREO" in PANPOT is on (off by default). OPZX7 (2686V, 2686VLight, OPZX7SV) and OP24V
 - **PCM: added "Fixed speed", "Tone mode" and "1 sec mode"**

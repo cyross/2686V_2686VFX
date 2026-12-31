@@ -16,6 +16,7 @@ R"CL(
 #pragma OPENCL FP_CONTRACT OFF
 
 #define OPS 8
+#define WIDE_STATE 21 // FmOpWide::stateSize
 #define MAX_SEGMENTS 16
 
 #define FLAG_START 1
@@ -84,6 +85,7 @@ typedef struct {
 	float opGainL[OPS];
 	float opGainR[OPS];
 	float opLpfCoef[OPS];
+	float opWide[OPS];
 	int opStereo;
 	int stereoPad;
 } VoiceParams;
@@ -103,6 +105,7 @@ typedef struct {
 	float interp[4];
 	float interpR[4];
 	float opLpf[OPS];
+	float opWideState[OPS][WIDE_STATE];
 	float lastSample;
 	float prevSample;
 	int envState[OPS];
@@ -119,6 +122,25 @@ typedef struct {
 	float bend;
 	int initIndex;
 } Segment;
+
+// FmOpWide。同じ音から、位相が 90 度違う 2 本を作る
+__constant float WIDE_COEF[2][4] = {
+	{ 0.47940086558884f, 0.87621849353931f, 0.97659758950819f, 0.99749925593555f },
+	{ 0.16175849836770f, 0.73302893234149f, 0.94534970032911f, 0.99059915668453f }
+};
+
+float widePass(float x, int path, float* h)
+{
+	for (int s = 0; s < 4; ++s) {
+		const float y = WIDE_COEF[path][s] * (x + h[s * 2 + 3]) - h[s * 2 + 1];
+		h[s * 2 + 1] = h[s * 2];
+		h[s * 2] = x;
+		x = y;
+	}
+	h[9] = h[8];
+	h[8] = x;
+	return x;
+}
 
 // CurveCore::processAudio。カーブが切なら進み具合をそのまま返す。
 // 入っていて線形 (Linear) なら、両端のごく近くだけ 0・1 へ寄せる (CurveCore::processRawWith と同じ)
@@ -582,8 +604,16 @@ void coreTick(__global const VoiceParams* vp, VoiceState* s, float bend)
 				s->opLpf[d] += vp->opLpfCoef[d] * (carrier - s->opLpf[d]);
 				carrier = s->opLpf[d];
 			}
-			finalOut += carrier * vp->opGainL[d];
-			finalR += carrier * vp->opGainR[d];
+			float side = 0.0f;
+			if (vp->opWide[d] >= 0.0f) {
+				float* h = s->opWideState[d];
+				const float m = widePass(carrier, 0, h);
+				side = widePass(carrier, 1, h + 10) * vp->opWide[d];
+				carrier = h[20];
+				h[20] = m;
+			}
+			finalOut += (carrier + side) * vp->opGainL[d];
+			finalR += (carrier - side) * vp->opGainR[d];
 		}
 	}
 
@@ -706,6 +736,11 @@ __kernel void render(__global VoiceState* states,
 		// 切のあいだは、フィルターの古い状態を残さない
 		if (!vp->opStereo) {
 			for (int i = 0; i < OPS; ++i) s.opLpf[i] = 0.0f;
+		}
+
+		for (int i = 0; i < OPS; ++i) {
+			if (vp->opStereo && vp->opWide[i] >= 0.0f) continue;
+			for (int h = 0; h < WIDE_STATE; ++h) s.opWideState[i][h] = 0.0f;
 		}
 
 		if (g.flags & FLAG_RELEASE) {

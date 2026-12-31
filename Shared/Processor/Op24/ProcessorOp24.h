@@ -60,6 +60,8 @@ class Op24Processor : public PrBase, public ParamMod::Applier
     std::atomic<float>* pOpStereo = nullptr;
     std::array<std::atomic<float>*, Op24PrValue::ops> pOpStereoPan = { nullptr };
     std::array<std::atomic<float>*, Op24PrValue::ops> pOpStereoDepth = { nullptr };
+    std::array<std::atomic<float>*, Op24PrValue::ops> pOpStereoUseWidth = { nullptr };
+    std::array<std::atomic<float>*, Op24PrValue::ops> pOpStereoWidth = { nullptr };
 
     // TAP AMP / PITCH SEQUENCER
     TapSeq::Ptrs pTapAmp;

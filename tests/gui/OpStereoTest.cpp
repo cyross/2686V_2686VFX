@@ -3,6 +3,7 @@
 // ============================================================================
 // OPZX7 / OP24 のオペレーターを左右 (PAN) と前後 (DEPTH) に置く。効くのはキャリアの
 // 出力だけで、変調は変わらない。切のあいだと、入れても 0m のままなら前と同じに鳴る。
+// WIDTH (音源の横幅) は、USE WIDTH を入れたオペレーターだけに効く。
 #include "doctest/doctest.h"
 
 #include <JuceHeader.h>
@@ -125,6 +126,8 @@ namespace
         void stereo(bool on) { set(chip.prefix + "_STEREO_EN", on ? 1.0f : 0.0f); }
         void pan(int op, float v) { set(chip.prefix + "_OP" + juce::String(op) + "_ST_PAN", v); }
         void depth(int op, float v) { set(chip.prefix + "_OP" + juce::String(op) + "_ST_DEPTH", v); }
+        void width(int op, float v) { set(chip.prefix + "_OP" + juce::String(op) + "_ST_WIDTH", v); }
+        void useWidth(int op, bool on) { set(chip.prefix + "_OP" + juce::String(op) + "_ST_WIDTH_EN", on ? 1.0f : 0.0f); }
 
         Sound play(int blocks = 30)
         {
@@ -189,7 +192,7 @@ TEST_CASE("OP STEREO: 切のあいだと、0m のままなら、前と同じに�
 
     // 切のまま PAN と DEPTH を動かしても変わらない
     const auto off = render(chip, [&](Rig& r) {
-        for (int op = 0; op < chip.ops; ++op) { r.pan(op, -10.0f); r.depth(op, -10.0f); }
+        for (int op = 0; op < chip.ops; ++op) { r.pan(op, -10.0f); r.depth(op, -10.0f); r.useWidth(op, true); r.width(op, 10.0f); }
     });
 
     CHECK(maxDiff(base.l, off.l) == 0.0f);
@@ -199,6 +202,124 @@ TEST_CASE("OP STEREO: 切のあいだと、0m のままなら、前と同じに�
 
     CHECK(maxDiff(base.l, centre.l) == 0.0f);
     CHECK(maxDiff(base.r, centre.r) == 0.0f);
+
+    // USE WIDTH が切なら、WIDTH の値は効かない
+    const auto unused = render(chip, [&](Rig& r) { r.stereo(true); for (int op = 0; op < chip.ops; ++op) r.width(op, 10.0f); });
+
+    CHECK(maxDiff(base.l, unused.l) == 0.0f);
+    CHECK(maxDiff(base.r, unused.r) == 0.0f);
+}
+
+TEST_CASE("OP STEREO: WIDTH は左右の大きさをそろえたまま広げ、モノラルに足すと消える")
+{
+    constexpr double rate = 55466.0;
+
+    struct Out { double l, r, mono, wide; };
+
+    // 正弦波を通し、落ち着いたあとの振幅を測る
+    const auto run = [&](double hz, const FmOpStereoParams& p) {
+        FmOpStereo<1> st;
+
+        st.setEnable(true);
+        st.setOp(0, p, rate);
+
+        const int skip = 30000;
+        const int count = 55466; // ちょうど 1 秒。整数の周波数なら周期の端数が出ない
+        double sl = 0.0, sr = 0.0, sm = 0.0;
+
+        for (int n = 0; n < skip + count; ++n) {
+            float l = 0.0f, r = 0.0f;
+
+            st.add(0, (float)std::sin(6.283185307179586 * hz * n / rate), l, r);
+
+            if (n < skip) continue;
+
+            sl += (double)l * l;
+            sr += (double)r * r;
+            sm += 0.25 * ((double)l + r) * ((double)l + r);
+        }
+
+        const auto amp = [&](double v) { return std::sqrt(2.0 * v / count); };
+
+        return Out{ amp(sl), amp(sr), amp(sm), (double)st.wide[0] };
+    };
+
+    for (double hz : { 40.0, 100.0, 440.0, 2000.0, 10000.0, 20000.0 }) {
+        CAPTURE(hz);
+
+        for (float w : { 0.0f, 2.0f, 10.0f }) {
+            CAPTURE(w);
+
+            const auto o = run(hz, { 0.0f, 0.0f, w, true });
+            const double level = std::sqrt(1.0 + o.wide * o.wide);
+
+            CHECK(o.l == doctest::Approx(level).epsilon(0.02));
+            CHECK(o.r == doctest::Approx(level).epsilon(0.02));
+            CHECK(o.mono == doctest::Approx(1.0).epsilon(0.002));
+        }
+    }
+
+    // 広がりは幅で増え、同じ幅でも遠いほど減る
+    CHECK(run(440.0, { 0.0f, 0.0f, 2.0f, true }).wide == doctest::Approx(0.3714).epsilon(0.001));
+    CHECK(run(440.0, { 0.0f, 0.0f, 10.0f, true }).wide == doctest::Approx(0.8944).epsilon(0.001));
+    CHECK(run(440.0, { 0.0f, 10.0f, 10.0f, true }).wide == doctest::Approx(0.4364).epsilon(0.001));
+    CHECK(run(440.0, { 0.0f, 0.0f, 0.0f, true }).wide == 0.0);
+    CHECK(run(440.0, { 0.0f, 0.0f, 10.0f, false }).wide < 0.0);
+
+    // WIDTH を 0 まで動かしても跳ねない
+    FmOpStereo<1> st;
+    float last = 0.0f, step = 0.0f;
+
+    st.setEnable(true);
+
+    for (int n = 0; n < 20000; ++n) {
+        float l = 0.0f, r = 0.0f;
+
+        st.setOp(0, { 0.0f, 0.0f, std::max(0.0f, 10.0f - (float)n * 0.001f), true }, rate);
+        st.add(0, (float)std::sin(6.283185307179586 * 440.0 * n / rate), l, r);
+
+        if (n > 5000) step = std::max(step, std::abs(l - last));
+
+        last = l;
+    }
+
+    CHECK(step < 0.08f); // 440Hz の正弦波の、いちばん急なところが 0.05 (広がりのぶん最大 1.34 倍)
+}
+
+TEST_CASE("OP STEREO: WIDTH を入れると、左右が違う音になり、モノラルの大きさは変わらない")
+{
+    const auto chip = stereoChip();
+
+    if (chip.mode < 0) return;
+
+    const auto play = [&](float width) {
+        return render(chip, [&](Rig& r) { r.stereo(true); for (int op = 0; op < chip.ops; ++op) { r.useWidth(op, true); r.width(op, width); } });
+    };
+    const auto mono = [](const Sound& s) {
+        std::vector<float> m(s.l.size());
+
+        for (size_t i = 0; i < m.size(); ++i) m[i] = 0.5f * (s.l[i] + s.r[i]);
+
+        return m;
+    };
+
+    const auto narrow = play(0.0f);
+    const auto wide = play(10.0f);
+
+    CHECK(rms(narrow.l) > 1.0e-3);
+    CHECK(maxDiff(narrow.l, narrow.r) == 0.0f);
+    CHECK(maxDiff(wide.l, wide.r) > 0.1 * rms(wide.l));
+    CHECK(rms(wide.l) == doctest::Approx(rms(wide.r)).epsilon(0.05));
+
+    // 出力の段に音量で形の変わる処理があっても、おおよそ同じ
+    CHECK(rms(mono(wide)) == doctest::Approx(rms(mono(narrow))).epsilon(0.02));
+
+    // 変調だけの OP1 に付けても、音は変わらない
+    const auto base = render(chip, [](Rig& r) { r.stereo(true); });
+    const auto modulator = render(chip, [](Rig& r) { r.stereo(true); r.useWidth(0, true); r.width(0, 10.0f); });
+
+    CHECK(maxDiff(base.l, modulator.l) == 0.0f);
+    CHECK(maxDiff(base.r, modulator.r) == 0.0f);
 }
 
 TEST_CASE("OP STEREO: 位置から決まる音量・左右・こもり方")
@@ -360,6 +481,11 @@ TEST_CASE("OP STEREO: GPU で鳴らしても CPU と同じ左右になる")
         r.depth(2, 6.0f);
         r.pan(3, 10.0f);
         r.depth(4, -10.0f);
+        r.useWidth(1, true);
+        r.width(1, 8.0f);
+        r.useWidth(2, true); // 0m のまま
+        r.useWidth(4, true);
+        r.width(4, 10.0f);
     };
 
     const auto cpu = render(chip, setup);
@@ -450,10 +576,13 @@ TEST_CASE("OP STEREO: PARAM ENV の TARGET は後ろに足し、前の番号を�
     const auto& op = ParamModCatalog::opzx7().op;
     const int n = (int)op.size();
 
-    REQUIRE(n > 2);
-    CHECK(op[(size_t)(n - 3)].label == "SSG HW PITCH ENV PERIOD");
-    CHECK(op[(size_t)(n - 2)].label == "STEREO PAN");
-    CHECK(op[(size_t)(n - 1)].label == "STEREO DEPTH");
+    REQUIRE(n > 3);
+    CHECK(op[(size_t)(n - 4)].label == "SSG HW PITCH ENV PERIOD");
+    CHECK(op[(size_t)(n - 3)].label == "STEREO PAN");
+    CHECK(op[(size_t)(n - 2)].label == "STEREO DEPTH");
+    CHECK(op[(size_t)(n - 1)].label == "STEREO WIDTH");
+
+    const int panTarget = n - 3;
 
     // PAN を左端へ動かすと、右はほとんど鳴らない
     auto withEnv = [&](bool on, bool releaseLeft) {
@@ -466,11 +595,11 @@ TEST_CASE("OP STEREO: PARAM ENV の TARGET は後ろに足し、前の番号を�
 
                 REQUIRE(table != nullptr);
 
-                table->setSetValue(n - 2, StepTable::setStl, 0.0f);
-                table->setSetValue(n - 2, 1, 0.0f);
-                if (releaseLeft) table->setSetValue(n - 2, StepTable::setLr, 0.0f);
+                table->setSetValue(panTarget, StepTable::setStl, 0.0f);
+                table->setSetValue(panTarget, 1, 0.0f);
+                if (releaseLeft) table->setSetValue(panTarget, StepTable::setLr, 0.0f);
 
-                r.set(p + "_TARGET", (float)(n - 2));
+                r.set(p + "_TARGET", (float)panTarget);
                 r.set(p + "_STEPS", 1.0f);
                 r.set(p + "_ENABLE", on ? 1.0f : 0.0f);
             }
@@ -604,8 +733,24 @@ TEST_CASE("OP STEREO: つまみはキャリアのときだけ動かせ、ファ�
 
     CHECK(juce::GlyphArrangement::getStringWidth(font, "-7.2512 m") < (float)slider->getTextBoxWidth());
 
+    // WIDTH は、さらに USE WIDTH が入っているときだけ
+    juce::Component* useWidth = nullptr;
+    juce::Component* width = nullptr;
+
+    locate(ed2, chip.prefix + "_OP0_ST_WIDTH_EN", useWidth, gui);
+    locate(ed2, chip.prefix + "_OP0_ST_WIDTH", width, gui);
+
+    REQUIRE(useWidth != nullptr);
+    REQUIRE(width != nullptr);
+    CHECK(useWidth->isEnabled());
+    CHECK_FALSE(width->isEnabled());
+    set(chip.prefix + "_OP0_ST_WIDTH_EN", 1.0f);
+    CHECK(width->isEnabled());
+
     set(chip.prefix + "_STEREO_EN", 0.0f);
     CHECK_FALSE(pan->isEnabled());
+    CHECK_FALSE(useWidth->isEnabled());
+    CHECK_FALSE(width->isEnabled());
     set(chip.prefix + "_STEREO_EN", 1.0f);
 
     // チャンネルのファイル
@@ -613,6 +758,8 @@ TEST_CASE("OP STEREO: つまみはキャリアのときだけ動かせ、ファ�
 
     set(last + "_ST_PAN", -5.5f);
     set(last + "_ST_DEPTH", -7.25f);
+    set(last + "_ST_WIDTH_EN", 1.0f);
+    set(last + "_ST_WIDTH", 3.5f);
 
     const juce::TemporaryFile temp(".json");
 
@@ -622,10 +769,14 @@ TEST_CASE("OP STEREO: つまみはキャリアのときだけ動かせ、ファ�
     set(chip.prefix + "_STEREO_EN", 0.0f);
     set(last + "_ST_PAN", 0.0f);
     set(last + "_ST_DEPTH", 0.0f);
+    set(last + "_ST_WIDTH_EN", 0.0f);
+    set(last + "_ST_WIDTH", 0.0f);
 
     gui->applyChParamFile(temp.getFile());
 
     CHECK(get(chip.prefix + "_STEREO_EN") == 1.0f);
     CHECK(get(last + "_ST_PAN") == doctest::Approx(-5.5f).epsilon(0.01));
     CHECK(get(last + "_ST_DEPTH") == doctest::Approx(-7.25f).epsilon(0.01));
+    CHECK(get(last + "_ST_WIDTH_EN") == 1.0f);
+    CHECK(get(last + "_ST_WIDTH") == doctest::Approx(3.5f).epsilon(0.01));
 }

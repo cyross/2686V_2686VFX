@@ -3913,7 +3913,7 @@ namespace PrHelper {
 		PrHelper::addBool(layout, prefix + CPK::Fm::opStereo, prefixName + CPN::Fm::opStereo, CPV::OpStereo::Enable::initial);
 	}
 
-	// オペレーターを置く位置 (メートル, 4.5.0)
+	// オペレーターを置く位置と横幅 (メートル, 4.5.0)
 	static inline void addOpStereoParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& namePrefix) {
 		PrHelper::addFloat(
 			layout,
@@ -3926,6 +3926,18 @@ namespace PrHelper {
 			prefix + CPK::Fm::stereoDepth,
 			namePrefix + CPN::Fm::stereoDepth,
 			CPV::OpStereo::Depth::min, CPV::OpStereo::Depth::max, CPV::OpStereo::Depth::initial
+		);
+		PrHelper::addBool(
+			layout,
+			prefix + CPK::Fm::stereoUseWidth,
+			namePrefix + CPN::Fm::stereoUseWidth,
+			CPV::OpStereo::UseWidth::initial
+		);
+		PrHelper::addFloat(
+			layout,
+			prefix + CPK::Fm::stereoWidth,
+			namePrefix + CPN::Fm::stereoWidth,
+			CPV::OpStereo::Width::min, CPV::OpStereo::Width::max, CPV::OpStereo::Width::initial
 		);
 	}
 
