@@ -3913,7 +3913,7 @@ namespace PrHelper {
 		PrHelper::addBool(layout, prefix + CPK::Fm::opStereo, prefixName + CPN::Fm::opStereo, CPV::OpStereo::Enable::initial);
 	}
 
-	// オペレーターを置く位置 (4.5.0)
+	// オペレーターを置く位置 (メートル, 4.5.0)
 	static inline void addOpStereoParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& namePrefix) {
 		PrHelper::addFloat(
 			layout,

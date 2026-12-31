@@ -24,8 +24,9 @@
 - **Added "73 ★★ PSG/SSG" to the operator waveform (WAVE SHAPE)**
   - FM operators can use the same waveforms as the SSG channel (pulse / triangle-saw plus noise)
   - OPZX7 (2686V, 2686VLight, OPZX7SV) and OP24V
-- **Added "OP STEREO", which places operators left to right and near to far**
-  - Each operator has PAN (left to right) and DEPTH (the farther, the quieter and duller). They apply only where a carrier is output; modulation stays mono
+- **Added "OP STEREO", which places operators left to right and front to back**
+  - The "PANNER" section (below OPTIONAL) sets a position in metres for each operator: PAN (left to right) and DEPTH (front to back), both from -10 to 10
+  - The farther away, the quieter and duller, and duller behind than in front. It applies only where a carrier is output; modulation stays mono
   - "STEREO PAN" and "STEREO DEPTH" were added to the TARGET list of PARAM ENV and TAP PARAM SEQUENCER
   - While it is on, "1 Raw" and "2 After core" in the build process preview also show the L and R lines
   - Works only while "OP STEREO" in PANPOT is on (off by default). OPZX7 (2686V, 2686VLight, OPZX7SV) and OP24V

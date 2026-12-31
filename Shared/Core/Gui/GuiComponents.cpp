@@ -424,7 +424,9 @@ void GuiSlider::updateValueBoxWidth()
     auto low = getTextFromValue(getMinimum());
     auto high = getTextFromValue(getMaximum());
 
-    const auto& widest = high.length() >= low.length() ? high : low;
+    auto widest = high.length() >= low.length() ? high : low;
+
+    if (valueBoxSample.length() > widest.length()) widest = valueBoxSample;
 
     // 出る文字が前と同じなら幅も同じ。測り直さない。
     if (widest == measuredText) return;

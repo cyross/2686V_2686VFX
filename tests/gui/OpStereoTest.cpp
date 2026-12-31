@@ -2,7 +2,7 @@
 // オペレーター単位のステレオ化 (OP STEREO, 4.5.0)
 // ============================================================================
 // OPZX7 / OP24 のオペレーターを左右 (PAN) と前後 (DEPTH) に置く。効くのはキャリアの
-// 出力だけで、変調は変わらない。切のあいだと、入れても中央・手前のままなら前と同じに鳴る。
+// 出力だけで、変調は変わらない。切のあいだと、入れても 0m のままなら前と同じに鳴る。
 #include "doctest/doctest.h"
 
 #include <JuceHeader.h>
@@ -14,6 +14,7 @@
 
 #include "Core/Processor/PluginProcessor.h"
 #include "Core/Editor/PluginEditor.h"
+#include "Shared/Core/Fm/FmOpStereo.h"
 #include "Shared/Core/Gpu/GpuOpenCl.h"
 #include "Shared/Core/Gui/GuiComponents.h"
 #include "Shared/Core/Processor/ProcessorParamMod.h"
@@ -176,7 +177,7 @@ namespace
     }
 }
 
-TEST_CASE("OP STEREO: 切のあいだと、中央・手前のままなら、前と同じに鳴る")
+TEST_CASE("OP STEREO: 切のあいだと、0m のままなら、前と同じに鳴る")
 {
     const auto chip = stereoChip();
 
@@ -188,7 +189,7 @@ TEST_CASE("OP STEREO: 切のあいだと、中央・手前のままなら、前�
 
     // 切のまま PAN と DEPTH を動かしても変わらない
     const auto off = render(chip, [&](Rig& r) {
-        for (int op = 0; op < chip.ops; ++op) { r.pan(op, -1.0f); r.depth(op, 1.0f); }
+        for (int op = 0; op < chip.ops; ++op) { r.pan(op, -10.0f); r.depth(op, -10.0f); }
     });
 
     CHECK(maxDiff(base.l, off.l) == 0.0f);
@@ -200,7 +201,66 @@ TEST_CASE("OP STEREO: 切のあいだと、中央・手前のままなら、前�
     CHECK(maxDiff(base.r, centre.r) == 0.0f);
 }
 
-TEST_CASE("OP STEREO: PAN は反対側だけを下げ、DEPTH は奥ほど小さくする")
+TEST_CASE("OP STEREO: 位置から決まる音量・左右・こもり方")
+{
+    struct At { float l, r, lpf; };
+
+    const auto at = [](float pan, float depth) {
+        FmOpStereo<1> st;
+
+        st.setOp(0, { pan, depth }, 55466.0);
+
+        return At{ st.gainL[0], st.gainR[0], st.lpfCoef[0] };
+    };
+
+    // 0m は素通し
+    const auto here = at(0.0f, 0.0f);
+
+    CHECK(here.l == 1.0f);
+    CHECK(here.r == 1.0f);
+    CHECK(here.lpf == 1.0f);
+
+    // 音量は 2.5 / sqrt(PAN^2 + DEPTH^2 + 2.5^2)。左右の寄りは PAN / 同じ距離
+    CHECK(at(0.0f, 10.0f).l == doctest::Approx(0.24254f).epsilon(0.001));
+    CHECK(at(0.0f, 5.0f).l == doctest::Approx(0.44721f).epsilon(0.001));
+    CHECK(at(10.0f, 0.0f).r == doctest::Approx(0.24254f).epsilon(0.001));
+    CHECK(at(10.0f, 0.0f).l == doctest::Approx(0.24254f * (1.0f - 0.97014f)).epsilon(0.01));
+
+    // 左右は鏡写し
+    CHECK(at(-3.0f, 2.0f).l == at(3.0f, 2.0f).r);
+    CHECK(at(-3.0f, 2.0f).r == at(3.0f, 2.0f).l);
+
+    // 前と後ろは音量が同じで、後ろのほうがこもる
+    for (float d : { 1.0f, 5.0f, 10.0f }) {
+        CAPTURE(d);
+        CHECK(at(0.0f, d).l == at(0.0f, -d).l);
+        CHECK(at(0.0f, -d).lpf < at(0.0f, d).lpf);
+    }
+
+    // 前後に離れるほど、同じ PAN でも中央へ寄る
+    const auto beside = at(5.0f, 0.0f);
+    const auto front = at(5.0f, 10.0f);
+
+    CHECK(front.l / front.r > beside.l / beside.r);
+
+    // 0m のまわりと、真横をまたぐところで跳ねない
+    CHECK(at(0.01f, 0.0f).l == doctest::Approx(1.0f).epsilon(0.01));
+    CHECK(at(0.0f, -0.01f).lpf == doctest::Approx(at(0.0f, 0.01f).lpf).epsilon(0.01));
+    CHECK(at(5.0f, -0.01f).lpf == doctest::Approx(at(5.0f, 0.01f).lpf).epsilon(0.01));
+
+    // 範囲の端でも、おかしな値にならない
+    for (float p : { -10.0f, 0.0f, 10.0f }) {
+        for (float d : { -10.0f, 0.0f, 10.0f }) {
+            const auto a = at(p, d);
+
+            CHECK((a.l > 0.0f && a.l <= 1.0f));
+            CHECK((a.r > 0.0f && a.r <= 1.0f));
+            CHECK((a.lpf > 0.0f && a.lpf <= 1.0f));
+        }
+    }
+}
+
+TEST_CASE("OP STEREO: PAN は左右へ寄せ、離れるほど小さくする")
 {
     const auto chip = stereoChip();
 
@@ -208,30 +268,36 @@ TEST_CASE("OP STEREO: PAN は反対側だけを下げ、DEPTH は奥ほど小さ
 
     const auto base = render(chip, [](Rig&) {});
 
-    auto allPan = [&](float v) {
-        return render(chip, [&](Rig& r) { r.stereo(true); for (int op = 0; op < chip.ops; ++op) r.pan(op, v); });
+    auto all = [&](float pan, float depth) {
+        return render(chip, [&](Rig& r) { r.stereo(true); for (int op = 0; op < chip.ops; ++op) { r.pan(op, pan); r.depth(op, depth); } });
     };
 
-    const auto left = allPan(-1.0f);
-    const auto right = allPan(1.0f);
+    const auto left = all(-10.0f, 0.0f);
+    const auto right = all(10.0f, 0.0f);
 
-    CHECK(maxDiff(base.l, left.l) == 0.0f);
-    CHECK(rms(left.r) == 0.0);
-    CHECK(maxDiff(base.r, right.r) == 0.0f);
-    CHECK(rms(right.l) == 0.0);
+    CHECK(rms(left.l) > 1.0e-4);
+    CHECK(rms(left.r) < 0.05 * rms(left.l));
+    CHECK(maxDiff(left.l, right.r) < 1.0e-6f);
+    CHECK(maxDiff(left.r, right.l) < 1.0e-6f);
 
-    double last = rms(base.l);
+    for (float sign : { 1.0f, -1.0f }) {
+        double last = rms(base.l);
 
-    for (float d : { 0.25f, 0.5f, 1.0f }) {
-        const auto far = render(chip, [&](Rig& r) { r.stereo(true); for (int op = 0; op < chip.ops; ++op) r.depth(op, d); });
-        const double level = rms(far.l);
+        for (float d : { 1.0f, 5.0f, 10.0f }) {
+            const auto far = all(0.0f, sign * d);
+            const double level = rms(far.l);
 
-        CHECK(level > 0.0);
-        CHECK(level < last);
-        CHECK(maxDiff(far.l, far.r) == 0.0f);
+            CAPTURE(sign * d);
+            CHECK(level > 0.0);
+            CHECK(level < last);
+            CHECK(maxDiff(far.l, far.r) == 0.0f);
 
-        last = level;
+            last = level;
+        }
     }
+
+    // 前と後ろは違う音になる
+    CHECK(maxDiff(all(0.0f, 10.0f).l, all(0.0f, -10.0f).l) > 1.0e-4f);
 }
 
 TEST_CASE("OP STEREO: 変調はモノラルのまま。モジュレーターの位置は音に出ない")
@@ -243,25 +309,42 @@ TEST_CASE("OP STEREO: 変調はモノラルのまま。モジュレーターの�
     const auto base = render(chip, [](Rig& r) { r.stereo(true); });
 
     // OP1 は変調だけ
-    const auto modulator = render(chip, [](Rig& r) { r.stereo(true); r.pan(0, -1.0f); r.depth(0, 1.0f); });
+    const auto modulator = render(chip, [](Rig& r) { r.stereo(true); r.pan(0, -10.0f); r.depth(0, -10.0f); });
 
     CHECK(maxDiff(base.l, modulator.l) == 0.0f);
     CHECK(maxDiff(base.r, modulator.r) == 0.0f);
 
-    // OP4 はキャリアも兼ねる。左へ振ると右からは消えるが、右に残る OP5 への変調は変わらない
-    const auto only5 = render(chip, [](Rig& r) {
-        r.stereo(true);
-        for (int op : { 1, 2, 3 }) r.pan(op, -1.0f);
-        r.pan(4, 1.0f);
-    });
-    const auto only5Deep = render(chip, [](Rig& r) {
-        r.stereo(true);
-        for (int op : { 1, 2, 3 }) { r.pan(op, -1.0f); r.depth(op, 1.0f); }
-        r.pan(4, 1.0f);
-    });
+    // OP4 はキャリアも兼ねる。OP4 だけを動かしたとき、音の変わり方は OP4 自身のキャリアの
+    // ぶんだけで、OP5 への変調は変わらない。OP5 への変調を切った行列でも、差は同じになる
+    const auto moved = [&](bool toOp5, float pan) {
+        Rig r(chip);
+        auto st = matrix(chip.ops);
 
-    CHECK(rms(only5.r) > 1.0e-4);
-    CHECK(maxDiff(only5.r, only5Deep.r) == 0.0f);
+        st.mod[3][4] = toOp5;
+        setMatrix(*r.plugin, st);
+        r.stereo(true);
+        r.pan(3, pan);
+
+        return r.play();
+    };
+
+    const auto diff = [](const Sound& a, const Sound& b) {
+        std::vector<float> d(a.l.size());
+
+        for (size_t i = 0; i < d.size(); ++i) d[i] = a.l[i] - b.l[i];
+
+        return d;
+    };
+
+    const auto with = diff(moved(true, 10.0f), moved(true, 0.0f));
+    const auto without = diff(moved(false, 10.0f), moved(false, 0.0f));
+
+    // 大きな音どうしの引き算なので、float の丸めのぶんだけ残る。
+    // 変調まで変わっていれば、OP5 の波形ごと変わって同じ桁の差になる
+    const float peak = maxDiff(with, std::vector<float>(with.size(), 0.0f));
+
+    CHECK(peak > 1.0e-3f);
+    CHECK(maxDiff(with, without) < 1.0e-3f * peak);
 }
 
 TEST_CASE("OP STEREO: GPU で鳴らしても CPU と同じ左右になる")
@@ -272,11 +355,11 @@ TEST_CASE("OP STEREO: GPU で鳴らしても CPU と同じ左右になる")
 
     auto setup = [](Rig& r) {
         r.stereo(true);
-        r.pan(1, -0.7f);
-        r.pan(2, 0.4f);
-        r.depth(2, 0.6f);
-        r.pan(3, 1.0f);
-        r.depth(4, 1.0f);
+        r.pan(1, -7.0f);
+        r.pan(2, 4.0f);
+        r.depth(2, 6.0f);
+        r.pan(3, 10.0f);
+        r.depth(4, -10.0f);
     };
 
     const auto cpu = render(chip, setup);
@@ -309,7 +392,7 @@ TEST_CASE("OP STEREO: 生成過程プレビューは、OP ごとの枠を変え�
         // プレビューは FX まで通すので、左右を変える FX は切のまま (初期値) で比べる
         rig.stereo(sides > 0);
 
-        if (sides == 2) for (int op = 0; op < chip.ops; ++op) rig.pan(op, -1.0f);
+        if (sides == 2) for (int op = 0; op < chip.ops; ++op) rig.pan(op, -10.0f);
 
         StageWaveRender::Options options;
 
@@ -350,11 +433,11 @@ TEST_CASE("OP STEREO: 生成過程プレビューは、OP ごとの枠を変え�
     CHECK(left.isStereo(StageWaveRender::stageRaw));
     CHECK(left.isStereo(StageWaveRender::stageCore));
 
-    // 左端へ振ると、左は切のときのまま、右は消える
+    // 左端へ振ると、右はほとんど鳴らない
     for (int s : { (int)StageWaveRender::stageRaw, (int)StageWaveRender::stageCore, (int)StageWaveRender::stageFx }) {
         CAPTURE(s);
-        CHECK(maxDiff(stage(left, s).left, stage(off, s).left) == 0.0f);
-        CHECK(rms(stage(left, s).right) == 0.0);
+        CHECK(rms(stage(left, s).left) > 1.0e-4);
+        CHECK(rms(stage(left, s).right) < 0.05 * rms(stage(left, s).left));
     }
 }
 
@@ -372,7 +455,7 @@ TEST_CASE("OP STEREO: PARAM ENV の TARGET は後ろに足し、前の番号を�
     CHECK(op[(size_t)(n - 2)].label == "STEREO PAN");
     CHECK(op[(size_t)(n - 1)].label == "STEREO DEPTH");
 
-    // PAN を左端へ動かすと右から消える
+    // PAN を左端へ動かすと、右はほとんど鳴らない
     auto withEnv = [&](bool on, bool releaseLeft) {
         return render(chip, [&](Rig& r) {
             r.stereo(true);
@@ -402,17 +485,17 @@ TEST_CASE("OP STEREO: PARAM ENV の TARGET は後ろに足し、前の番号を�
     const auto moved = withEnv(true, false);
 
     CHECK(held(still.r) > 1.0e-3);
-    CHECK(held(moved.l) > 1.0e-3);
-    CHECK(held(moved.r) == 0.0);
+    CHECK(held(moved.l) > 1.0e-4);
+    CHECK(held(moved.r) < 0.05 * held(moved.l));
 
     // 離したあとは LR へ向かう。LR の初期値は指し先の初期値 (PAN は中央) なので、右からも鳴る
-    CHECK(released(moved.r) > 1.0e-3);
+    CHECK(released(moved.r) > 0.1 * released(moved.l));
 
-    // LR も左端なら、離したあとも右は鳴らない
+    // LR も左端なら、離したあとも左に寄ったまま
     const auto stay = withEnv(true, true);
 
-    CHECK(released(stay.l) > 1.0e-3);
-    CHECK(rms(stay.r) == 0.0);
+    CHECK(released(stay.l) > 1.0e-4);
+    CHECK(released(stay.r) < 0.05 * released(stay.l));
 }
 
 namespace
@@ -511,6 +594,16 @@ TEST_CASE("OP STEREO: つまみはキャリアのときだけ動かせ、ファ�
     REQUIRE(gui != nullptr);
     CHECK(pan->isEnabled());
 
+    // 桁の多い値も、単位まで数値の枠に収まる
+    auto* slider = dynamic_cast<juce::Slider*>(pan);
+
+    REQUIRE(slider != nullptr);
+    CHECK(slider->getTextFromValue(-7.2512) == "-7.2512 m");
+
+    const juce::Font font{ juce::FontOptions(CoreGuiValue::Slider::ValueBox::fontHeight) };
+
+    CHECK(juce::GlyphArrangement::getStringWidth(font, "-7.2512 m") < (float)slider->getTextBoxWidth());
+
     set(chip.prefix + "_STEREO_EN", 0.0f);
     CHECK_FALSE(pan->isEnabled());
     set(chip.prefix + "_STEREO_EN", 1.0f);
@@ -518,8 +611,8 @@ TEST_CASE("OP STEREO: つまみはキャリアのときだけ動かせ、ファ�
     // チャンネルのファイル
     const auto last = chip.prefix + "_OP" + juce::String(chip.ops - 1);
 
-    set(last + "_ST_PAN", -0.5f);
-    set(last + "_ST_DEPTH", 0.75f);
+    set(last + "_ST_PAN", -5.5f);
+    set(last + "_ST_DEPTH", -7.25f);
 
     const juce::TemporaryFile temp(".json");
 
@@ -533,6 +626,6 @@ TEST_CASE("OP STEREO: つまみはキャリアのときだけ動かせ、ファ�
     gui->applyChParamFile(temp.getFile());
 
     CHECK(get(chip.prefix + "_STEREO_EN") == 1.0f);
-    CHECK(get(last + "_ST_PAN") == doctest::Approx(-0.5f).epsilon(0.01));
-    CHECK(get(last + "_ST_DEPTH") == doctest::Approx(0.75f).epsilon(0.01));
+    CHECK(get(last + "_ST_PAN") == doctest::Approx(-5.5f).epsilon(0.01));
+    CHECK(get(last + "_ST_DEPTH") == doctest::Approx(-7.25f).epsilon(0.01));
 }

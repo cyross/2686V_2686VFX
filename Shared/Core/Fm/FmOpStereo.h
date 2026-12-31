@@ -8,27 +8,42 @@
 // オペレーター単位のステレオ化 (OP STEREO, 4.5.0)
 // ============================================================================
 // OPZX7 / OP24 のオペレーターを、左右 (PAN) と前後 (DEPTH) に置く。
+// 聴く人を原点とした位置で、単位はメートル。
+//
+//   d = sqrt(PAN^2 + DEPTH^2 + nearM^2)
+//   音量 = nearM / d、左右の寄り = PAN / d
+//
+// nearM は、耳元で値が跳ねないようにするための丸み。角度だけで左右を決めると、
+// DEPTH が 0 のときに PAN がわずかでも真横になってしまう。
+//
+// 音量と左右だけでは前と後ろが同じ音になるので、後ろは高域を多めに削る。
+// 音の届く遅れは付けない (発音がもたつき、キャリアどうしが濁るため)。
 //
 // 効くのは、キャリアとして出力へ足すときだけ。変調とフィードバックは
 // オペレーターの出力をそのまま読むので、これまでどおりモノラルのまま。
 //
 // 切のあいだは何も掛けず、前の版と同じ音になる。入れても、PAN と DEPTH が
-// どちらも 0 なら同じ音になる (中央は左右とも 1.0 倍)。
+// どちらも 0 なら同じ音になる (左右とも 1.0 倍)。
 //
-// 式を変えたら、GPU の側 (Opzx7GpuKernel.h / Op24GpuKernel.h) も合わせること。
+// add の式を変えたら、GPU の側 (Opzx7GpuKernel.h / Op24GpuKernel.h) も合わせること。
+// 左右の音量とフィルターの係数は、ここで求めたものを GPU へ渡している。
 struct FmOpStereoParams
 {
-    float pan = 0.0f;   // -1.0 (左) 〜 1.0 (右)
-    float depth = 0.0f; // 0.0 (手前) 〜 1.0 (奥)
+    float pan = 0.0f;   // メートル。正が右、負が左
+    float depth = 0.0f; // メートル。正が前、負が後ろ
 };
 
 template <int N>
 struct FmOpStereo
 {
-    // DEPTH がいちばん奥のときの音量と、高域を削る周波数
-    static constexpr float farGainDb = -12.0f;
+    static constexpr float nearM = 2.5f;
+
+    // 高域を削る周波数。farM まで離れたときの値で、間は対数でつなぐ。
+    // 実際の空気では 10m ほどではほとんど削れないので、演出として強めてある
+    static constexpr float farM = 10.0f;
     static constexpr float nearCutoffHz = 20000.0f;
-    static constexpr float farCutoffHz = 1500.0f;
+    static constexpr float frontCutoffHz = 6000.0f; // 前と真横
+    static constexpr float backCutoffHz = 2500.0f;  // 真後ろ
 
     bool enable = false;
 
@@ -54,17 +69,19 @@ struct FmOpStereo
         m_depth[i] = p.depth;
         m_rate[i] = rate;
 
-        const float pan = std::clamp(p.pan, -1.0f, 1.0f);
-        const float depth = std::clamp(p.depth, 0.0f, 1.0f);
-
-        float gain = 1.0f;
+        const float distance = std::sqrt(p.pan * p.pan + p.depth * p.depth);
+        const float d = std::sqrt(distance * distance + nearM * nearM);
+        const float gain = distance > 0.0f ? nearM / d : 1.0f;
+        const float pan = p.pan / d;
 
         lpfCoef[i] = 1.0f;
 
-        if (depth > 0.0f) {
-            const float cutoff = nearCutoffHz * std::pow(farCutoffHz / nearCutoffHz, depth);
+        if (distance > 0.0f) {
+            // 真横は 0、真後ろで 1
+            const float back = std::max(0.0f, -p.depth / distance);
+            const float farCutoff = frontCutoffHz * std::pow(backCutoffHz / frontCutoffHz, back);
+            const float cutoff = nearCutoffHz * std::pow(farCutoff / nearCutoffHz, std::min(1.0f, distance / farM));
 
-            gain = std::pow(10.0f, farGainDb * depth / 20.0f);
             lpfCoef[i] = 1.0f - std::exp(-6.28318530717958647692f * cutoff / (float)rate);
         }
 

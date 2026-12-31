@@ -725,6 +725,10 @@ public:
     // 文字の幅を測るのは無駄になる。
     juce::String measuredText;
 
+    // 数値の枠の幅を決めるときに、範囲の両端のほかに見る文字。
+    // 端が「-10 m」でも、途中は「-9.9999 m」と長くなるつまみで使う
+    juce::String valueBoxSample;
+
     void updateValueBoxWidth();
 
     void resized() override;
@@ -847,6 +851,14 @@ public:
 
     // 並びへ、値を直に置くボタンを足す (DEF の右に並ぶ)。value は内部の値
     void addNudgeValue(const juce::String& title, double value) { nudgeExtras.push_back({ title, value }); }
+
+    // 範囲の両端より長い文字が途中で出るつまみは、その例を渡して数値の枠を広げる
+    void setValueBoxSample(const juce::String& sample)
+    {
+        valueBoxSample = sample;
+
+        updateValueBoxWidth();
+    }
 
     // N ボタンを出すか。既定は出す。自前の N ボタンと並びを持つ部品
     // (GuiComponentNudgeSliderInt / Float) は、二重にならないよう外す

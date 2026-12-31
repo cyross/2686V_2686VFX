@@ -101,7 +101,7 @@ class GuiOp24 : public GuiBase
     GuiTextButton panToCBtn;
     GuiTextButton panToRBtn;
 
-    // オペレーター単位のステレオ化の入り切り (4.5.0)。位置は STEREO の区分で決める
+    // オペレーター単位のステレオ化の入り切り (4.5.0)。位置は PANNER の区分で決める
     GuiToggleButton opStereoToggle;
 
     // SSG Hw Env
@@ -220,7 +220,6 @@ class GuiOp24 : public GuiBase
     GuiScrollGroup colParamEnv;
     GuiScrollGroup colTapParam;
     GuiScrollGroup colLfo;
-    GuiScrollGroup colStereo;
     GuiScrollGroup colMask;
 
     // WAVE SHAPE の「PSG/SSG」(4.5.0) の区分。選んでいるときだけ WAVE SHAPE の右へ列で並べる
@@ -328,8 +327,8 @@ class GuiOp24 : public GuiBase
     GuiComponentSsgHwEnv ssgHwEnvOp;
     GuiComponentWtMod wtModOp;
 
-    // 左右と前後の位置 (4.5.0)。キャリアとして出力へ足すときだけ効く
-    GuiCategoryLabel catStereo;
+    // 左右と前後の位置 (メートル, 4.5.0)。キャリアとして出力へ足すときだけ効く
+    GuiCategoryLabel catPanner;
     GuiSlider stereoPan;
     GuiSlider stereoDepth;
 
@@ -544,6 +543,7 @@ public:
     void updateSePreview();
     void layoutOpSsgEnvCat(juce::Rectangle<int>& rect);
     void layoutOpOptionalCat(juce::Rectangle<int>& rect);
+    void layoutOpPannerCat(juce::Rectangle<int>& rect);
     void layoutOpKsCat(juce::Rectangle<int>& rect, bool rgMode);
     void layoutOpAmpCat(juce::Rectangle<int>& rect, bool rgMode);
     void layoutOpWsCat(juce::Rectangle<int>& rect, int selectedWs);

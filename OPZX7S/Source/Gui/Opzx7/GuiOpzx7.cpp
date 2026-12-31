@@ -457,7 +457,6 @@ GuiOpzx7::GuiOpzx7(const GuiContext& context) :
     colParamEnv(context),
     colTapParam(context),
     colLfo(context),
-    colStereo(context),
     colMask(context),
     opSsgWave(context),
     mulDetune(context),
@@ -530,7 +529,7 @@ GuiOpzx7::GuiOpzx7(const GuiContext& context) :
         algEnv(context, Opzx7PrValue::algorithms),
         ssgHwEnvOp(context),
         wtModOp(context),
-    catStereo(context),
+    catPanner(context),
     stereoPan(context),
     stereoDepth(context),
     catMask(context),
@@ -1084,7 +1083,6 @@ void GuiOpzx7::setup()
     colParamEnv.setup(stripCanvas, juce::String("") + "PARAM ENV");
     colTapParam.setup(stripCanvas, juce::String("") + "TAP PARAM SEQUENCER");
     colLfo.setup(stripCanvas, juce::String("") + "LFO");
-    colStereo.setup(stripCanvas, juce::String("") + "STEREO");
     colMask.setup(stripCanvas, juce::String("") + "MASK / MML");
 
     // 今どのオペレータを触っているか。名前は rebind で入れ替える。
@@ -1503,6 +1501,21 @@ void GuiOpzx7::setup()
     bypass.setWantsKeyboardFocus(true);
     bypass.setExplicitFocusOrder(++tabOrder);
 
+    // 左右と前後の位置 (4.5.0)。OPTIONAL の下に置く
+    catPanner.setupSwCategory({ .parent = colAmp.contentCanvas, .title = Opzx7GuiText::Category::panner, .enableChangeDetailVisible = true });
+
+    stereoPan.setup(GuiSlider::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::stereoPan, .title = Opzx7GuiText::Fm::Op::StereoPan, .isReset = true });
+    stereoPan.setTextValueSuffix(Opzx7GuiText::Fm::Op::StereoUnit);
+    stereoPan.setValueBoxSample(Opzx7GuiText::Fm::Op::StereoWidest);
+    stereoPan.setWantsKeyboardFocus(true);
+    stereoPan.setExplicitFocusOrder(++tabOrder);
+
+    stereoDepth.setup(GuiSlider::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::stereoDepth, .title = Opzx7GuiText::Fm::Op::StereoDepth, .isReset = true });
+    stereoDepth.setTextValueSuffix(Opzx7GuiText::Fm::Op::StereoUnit);
+    stereoDepth.setValueBoxSample(Opzx7GuiText::Fm::Op::StereoWidest);
+    stereoDepth.setWantsKeyboardFocus(true);
+    stereoDepth.setExplicitFocusOrder(++tabOrder);
+
     catSsgEnv.setupSwCategory({ .parent = colAmp.contentCanvas, .title = Opzx7GuiText::Category::ssgEnv, .enableChangeDetailVisible = true });
 
     se.setup(GuiComboBox::Config{ .parent = colAmp.contentCanvas, .id = paramPrefix + CPK::Fm::se, .title = Opzx7GuiText::Fm::Op::SEnv, .items = opnaSeItems, .isReset = true });
@@ -1549,17 +1562,6 @@ void GuiOpzx7::setup()
 
     fix.setupComponent(colKs.contentCanvas, paramPrefix, tabOrder, Opzx7GuiText::Fm::Op::Opzx7FreqTo440, 440);
 
-    // オペレーター単位のステレオ化 (4.5.0)
-    catStereo.setupHwCategory({ .parent = colStereo.contentCanvas, .title = Opzx7GuiText::Category::stereo, .enableChangeDetailVisible = true });
-
-    stereoPan.setup(GuiSlider::Config{ .parent = colStereo.contentCanvas, .id = paramPrefix + CPK::Fm::stereoPan, .title = Opzx7GuiText::Fm::Op::StereoPan, .isReset = true });
-    stereoPan.setWantsKeyboardFocus(true);
-    stereoPan.setExplicitFocusOrder(++tabOrder);
-
-    stereoDepth.setup(GuiSlider::Config{ .parent = colStereo.contentCanvas, .id = paramPrefix + CPK::Fm::stereoDepth, .title = Opzx7GuiText::Fm::Op::StereoDepth, .isReset = true });
-    stereoDepth.setWantsKeyboardFocus(true);
-    stereoDepth.setExplicitFocusOrder(++tabOrder);
-
     catMask.setupHwCategory({ .parent = colMask.contentCanvas, .title = Opzx7GuiText::Category::mask, .enableChangeDetailVisible = true });
 
     mask.setup(GuiToggleButton::Config{ .parent = colMask.contentCanvas, .id = paramPrefix + CPK::Fm::mask, .title = Opzx7GuiText::Fm::Op::Mask, .isReset = true });
@@ -1592,7 +1594,6 @@ void GuiOpzx7::setup()
         { &colAmp, "amp" }, { &colWs, "ws" }, { &colSsgHwEnv, "ssgHwEnv" },
         { &colSsgSwEnv256, "ssgSwEnv256" }, { &colAmpMod, "ampMod" }, { &colPitchEnv, "pitchEnv" }, { &colSsgHwPEnv, "ssgHwPEnv" },
         { &colSsgSwPEnv256, "ssgSwPEnv256" }, { &colMod, "mod" }, { &colKs, "ks" }, { &colParamEnv, "paramEnv" }, { &colTapParam, "tapParam" }, { &colLfo, "lfo" },
-        { &colStereo, "stereo" },
         { &colMask, "mask" },
         })
     {
@@ -1951,7 +1952,7 @@ void GuiOpzx7::updateOpEnable(int idx, bool enable)
     loadWt2Btn.setEnabled(enable);
     clearWt2Btn.setEnabled(enable);
     wt2FileNameLabel.setEnabled(enable);
-    catStereo.setEnabled(enable);
+    catPanner.setEnabled(enable);
     updateStereoEnabled();
     catMask.setEnabled(enable);
     mask.setEnabled(enable);
@@ -2722,6 +2723,7 @@ void GuiOpzx7::layoutOpPanel(juce::Rectangle<int> area)
         layoutOpAmpCat(rect, rgMode);
 
         layoutOpOptionalCat(rect);
+        layoutOpPannerCat(rect);
         layoutOpSsgEnvCat(rect);
         });
 
@@ -2794,24 +2796,6 @@ void GuiOpzx7::layoutOpPanel(juce::Rectangle<int> area)
     layoutCol(colLfo, true, [&](juce::Rectangle<int>& rect) {
         lfo.setCategoryVisible(true);
         lfo.layoutComponent(rect);
-        });
-
-    // オペレーター単位のステレオ化 (4.5.0)
-    layoutCol(colStereo, true, [&](juce::Rectangle<int>& rect) {
-        layoutRowCategory({ .rowRect = rect, .component = &catStereo });
-
-        const bool open = catStereo.isDetailVisible();
-
-        stereoPan.setVisibleWithLabel(open);
-        stereoDepth.setVisibleWithLabel(open);
-
-        if (open)
-        {
-            layoutRow({ .rowRect = rect, .label = &stereoPan.label, .component = &stereoPan });
-            layoutRow({ .rowRect = rect, .label = &stereoDepth.label, .component = &stereoDepth });
-
-            rect.removeFromTop(CoreGuiValue::Category::gapBelow);
-        }
         });
 
     // MASK と MML の札も 1 列へまとめてある。
@@ -3659,6 +3643,23 @@ void GuiOpzx7::layoutOpOptionalCat(juce::Rectangle<int>& rect) {
         opDelaySeparator.layoutComponent(rect);
 
         layoutRow({ .rowRect = rect, .component = &bypass });
+
+        rect.removeFromTop(CoreGuiValue::Category::gapBelow);
+    }
+}
+
+void GuiOpzx7::layoutOpPannerCat(juce::Rectangle<int>& rect) {
+    layoutRowCategory({ .rowRect = rect, .component = &catPanner });
+
+    const bool visible = catPanner.isDetailVisible();
+
+    stereoPan.setVisibleWithLabel(visible);
+    stereoDepth.setVisibleWithLabel(visible);
+
+    if (visible)
+    {
+        layoutRow({ .rowRect = rect, .label = &stereoPan.label, .component = &stereoPan });
+        layoutRow({ .rowRect = rect, .label = &stereoDepth.label, .component = &stereoDepth });
 
         rect.removeFromTop(CoreGuiValue::Category::gapBelow);
     }
