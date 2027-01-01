@@ -1509,7 +1509,7 @@ void GuiAdpcmPlus::writeChParamFile(const juce::File& file)
     Io::ParamWriter writer(adpcmPlusFormat);
     writeChParams(writer);
 
-    writer.writeTo(file);
+    if (writer.writeTo(file)) ctx.audioProcessor.editMark.markSaved(ctx.apvts);
 }
 
 void GuiAdpcmPlus::writeChParams(Io::ParamWriter& writer) {

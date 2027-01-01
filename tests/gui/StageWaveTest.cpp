@@ -1836,6 +1836,120 @@ TEST_CASE("ファイルブラウザー: 書き出す名前の欄は名前の部�
 	editor.reset();
 }
 
+TEST_CASE("ファイルブラウザー: 保存のときの 1 クリックで名前が入り、検索は裏で進む (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	host.browserAutoGenerate = false;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	GuiContext context(host, *editorHost, host.apvts);
+
+	juce::TemporaryFile tempDir;
+	const auto root = tempDir.getFile();
+	const auto sub = root.getChildFile("sub");
+
+	REQUIRE(sub.createDirectory());
+	REQUIRE(root.getChildFile("bass01.param.opzx7s.json").replaceWithText("{}"));
+	REQUIRE(sub.getChildFile("lead07.param.opzx7s.json").replaceWithText("{}"));
+
+	{
+		GuiParamBrowser browser(context);
+
+		GuiParamBrowser::Request request;
+
+		request.root = root;
+		request.limit = root;
+		request.mode = GuiParamBrowser::Mode::save;
+		request.allowed = { "OPZX7" };
+		request.extension = ".param.opzx7s.json";
+		request.defaultName = "default.param.opzx7s.json";
+
+		editor->setSize(1400, 900);
+		browser.open(*editor, request);
+
+		const auto fields = findAll<juce::TextEditor>(browser, [](juce::TextEditor& e) { return e.isVisible() && e.getText() == "default"; });
+
+		REQUIRE(fields.size() == 1);
+
+		auto* name = fields[0];
+
+		const auto panel = browser.getLocalBounds().reduced(GuiParamBrowser::margin + GuiParamBrowser::padding);
+
+		// 下から順に押していき、行に当たったところを使う
+		const auto click = [&](int y) {
+			const juce::Point<float> at((float)panel.getX() + 20.0f, (float)y);
+			const auto now = juce::Time::getCurrentTime();
+
+			browser.mouseDown(juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), at,
+				juce::ModifierKeys::leftButtonModifier, juce::MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f,
+				&browser, &browser, now, at, now, 1, false));
+		};
+
+		const auto clickLastRow = [&] {
+			for (int y = panel.getBottom() - 2; y > panel.getCentreY() - 250; y -= 20)
+			{
+				click(y);
+
+				if (name->getText() != "default") return;
+			}
+		};
+
+		// フォルダ「sub」の下に bass01 がある
+		clickLastRow();
+		CHECK(name->getText() == "bass01");
+
+		// 検索。呼んだその場では探し終えず、メッセージを流すと下のフォルダのぶんまで出る
+		auto words = findAll<juce::TextEditor>(browser, [name](juce::TextEditor& e) { return e.isVisible() && &e != name && e.getText().isEmpty(); });
+
+		REQUIRE(!words.empty());
+
+		juce::TextEditor* word = nullptr;
+
+		for (auto* e : words) if (e->onTextChange != nullptr) word = e;
+
+		REQUIRE(word != nullptr);
+
+		name->setText("default", juce::dontSendNotification);
+		word->setText("lead", juce::dontSendNotification);
+		word->onTextChange();
+		CHECK(browser.isSearching());
+
+		// 探しているあいだは、前の並びを押しても選ばれない
+		clickLastRow();
+		CHECK(name->getText() == "default");
+
+		for (int i = 0; i < 25 && browser.isSearching(); ++i) pumpMessages();
+
+		CHECK_FALSE(browser.isSearching());
+
+		clickLastRow();
+		CHECK(name->getText() == "lead07");
+
+		// 打ち直し・消去・閉じるのどれでも、前の検索は捨てる
+		word->setText("bass", juce::dontSendNotification);
+		word->onTextChange();
+		word->setText({}, juce::dontSendNotification);
+		word->onTextChange();
+		CHECK_FALSE(browser.isSearching());
+
+		word->setText("bass", juce::dontSendNotification);
+		word->onTextChange();
+		browser.close();
+		CHECK_FALSE(browser.isSearching());
+		pumpMessages();
+	}
+
+	editor.reset();
+	root.deleteRecursively();
+}
+
 TEST_CASE("ファイルブラウザー: 貯めた波形は 1 を超える値もそのまま読み戻せる (4.5.0)")
 {
 	GenWaveRender::Wave wave;

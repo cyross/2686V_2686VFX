@@ -44,7 +44,6 @@ void GuiComponentFix::setupComponent(juce::Component& parent, const juce::String
 
     freq.setupComponent(parent, code + CPK::fixFreq, "FREQ", tabOrder, std::nullopt);
     freq.getSlider().setTextBoxStyle(juce::Slider::TextBoxRight, false, 60, 20);
-    freq.setValue(toValue);
 
 	freqToSeparator.setupComponent(parent);
 

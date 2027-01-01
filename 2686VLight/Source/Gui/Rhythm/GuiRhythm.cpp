@@ -2021,7 +2021,7 @@ void GuiRhythm::writeChParamFile(const juce::File& file)
     Io::ParamWriter writer(rhythmFormat);
     writeChParams(writer);
 
-    writer.writeTo(file);
+    if (writer.writeTo(file)) ctx.audioProcessor.editMark.markSaved(ctx.apvts);
 }
 
 void GuiRhythm::importPadChParam(int p)

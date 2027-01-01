@@ -21,6 +21,12 @@
   - It can be built without HEADROOM. On OPZX7, operators that never reach the output are not built
 - **Added "3DV" and "Stages" buttons to the right of the MIDI lamp**, which open the 3D waveform view and the build process preview
 - **The file browser's row height can be chosen** (five sizes, or a number from 49 to 400px). File and folder names are also larger
+- **The file browser is easier to use**. Every plugin except 2686VFX
+  - When saving, clicking a file in the list puts its name in the "Name" field, so you can save under the next number without retyping
+  - When a search takes a while, a loading screen covers the list. The plugin no longer freezes while searching, and you can keep typing
+- **The preset name now starts with `*` after a parameter is changed**
+  - It goes away when you save the preset or export a channel parameter file (in 2686VFX, the FX parameter file), and when the undo history becomes empty (everything undone, a preset loaded, or the history cleared)
+  - Shown on the preset name in the channel tabs and in the mini view. 2686VFX shows it in the mini view only. Every plugin
 - **Added "73 ★★ PSG/SSG" to the operator waveform (WAVE SHAPE)**
   - FM operators can use the same waveforms as the SSG channel (pulse / triangle-saw plus noise)
   - OPZX7 (2686V, 2686VLight, OPZX7SV) and OP24V
@@ -118,6 +124,10 @@
   - Waveforms in the build process preview and the file browser looked flattened at ±1
   - The build process preview could be made from a different sound while the file browser was making previews
   - The file browser's stored previews kept growing
+  - A change could not be undone for up to about half a second. For the very first change, the Undo button stayed disabled during that time
+  - Changes made in a row, or a tab switch and a change, could be undone together as one step (label drags, the "N" buttons and so on)
+  - After changing the number of patterns, Undo sometimes had to be pressed twice
+  - FREQ in FIX was overwritten with its initial value every time the tab was opened (SSG, WT, WT2, WT+, RHYTHM, ADPCM, ADPCM+ and BEEP). Resetting FREQ on BEEP and WT+ now gives 2000
   - Saving parameters could add the extension twice and make the file name long
   - With several sections open, the bottom could not always be scrolled to
   - OPZX7 OP copy could not choose OP7 or OP8

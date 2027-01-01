@@ -3712,7 +3712,8 @@ namespace PrHelper {
 		);
 	}
 
-	static inline void addFixParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName)
+	static inline void addFixParameters(juce::AudioProcessorValueTreeState::ParameterLayout& layout, const juce::String& prefix, const juce::String& prefixName,
+		float initialFreq = CPV::FixMode::Freq::initial)
 	{
 		PrHelper::addBool(
 			layout, 
@@ -3726,7 +3727,7 @@ namespace PrHelper {
 			prefixName + CPN::fixFreq, 
 			CPV::FixMode::Freq::min, 
 			CPV::FixMode::Freq::max, 
-			CPV::FixMode::Freq::initial
+			initialFreq
 		);
 	}
 

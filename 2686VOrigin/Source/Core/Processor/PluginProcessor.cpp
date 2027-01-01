@@ -980,7 +980,7 @@ void AudioPlugin2686V::savePreset(const juce::File& file)
 
     Io::writeStateXml(writer, *xml);
 
-    writer.writeTo(file);
+    if (writer.writeTo(file)) editMark.markSaved(apvts);
 }
 
 // 別のプラグインで書かれたプリセットかどうか。

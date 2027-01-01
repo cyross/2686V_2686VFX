@@ -4197,7 +4197,7 @@ void GuiOpzx7::writeChParamFile(const juce::File& file)
     Io::ParamWriter writer(opzx7Format);
     writeChParams(writer);
 
-    writer.writeTo(file);
+    if (writer.writeTo(file)) ctx.audioProcessor.editMark.markSaved(ctx.apvts);
 }
 
 void GuiOpzx7::importOpChParam(int opIndex)

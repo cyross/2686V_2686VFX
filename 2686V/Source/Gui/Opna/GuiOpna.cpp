@@ -2806,7 +2806,7 @@ void GuiOpna::writeChParamFile(const juce::File& file)
     Io::ParamWriter writer(opnaFormat);
     writeChParams(writer);
 
-    writer.writeTo(file);
+    if (writer.writeTo(file)) ctx.audioProcessor.editMark.markSaved(ctx.apvts);
 }
 
 void GuiOpna::importOpChParam(int opIndex)

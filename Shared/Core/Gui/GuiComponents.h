@@ -700,6 +700,7 @@ protected:
         int anchorY = 0;
         double alignStep = 0.0;
         bool dragging = false;
+        std::optional<juce::Slider::ScopedDragNotification> notification;
     public:
         explicit LabelDragger(GuiSlider& s) : owner(s) {}
 

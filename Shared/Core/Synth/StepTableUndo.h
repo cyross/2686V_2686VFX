@@ -74,8 +74,8 @@ namespace StepTableUndo
         // 見張りが最後に見た state の差し替えの回数 (GuiProcessorHost::stateLoads)
         int stateLoads = -1;
 
-        // 見張りが最後に見た、Undo に載った手の量 (UndoManager の units)
-        int undoUnits = -1;
+        // 見張りが最後に見た、Undo の履歴の版 (EditMark::revision)
+        int undoRevision = -1;
 
         std::map<juce::String, Entry> entries;
 

@@ -752,14 +752,12 @@ void GuiSlider::applyNudge(const NudgeSpec& spec)
 {
     if (!isEnabled()) return;
 
-    // 帯のドラッグと同じく、始まりと終わりを知らせる。カーブ編集は終わりの
-    // 知らせで表を作り直すので、値の知らせはその前に届けておく (Sync)
-    if (onDragStart) onDragStart();
+    // 帯のドラッグと同じく、始まりと終わりを知らせる (Undo も 1 手に分かれる)。
+    // カーブ編集は終わりの知らせで表を作り直すので、値の知らせはその前に届けておく (Sync)
+    const juce::Slider::ScopedDragNotification drag(*this);
 
     if (spec.isSet) setValue(spec.value, juce::sendNotificationSync);
     else setDisplayedValue(getDisplayedValue() + spec.value, juce::sendNotificationSync);
-
-    if (onDragEnd) onDragEnd();
 }
 
 double GuiSlider::valueForLabelDrag(double startValue, int dy, double alignStep)
@@ -837,8 +835,8 @@ void GuiSlider::LabelDragger::mouseDown(const juce::MouseEvent& e)
     anchorY = e.y;
     alignStep = owner.labelDragAlignStep(e.mods);
 
-    // 帯のドラッグと同じく、始まりと終わりを知らせる (カーブ編集の表の作り直しなど)
-    if (owner.onDragStart) owner.onDragStart();
+    // 帯のドラッグと同じく、始まりと終わりを知らせる (カーブ編集の表の作り直し・Undo の区切りなど)
+    notification.emplace(owner);
 }
 
 void GuiSlider::LabelDragger::mouseDrag(const juce::MouseEvent& e)
@@ -864,7 +862,7 @@ void GuiSlider::LabelDragger::mouseUp(const juce::MouseEvent&)
 {
     if (!std::exchange(dragging, false)) return;
 
-    if (owner.onDragEnd) owner.onDragEnd();
+    notification.reset();
 }
 
 void GuiSlider::setup(const Config& c)

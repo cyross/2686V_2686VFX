@@ -82,7 +82,7 @@ namespace
 }
 
 AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
-    : AudioProcessorEditor(&p), audioProcessor(p), stepTableUndo(std::make_unique<GuiStepTableUndo>(p, p))
+    : AudioProcessorEditor(&p), audioProcessor(p), stepTableUndo(std::make_unique<GuiStepTableUndo>(p, p.apvts))
 {
     using ComboBoxAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
@@ -274,6 +274,7 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
         };
 
     audioProcessor.undoManager.addChangeListener(this);
+    audioProcessor.editMark.addChangeListener(this);
 
     updateUndoRedoButtons();
 
@@ -439,6 +440,7 @@ AudioPlugin2686VEditor::~AudioPlugin2686VEditor()
     audioProcessor.apvts.removeParameterListener(CPK::mode, this);
 
     audioProcessor.undoManager.removeChangeListener(this);
+    audioProcessor.editMark.removeChangeListener(this);
 
     stopTimer(previewTimer);
     stopTimer(playingLampTimer);
@@ -553,9 +555,17 @@ void AudioPlugin2686VEditor::changeListenerCallback(juce::ChangeBroadcaster* sou
                 // パラメータ値が既に同じなら更新しない（無駄なイベント発火防止）
                 if (param->getValue() != normalizedValue)
                 {
+                    // タブの切り替えだけで Undo の 1 手にする。前後に触った値と同じ手に
+                    // まとまると、値を戻したときにタブまで戻ってしまう (4.5.0)
+                    audioProcessor.apvts.copyState();
+                    audioProcessor.undoManager.beginNewTransaction();
+
                     param->beginChangeGesture();
                     param->setValueNotifyingHost(normalizedValue);
                     param->endChangeGesture();
+
+                    audioProcessor.apvts.copyState();
+                    audioProcessor.undoManager.beginNewTransaction();
                 }
             }
 
@@ -576,6 +586,8 @@ void AudioPlugin2686VEditor::changeListenerCallback(juce::ChangeBroadcaster* sou
     {
         updateUndoRedoButtons();
     }
+
+    if (source == &audioProcessor.editMark) updateMiniPresetLabel();
 }
 
 void AudioPlugin2686VEditor::paint(juce::Graphics& g)
@@ -685,7 +697,7 @@ void AudioPlugin2686VEditor::resized()
     else if (isMini) {
         toggleMiniBtn.setButtonText(EditorGuiText::MiniPlayer::titleToMinimum);
         toggleMiniBtn.setTooltip(EditorGuiText::MiniPlayer::tooltipToMinimum);
-        miniPresetLabel.setText(juce::String("") + (audioProcessor.presetName.length() == 0 ? "(EMPTY)" : audioProcessor.presetName), juce::NotificationType::dontSendNotification);
+        updateMiniPresetLabel();
         miniModeLabel.setText(juce::String("") + getModeName(audioProcessor.getCurrentMode()), juce::NotificationType::dontSendNotification);
         GuiColor::bind(previewLabels[0], juce::Label::textColourId, GuiColor::Header::PreviewText);
         previewLabels[0].setFont(juce::Font(juce::FontOptions(14.0f, juce::Font::bold)));
@@ -697,7 +709,7 @@ void AudioPlugin2686VEditor::resized()
     else {
         toggleMiniBtn.setButtonText(EditorGuiText::MiniPlayer::titleToFull);
         toggleMiniBtn.setTooltip(EditorGuiText::MiniPlayer::tooltipToFull);
-        miniPresetLabel.setText(juce::String("") + (audioProcessor.presetName.length() == 0 ? "(EMPTY)" : audioProcessor.presetName), juce::NotificationType::dontSendNotification);
+        updateMiniPresetLabel();
         miniModeLabel.setText(juce::String("") + getModeName(audioProcessor.getCurrentMode()), juce::NotificationType::dontSendNotification);
     }
 
@@ -2058,6 +2070,14 @@ bool AudioPlugin2686VEditor::keyPressed(const juce::KeyPress& key)
     }
 
     return false; // 他のキー入力は通常の処理へ
+}
+
+void AudioPlugin2686VEditor::updateMiniPresetLabel()
+{
+    // 変更ありなら頭に「*」が付く
+    const auto& name = audioProcessor.presetName;
+
+    miniPresetLabel.setText(audioProcessor.editMark.titled(name.isEmpty() ? juce::String("(EMPTY)") : name), juce::dontSendNotification);
 }
 
 void AudioPlugin2686VEditor::updateUndoRedoButtons()

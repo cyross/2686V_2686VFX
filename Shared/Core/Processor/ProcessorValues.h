@@ -273,6 +273,7 @@ namespace CPV
 			inline constexpr float min = 0.0f;
 			inline constexpr float max = 8000.0f;
 			inline constexpr float initial = 440.0f;
+			inline constexpr float initialBeep = 2000.0f; // BEEP・WT+
 		}
 	}
 

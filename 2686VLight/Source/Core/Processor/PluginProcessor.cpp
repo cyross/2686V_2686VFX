@@ -897,6 +897,10 @@ void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlSt
 
             setParam(Wt2PrKey::prefix + CPK::Quality::bit, CPV::Quality::Bit::wt2Legacy);
             setParam(Wt2PrKey::prefix + CPK::Quality::rate, CPV::Quality::Rate::wt2Legacy);
+
+            // 読み込みの続きなので、Undo で戻せるようにはしない
+            apvts.copyState();
+            undoManager.clearUndoHistory();
         }
 
         // WT+ の波形メモリ復帰 (実データはファイルから読み直す)
@@ -1128,7 +1132,7 @@ void AudioPlugin2686V::savePreset(const juce::File& file)
 
     Io::writeStateXml(writer, *xml);
 
-    writer.writeTo(file);
+    if (writer.writeTo(file)) editMark.markSaved(apvts);
 }
 
 // 別のプラグインで書かれたプリセットかどうか。

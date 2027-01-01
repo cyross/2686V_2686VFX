@@ -3911,7 +3911,7 @@ void GuiOp24::writeChParamFile(const juce::File& file)
     Io::ParamWriter writer(op24Format);
     writeChParams(writer);
 
-    writer.writeTo(file);
+    if (writer.writeTo(file)) ctx.audioProcessor.editMark.markSaved(ctx.apvts);
 }
 
 void GuiOp24::importOpChParam(int opIndex)

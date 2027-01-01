@@ -12,6 +12,7 @@
 #include "./GuiMenu.h"
 #include "./GuiLiveGraph.h"
 #include "./GuiParamTouch.h"
+#include "./GuiEditMark.h"
 #include "../Synth/WtModWave.h"
 #include "../Synth/WtPlusWave.h"
 #include "../Synth/StepTable.h"
@@ -125,6 +126,9 @@ public:
     juce::AudioFormatManager formatManager;
 
     juce::UndoManager undoManager;
+
+    // 変更ありの印 (4.5.0)。プリセット名の頭の「*」
+    EditMark editMark{ undoManager };
 
     // チャンネルごとの MODULATION 変調波形ファイルのパス。
     // キーは APVTS のプレフィックス (OPL / SSG / WT など)。
