@@ -443,9 +443,7 @@ float GuiOp24::getFeedbackValue(int opIndex) const
 {
     if (opIndex < 0 || opIndex >= Op24PrValue::ops) return 0.0f;
 
-    auto* v = ctx.apvts.getRawParameterValue(feedbackKey(opIndex));
-
-    return (v != nullptr) ? v->load() : 0.0f;
+    return getParamValue(feedbackKey(opIndex));
 }
 
 void GuiOp24::setFeedbackValue(int opIndex, float value)

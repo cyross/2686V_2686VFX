@@ -127,6 +127,7 @@
   - A change could not be undone for up to about half a second. For the very first change, the Undo button stayed disabled during that time
   - Changes made in a row, or a tab switch and a change, could be undone together as one step (label drags, the "N" buttons and so on)
   - After changing the number of patterns, Undo sometimes had to be pressed twice
+  - After Undo or Redo, the pad and operator graphs kept showing the previous value (RHYTHM and every FM engine)
   - FREQ in FIX was overwritten with its initial value every time the tab was opened (SSG, WT, WT2, WT+, RHYTHM, ADPCM, ADPCM+ and BEEP). Resetting FREQ on BEEP and WT+ now gives 2000
   - Saving parameters could add the extension twice and make the file name long
   - With several sections open, the bottom could not always be scrolled to

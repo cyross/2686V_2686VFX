@@ -12,6 +12,7 @@
 #include "Core/Processor/PluginProcessor.h"
 #include "Core/Editor/PluginEditor.h"
 #include "Shared/Core/Gui/GuiComponents.h"
+#include "Shared/Gui/Components/TargetCell/TargetCell.h"
 #include "./EditorTestAccess.h"
 
 #if __has_include("Gui/Ssg/GuiSsg.h")
@@ -281,6 +282,104 @@ TEST_CASE("Undo: パターンの数を変えた手は 1 回で戻る")
 	pump(300);
 	CHECK(patterns->getValue() == before);
 	CHECK_FALSE(env.undo().canUndo());
+}
+
+namespace
+{
+	// 枠の絵の形 (段の幅と高さ)
+	std::vector<float> shapeOf(GuiTargetCell& cell)
+	{
+		std::vector<float> out;
+
+		for (const auto& p : cell.graph().phases())
+		{
+			out.push_back(p.widthPx);
+			out.push_back(p.startLevel);
+			out.push_back(p.endLevel);
+		}
+
+		return out;
+	}
+}
+
+TEST_CASE("Undo: パッド・オペレーターの絵も、値と一緒にその場で戻る")
+{
+	Env env;
+
+	env.open();
+
+	auto& tabs = EditorTestAccess::tabs(env.view());
+	const juce::KeyPress undoKey('Z', juce::ModifierKeys::commandModifier, 0);
+	const juce::KeyPress redoKey('Y', juce::ModifierKeys::commandModifier, 0);
+
+	for (int i = 0; i < tabs.getNumTabs(); ++i)
+	{
+		auto* content = tabs.getTabContentComponent(i);
+
+		if (content == nullptr) continue;
+
+		std::vector<GuiTargetCell*> cells;
+		std::vector<GuiTargetCell*> found;
+		std::vector<GuiSlider*> sliders;
+
+		collectAll(*content, found);
+		collectAll(*content, sliders);
+
+		// 押しても何もしない大きな枠は除く
+		for (auto* c : found) if (c->onSelect != nullptr) cells.push_back(c);
+
+		if (cells.size() < 2) continue;
+
+		CAPTURE(tabs.getTabNames()[i]);
+
+		tabs.setCurrentTabIndex(i);
+		cells[0]->onSelect(0);
+		pump(50);
+
+		const auto before = shapeOf(*cells[0]);
+		GuiSlider* attack = nullptr;
+
+		// 1 つ目の枠の絵を変える AR を探す
+		for (auto* s : sliders)
+		{
+			if (!s->getComponentID().endsWith(CPK::Adsr::ar)) continue;
+
+			const double value = s->getValue();
+
+			drag(*s, otherEnd(*s));
+
+			const bool hit = shapeOf(*cells[0]) != before;
+
+			drag(*s, value);
+
+			if (hit) { attack = s; break; }
+		}
+
+		REQUIRE(attack != nullptr);
+		pump(50);
+		env.undo().clearUndoHistory();
+
+		drag(*attack, otherEnd(*attack));
+		pump(50);
+
+		const auto after = shapeOf(*cells[0]);
+
+		REQUIRE(after != before);
+
+		// 指したまま。戻した時点で絵も変わっていること (待たない)
+		env.view().keyPressed(undoKey);
+		CHECK(shapeOf(*cells[0]) == before);
+		env.view().keyPressed(redoKey);
+		CHECK(shapeOf(*cells[0]) == after);
+
+		// TARGET をほかへ移してから
+		cells[1]->onSelect(1);
+		pump(50);
+		env.view().keyPressed(undoKey);
+		CHECK(shapeOf(*cells[0]) == before);
+		env.view().keyPressed(redoKey);
+		CHECK(shapeOf(*cells[0]) == after);
+	}
 }
 
 #if HAS_SSG_TAB

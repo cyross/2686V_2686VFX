@@ -104,8 +104,7 @@ void GuiComponentUnison::rebindParaSliders()
 // voiceIndex はボイスの番号 (0〜7)。
 float GuiComponentUnison::getParaValue(const juce::String& key, int voiceIndex)
 {
-    auto* v = ctx.apvts.getRawParameterValue(paramCode + key + juce::String(voiceIndex));
-    return (v != nullptr) ? v->load() : 0.0f;
+    return getParamValue(paramCode + key + juce::String(voiceIndex));
 }
 
 void GuiComponentUnison::setParaValue(const juce::String& key, int voiceIndex, float value)

@@ -544,8 +544,7 @@ juce::RangedAudioParameter* GuiComponentStepEnv::targetParam() const
 {
     if (!isParam() || !spec.targetParamId || paramCode.isEmpty()) return nullptr;
 
-    auto* raw = ctx.apvts.getRawParameterValue(paramCode + spec.target);
-    const int t = raw != nullptr ? juce::roundToInt(raw->load()) : 0;
+    const int t = juce::roundToInt(getParamValue(paramCode + spec.target));
 
     return ctx.apvts.getParameter(spec.targetParamId(paramCode, t));
 }
@@ -603,9 +602,7 @@ int GuiComponentStepEnv::levelSet() const
 
     if (t == nullptr || t->setCount() == 0) return -1;
 
-    auto* raw = ctx.apvts.getRawParameterValue(paramCode + spec.target);
-
-    return juce::jlimit(0, t->setCount() - 1, raw != nullptr ? juce::roundToInt(raw->load()) : 0);
+    return juce::jlimit(0, t->setCount() - 1, juce::roundToInt(getParamValue(paramCode + spec.target)));
 }
 
 float GuiComponentStepEnv::levelAt(int slot) const
@@ -614,11 +611,7 @@ float GuiComponentStepEnv::levelAt(int slot) const
 
     if (const int set = levelSet(); set >= 0) return t->setValue(set, slot);
 
-    if (slot == 0) {
-        auto* stl = ctx.apvts.getRawParameterValue(paramCode + spec.stl);
-
-        return stl != nullptr ? stl->load() : 0.0f;
-    }
+    if (slot == 0) return getParamValue(paramCode + spec.stl);
 
     return t != nullptr ? t->level(slot) : 0.0f;
 }
@@ -1683,9 +1676,7 @@ void GuiComponentStepEnv::readSixStepValues(const Io::ParamReader& r)
     endLevelEnable.setToggleState(false, juce::sendNotification);
 
     if (auto* p = ctx.apvts.getParameter(paramCode + spec.stl)) {
-        auto* raw = ctx.apvts.getRawParameterValue(paramCode + spec.stl);
-
-        p->setValueNotifyingHost(p->convertTo0to1(r.getFloat("startLevel", raw != nullptr ? raw->load() : 0.0f)));
+        p->setValueNotifyingHost(p->convertTo0to1(r.getFloat("startLevel", getParamValue(paramCode + spec.stl))));
     }
 
     const auto names = r.keys();

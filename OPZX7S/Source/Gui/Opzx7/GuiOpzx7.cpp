@@ -585,9 +585,7 @@ float GuiOpzx7::getFeedbackValue(int opIndex) const
 
     if (opIndex < 0 || opIndex >= Opzx7PrValue::ops) return 0.0f;
 
-    auto* v = ctx.apvts.getRawParameterValue(Opzx7PrKey::prefix + keys[opIndex]);
-
-    return (v != nullptr) ? v->load() : 0.0f;
+    return getParamValue(Opzx7PrKey::prefix + keys[opIndex]);
 }
 
 void GuiOpzx7::setFeedbackValue(int opIndex, float value)

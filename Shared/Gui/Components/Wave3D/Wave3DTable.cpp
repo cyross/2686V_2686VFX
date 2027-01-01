@@ -10,6 +10,7 @@
 #include "Shared/Processor/Wavetable/ProcessorWtKeys.h"
 #include "Shared/Processor/Wt2/ProcessorWt2Keys.h"
 #include "Shared/Processor/WtPlus/ProcessorWtPlusKeys.h"
+#include "Shared/Core/Gui/GuiParamValue.h"
 
 namespace
 {
@@ -97,10 +98,7 @@ Wave3DTable::Source GuiWave3DTable::firstAvailable() const
 
 int GuiWave3DTable::currentFrom(const juce::String& paramId, int count) const
 {
-	if (auto* value = ctx.apvts.getRawParameterValue(paramId))
-		return juce::jlimit(0, count - 1, (int)std::lround(value->load()));
-
-	return 0;
+	return juce::jlimit(0, count - 1, (int)std::lround(GuiParamValue::get(ctx.apvts, paramId)));
 }
 
 const Wave3DTable::Slots& GuiWave3DTable::collect(Source source, int points)
@@ -157,9 +155,7 @@ void GuiWave3DTable::collectAdpcmPlus(int points)
 	m_pcmRows.resize((size_t)count);
 
 	const auto paramOf = [this](const juce::String& id, float fallback) {
-		auto* value = ctx.apvts.getRawParameterValue(id);
-
-		return value != nullptr ? value->load() : fallback;
+		return GuiParamValue::get(ctx.apvts, id, fallback);
 	};
 
 	for (int i = 0; i < count; ++i)

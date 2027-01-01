@@ -46,9 +46,7 @@ namespace
 
     int getParam(juce::AudioProcessorValueTreeState& apvts, const juce::String& id, int fallback)
     {
-        auto* v = apvts.getRawParameterValue(id);
-
-        return v != nullptr ? (int)std::lround(v->load()) : fallback;
+        return (int)std::lround(GuiParamValue::get(apvts, id, (float)fallback));
     }
 }
 

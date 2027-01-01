@@ -547,6 +547,7 @@ private:
 
     void updateUndoRedoButtons(); // アンドゥ・リドゥボタンの状態を更新する専用の関数
     void updateMiniPresetLabel();
+    void stepHistory(bool isRedo); // アンドゥ (リドゥ) して、絵を描き直す
     void updateParameterInitializeButtons(); // パラメーター初期化ボタンの状態を更新する専用の関数
 
     void copyFmParamsToString();

@@ -241,7 +241,7 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
     GuiColor::bind(undoButton, juce::TextButton::textColourOffId, GuiColor::Header::UndoTextOff);
     GuiColor::bind(undoButton, juce::TextButton::buttonColourId, GuiColor::Header::UndoBg);
     undoButton.onClick = [this] {
-        audioProcessor.undoManager.undo();
+        stepHistory(false);
         };
 
     // リドゥボタン
@@ -254,7 +254,7 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
     GuiColor::bind(redoButton, juce::TextButton::textColourOffId, GuiColor::Header::UndoTextOff);
     GuiColor::bind(redoButton, juce::TextButton::buttonColourId, GuiColor::Header::UndoBg);
     redoButton.onClick = [this] {
-        audioProcessor.undoManager.redo();
+        stepHistory(true);
         };
 
     audioProcessor.undoManager.addChangeListener(this);
@@ -1736,10 +1736,10 @@ bool AudioPlugin2686VEditor::keyPressed(const juce::KeyPress& key)
         {
             // Macでは Cmd+Shift+Z が Redo の標準なので分岐
             if (modifiers.isShiftDown()) {
-                audioProcessor.undoManager.redo();
+                stepHistory(true);
             }
             else {
-                audioProcessor.undoManager.undo();
+                stepHistory(false);
             }
             return true; // イベントを消費
         }
@@ -1747,7 +1747,7 @@ bool AudioPlugin2686VEditor::keyPressed(const juce::KeyPress& key)
         // Ctrl + Y (Redo / Windowsの標準)
         if (key.getKeyCode() == 'Y' || key.getKeyCode() == 'y')
         {
-            audioProcessor.undoManager.redo();
+            stepHistory(true);
             return true; // イベントを消費
         }
 
@@ -1789,6 +1789,16 @@ bool AudioPlugin2686VEditor::keyPressed(const juce::KeyPress& key)
     }
 
     return false; // 他のキー入力は通常の処理へ
+}
+
+void AudioPlugin2686VEditor::stepHistory(bool isRedo)
+{
+    auto& undo = audioProcessor.undoManager;
+
+    if (!(isRedo ? undo.redo() : undo.undo())) return;
+
+    // 並べ直すと、TARGET が指していないオペレーター・パッドの絵も描き直す (4.5.0)
+    resized();
 }
 
 void AudioPlugin2686VEditor::updateMiniPresetLabel()

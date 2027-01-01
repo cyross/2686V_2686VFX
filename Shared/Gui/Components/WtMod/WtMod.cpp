@@ -600,11 +600,7 @@ void GuiComponentWtMod::importWave(int slot, bool isWt2)
 // 演奏中に切り替えられるよう、パラメータとして持っている。
 int GuiComponentWtMod::currentSlot() const
 {
-    if (auto* p = ctx.apvts.getRawParameterValue(m_code + CPK::WtMod::waveSlot)) {
-        return std::clamp((int)p->load(), 0, Global::WtMod::slots - 1);
-    }
-
-    return 0;
+    return std::clamp((int)getParamValue(m_code + CPK::WtMod::waveSlot), 0, Global::WtMod::slots - 1);
 }
 void GuiComponentWtMod::clearWave(int slot)
 {
