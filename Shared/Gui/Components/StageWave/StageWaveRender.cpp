@@ -304,7 +304,8 @@ juce::String StageWaveRender::patternKey(const Pattern& p)
 	// テンポは 0.1 きざみまで見る (DAW のテンポは小数になることがある)
 	const juce::String text = juce::String((int)std::lround(p.bpm * 10.0)) + "_" + juce::String(p.bars)
 		+ "_" + juce::String(p.sigNumerator) + "-" + juce::String(p.sigDenominator)
-		+ "_" + note(p.interval) + "_" + note(p.length) + "_" + juce::String(p.midiNote);
+		+ "_" + note(p.interval) + "_" + note(p.length) + "_" + juce::String(p.midiNote)
+		+ "_2"; // 作り方の版。1 (4.4.1 まで) はファイルの値や音源が届く前に作られたことがあり、使わない
 
 	return juce::String::toHexString((juce::int64)text.hashCode64());
 }

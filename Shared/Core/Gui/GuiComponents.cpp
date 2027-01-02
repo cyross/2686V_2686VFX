@@ -2261,3 +2261,23 @@ void GuiScrollGroup::showCategoryMenu(std::vector<GuiChecklistMenu::Action> lead
         { I18n::pick(u8"すべての区分を閉じる", u8"Close all sections"), [setAll] { setAll(false); } },
         }, std::move(leading));
 }
+
+void flushPendingValues(juce::Component& root)
+{
+    // 先に集めてから届ける。届けると画面が組み替わることがある
+    std::vector<juce::Component::SafePointer<juce::Component>> targets;
+
+    std::function<void(juce::Component&)> collect = [&](juce::Component& c) {
+        if (dynamic_cast<GuiSlider*>(&c) != nullptr || dynamic_cast<GuiComboBox*>(&c) != nullptr) targets.emplace_back(&c);
+
+        for (auto* child : c.getChildren()) collect(*child);
+    };
+
+    collect(root);
+
+    for (auto& target : targets)
+    {
+        if (auto* slider = dynamic_cast<GuiSlider*>(target.getComponent())) slider->flushToAttachment();
+        else if (auto* combo = dynamic_cast<GuiComboBox*>(target.getComponent())) combo->flushToAttachment();
+    }
+}

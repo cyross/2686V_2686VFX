@@ -5,6 +5,7 @@
 
 #include <JuceHeader.h>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <vector>
@@ -13,6 +14,10 @@
 #include "Core/Editor/PluginEditor.h"
 #include "Shared/Core/Gui/GuiComponents.h"
 #include "Shared/Gui/Components/TargetCell/TargetCell.h"
+#include "Shared/Core/Editor/EditorParamBrowserText.h"
+#include "Shared/Gui/Components/GenWave/GenWaveRender.h"
+#include "Shared/Gui/Components/ParamBrowser/ParamBrowser.h"
+#include "Shared/Gui/Components/StageWave/StageWaveRender.h"
 #include "./EditorTestAccess.h"
 
 #if __has_include("Gui/Ssg/GuiSsg.h")
@@ -434,5 +439,214 @@ TEST_CASE("EditMark: チャンネルのパラメータを書き出すと外れ�
 	pump(50);
 	CHECK_FALSE(env.dirty());
 	CHECK(shows("Lead 01"));
+}
+#endif
+
+#if HAS_SSG_TAB
+TEST_CASE("Undo: ファイルブラウザーでプレビューを作っても、履歴と「*」が残る")
+{
+	Env env;
+
+	env.open();
+
+	auto& host = static_cast<GuiProcessorHost&>(*env.processor);
+	auto& apvts = env.processor->apvts;
+	auto& tabs = EditorTestAccess::tabs(env.view());
+
+	host.stageAutoGenerate = false;
+	host.browserAutoGenerate = false;
+	host.browserBpm = 240.0f;
+	host.browserBars = 1;
+
+	std::vector<GuiSsg*> ssgs;
+	int ssgTab = -1;
+
+	for (int i = 0; i < tabs.getNumTabs(); ++i)
+		if (auto* content = tabs.getTabContentComponent(i))
+		{
+			if (auto* gui = dynamic_cast<GuiSsg*>(content)) ssgs.push_back(gui);
+			else collectAll(*content, ssgs);
+
+			if (!ssgs.empty() && ssgTab < 0) ssgTab = i;
+		}
+
+	REQUIRE(!ssgs.empty());
+
+	auto* level = apvts.getParameter("SSG" + CPK::level);
+	auto* patterns = apvts.getParameter("SSG" + EnvPattern::unison + EnvPattern::patternsKey);
+	auto* table = host.stepTables.find("SSG" + CPK::ssgSwEnv256);
+
+	REQUIRE(level != nullptr);
+	REQUIRE(patterns != nullptr);
+	REQUIRE(table != nullptr);
+
+	const auto edit = [&](juce::AudioProcessorParameter& p, float v) {
+		env.undo().beginNewTransaction();
+		p.beginChangeGesture();
+		p.setValueNotifyingHost(v);
+		p.endChangeGesture();
+		pump(300);
+	};
+
+	const float first = level->getValue();
+	const auto firstTable = StepTableUndo::Snapshot::take(*table);
+
+	// 当てるファイル。音量・表・組の数が、あとで見るものとどれも違う
+	juce::TemporaryFile tempDir;
+	const auto root = tempDir.getFile();
+
+	root.createDirectory();
+
+	edit(*level, 0.9f);
+	edit(*patterns, 1.0f);
+	StepTableIo::fromText(*table, "3 7 11");
+	pump(300);
+	REQUIRE(StepTableUndo::Snapshot::take(*table) != firstTable);
+
+	for (int i = 0; i < 2; ++i) ssgs[0]->writeChParamFile(root.getChildFile("tone" + juce::String(i) + ".param.ssg.json"));
+
+	while (env.undo().canUndo()) { env.undo().undo(); pump(20); }
+
+	pump(700);
+	env.undo().clearUndoHistory();
+	pump(50);
+	REQUIRE_FALSE(env.dirty());
+	REQUIRE(level->getValue() == first);
+
+	// 3 手進めて 1 手戻す。やり直しも残るかを見る
+	edit(*level, 0.25f);
+	StepTableIo::fromText(*table, "5 9");
+	pump(300);
+	edit(*level, 0.5f);
+
+	const auto secondTable = StepTableUndo::Snapshot::take(*table);
+	const float third = level->getValue();
+
+	env.undo().undo();
+	pump(300);
+
+	const float second = level->getValue();
+
+	REQUIRE(second != third);
+	REQUIRE(env.undo().canRedo());
+	REQUIRE(env.dirty());
+
+	const auto generate = [&](bool closeEarly) {
+		GuiParamBrowser::Request request;
+
+		request.root = root;
+
+		static_cast<GuiEditorHost&>(env.view()).openParamBrowser(juce::StringArray{}, [](const juce::File&) {});
+
+		std::vector<GuiParamBrowser*> browsers;
+		std::vector<juce::TextButton*> buttons;
+
+		collectAll(*env.editor, browsers);
+		REQUIRE(browsers.size() == 1);
+
+		auto& browser = *browsers[0];
+
+		browser.open(*env.editor, request);
+		collectAll(browser, buttons);
+
+		for (auto* b : buttons) if (b->getButtonText() == EditorGuiText::ParamBrowser::bulkGenerate.get()) b->onClick();
+
+		REQUIRE(browser.isBusy());
+
+		if (!closeEarly) for (int i = 0; i < 200 && browser.isBusy(); ++i) pump(100);
+
+		if (!closeEarly) CHECK_FALSE(browser.isBusy());
+
+		browser.close();
+		pump(700);
+	};
+
+	const auto cacheOf = [&](int i) {
+		const auto key = StageWaveRender::patternKey(StageWaveRender::browserPattern(host));
+
+		return GenWaveRender::cacheFileFor(GenWaveRender::cacheDirectory(host), root.getChildFile("tone" + juce::String(i) + ".param.ssg.json"), key);
+	};
+
+	const auto checkKept = [&] {
+		CHECK(level->getValue() == second);
+		CHECK(patterns->getValue() == 0.0f);
+		CHECK(StepTableUndo::Snapshot::take(*table) == secondTable);
+		CHECK(env.dirty());
+		CHECK(env.undo().canUndo());
+		CHECK(env.undo().canRedo());
+
+		// やり直し → 全部戻す。余計な手が挟まっていれば数が合わない
+		env.undo().redo();
+		pump(50);
+		CHECK(level->getValue() == third);
+
+		for (int i = 0; i < 3; ++i) { CHECK(env.undo().canUndo()); env.undo().undo(); pump(50); }
+
+		CHECK_FALSE(env.undo().canUndo());
+		CHECK_FALSE(env.dirty());
+		CHECK(level->getValue() == first);
+		CHECK(StepTableUndo::Snapshot::take(*table) == firstTable);
+	};
+
+	const int shownTab = tabs.getCurrentTabIndex();
+
+	SUBCASE("作り終える")
+	{
+		generate(false);
+		CHECK(tabs.getCurrentTabIndex() == shownTab);
+		checkKept();
+	}
+
+	SUBCASE("途中で閉じる")
+	{
+		generate(true);
+		CHECK(tabs.getCurrentTabIndex() == shownTab);
+		checkKept();
+	}
+
+	SUBCASE("どのタブから作っても、ファイルの音源で鳴らす")
+	{
+		juce::MemoryBlock fromFirst, fromSsg;
+
+		generate(false);
+		REQUIRE(cacheOf(0).loadFileAsData(fromFirst));
+
+		tabs.setCurrentTabIndex(ssgTab);
+		pump(300);
+		generate(false);
+		REQUIRE(cacheOf(0).loadFileAsData(fromSsg));
+
+		CHECK(fromFirst.getSize() > 0);
+		CHECK(fromFirst == fromSsg);
+
+		// ファイルを本当に読み込んで作った音と同じ
+		const auto made = GenWaveRender::read(cacheOf(0));
+
+		ssgs[0]->applyChParamFile(root.getChildFile("tone0.param.ssg.json"));
+		pump(700);
+		CHECK(std::abs(level->getValue() - 0.9f) < 1.0e-3f);
+
+		auto rig = env.processor->createRenderRig(GenWaveRender::renderRate);
+		const auto truth = StageWaveRender::renderPattern(*rig, StageWaveRender::browserPattern(host));
+
+		REQUIRE(made.size() == truth.size());
+
+		float worst = 0.0f;
+		float peak = 0.0f;
+
+		for (size_t i = 0; i < made.size(); ++i)
+		{
+			worst = std::max(worst, std::abs(made.left[i] - truth.left[i]));
+			peak = std::max(peak, std::abs(truth.left[i]));
+		}
+
+		CHECK(peak > 0.01f);
+		CHECK(worst < peak * 0.01f);
+	}
+
+	for (int i = 0; i < 2; ++i) cacheOf(i).deleteFile();
+
+	env.editor.reset();
+	root.deleteRecursively();
 }
 #endif

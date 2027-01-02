@@ -381,6 +381,13 @@ private:
     std::vector<int> m_queue;
     size_t m_queueAt = 0;
     juce::MemoryBlock m_savedState;
+
+    // 作り始める前のパラメータの値 (0〜1)。getParameters() の順
+    std::vector<float> m_savedValues;
+
+    // 作り始める前の状態を控える・パラメータの値だけを控えへ戻す
+    void saveState();
+    void restoreValues();
     bool m_busy = false;
 
     // 生成の通し番号。終える (やめる) たびに進める。裏の計算が終わって戻ってきたとき、

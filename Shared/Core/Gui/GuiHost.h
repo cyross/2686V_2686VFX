@@ -288,6 +288,21 @@ public:
     // 当てたファイルのもので、ユーザーの音ではないため。メッセージスレッドだけが触る
     int stagePreviewHold = 0;
 
+    // 立てているあいだ、state を読んでも Undo の履歴を消さない (4.5.0)。ファイル
+    // ブラウザーが、プレビューを作る前の控えへ戻すときだけ立てる。メッセージスレッドだけが触る
+    bool keepUndoHistory = false;
+
+    // 読んだ state を APVTS へ入れる。
+    //
+    // replaceState は木ごと差し替えて履歴を消す。履歴の手はいまの木の中を指しているので、
+    // 残すには木を差し替えずに使い続ける。パラメータの値は呼ぶ側 (GuiParamBrowser) が
+    // 先に戻してあるので、ここでは木に直に付いた属性 (枠の畳み具合など) だけを写す
+    void replaceParamState(juce::AudioProcessorValueTreeState& state, const juce::ValueTree& newState)
+    {
+        if (keepUndoHistory) state.state.copyPropertiesFrom(newState, nullptr);
+        else state.replaceState(newState);
+    }
+
     // 起動してから、生成過程プレビューの窓を自動生成で開いたか。保存しない。
     // 起動して最初に開いたときは、触った履歴が無くても (初期値のままでも) 作る
     bool stageOpenedOnce = false;

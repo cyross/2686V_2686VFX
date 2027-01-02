@@ -511,6 +511,7 @@ protected:
     void valueChanged() override { pendingToAttachment = true; }
     void sliderValueChanged(juce::Slider*) override { pendingToAttachment = false; }
 
+public:
     // 届いていない値を、いま束ねているパラメータへ書き込む
     void flushToAttachment()
     {
@@ -531,6 +532,7 @@ protected:
         param->endChangeGesture();
     }
 
+protected:
     // =======================================================
     // 値の表示枠を他の部品と同じ丸みで描くための LookAndFeel
     // =======================================================
@@ -1014,6 +1016,7 @@ protected:
 
     void comboBoxChanged(juce::ComboBox*) override { pendingToAttachment = false; }
 
+public:
     // 届いていない値を、いま束ねているパラメータへ書き込む。
     // 番号から値への直し方は ComboBoxAttachment と同じ。
     void flushToAttachment()
@@ -1036,6 +1039,7 @@ protected:
         param->endChangeGesture();
     }
 
+protected:
     GuiComboLF customLF;
 
     // マウスが乗ったら描き直す
@@ -1936,3 +1940,9 @@ namespace GuiKeys
 		int m_held = 0;
 	};
 }
+
+// root の下のつまみとコンボボックスの、まだパラメータへ届いていない値を届ける。
+//
+// sendNotification で入れた値が届くのは、次にメッセージが回ってきたとき。ファイルを
+// 読んだその場で音源を組むとき (ファイルブラウザーのプレビュー) は、待たずにこれで届ける
+void flushPendingValues(juce::Component& root);

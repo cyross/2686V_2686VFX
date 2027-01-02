@@ -76,6 +76,10 @@ private:
 
     void timerCallback() override
     {
+        // プレビューを作るために当てたファイルの表は載せない。終わると控えへ戻り、
+        // stateLoads が進むので、そこで覚え直す
+        if (host.stagePreviewHold > 0) return;
+
         auto& history = host.stepTableHistory;
         auto& undo = host.undoManager;
 

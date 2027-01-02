@@ -11,6 +11,7 @@
 
 #include "../StageWave/StageWave.h"
 #include "../StageWave/StageWaveRender.h"
+#include "Shared/Core/Gui/GuiRefresh.h"
 #include "Shared/Core/Editor/EditorStageWaveText.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
 #include "Shared/Core/Editor/EditorWave3DText.h"
@@ -1598,6 +1599,10 @@ void GuiParamBrowser::commitSave()
 //
 // 当てると今の音が変わってしまうので、始める前に状態を控えておき、
 // 終わったら戻す。
+//
+// パラメータの値だけは、1 件ごとに音源を組んだらその場で戻す。APVTS は変わった値を
+// あとからまとめて Undo の履歴へ移すので、当てたまま待つと、ファイルの値が
+// ユーザーの操作として履歴に載ってしまう。
 void GuiParamBrowser::startBulkGenerate()
 {
     if (m_busy || m_searching || m_view.empty()) return;
@@ -1631,7 +1636,7 @@ void GuiParamBrowser::startGenerate(const std::vector<int>& targets)
     bulkGenerateBtn.setEnabled(false);
     bulkDeleteBtn.setEnabled(false);
 
-    ctx.audioProcessor.getStateInformation(m_savedState);
+    saveState();
 
     ctx.editor.showLoading(EditorGuiText::ParamBrowser::working,
         [this] { m_cancelled = true; });
@@ -1654,12 +1659,55 @@ void GuiParamBrowser::generateOne(int itemIndex)
     bulkGenerateBtn.setEnabled(false);
     bulkDeleteBtn.setEnabled(false);
 
-    ctx.audioProcessor.getStateInformation(m_savedState);
+    saveState();
 
     ctx.editor.showLoading(EditorGuiText::ParamBrowser::working,
         [this] { m_cancelled = true; });
 
     generateNext();
+}
+
+void GuiParamBrowser::saveState()
+{
+    // 溜まっている変更は、ここで Undo の履歴へ移し切られる
+    ctx.audioProcessor.getStateInformation(m_savedState);
+
+    m_savedValues.clear();
+
+    for (auto* p : ctx.apvts.processor.getParameters()) m_savedValues.push_back(p->getValue());
+}
+
+void GuiParamBrowser::restoreValues()
+{
+    const auto& params = ctx.apvts.processor.getParameters();
+
+    if (m_savedValues.size() != (size_t)params.size()) return;
+
+    // 値を戻すと画面の部品が別の値を直すことがあるので、変わらなくなるまで見る
+    for (int pass = 0; pass < 3; ++pass)
+    {
+        bool changed = false;
+
+        {
+            GuiRefresh::Batch batch;
+
+            for (int i = 0; i < params.size(); ++i)
+            {
+                const float value = m_savedValues[(size_t)i];
+
+                if (params[i]->getValue() == value) continue;
+
+                params[i]->setValueNotifyingHost(value);
+                changed = true;
+            }
+        }
+
+        if (!changed) break;
+    }
+
+    // 使う組 (PATTERN) も戻ったので、音の側を合わせる。合わせないと、当てたファイルの
+    // 組の値があとから APVTS へ書かれることがある
+    ctx.audioProcessor.patterns.settle();
 }
 
 void GuiParamBrowser::generateNext()
@@ -1682,6 +1730,8 @@ void GuiParamBrowser::generateNext()
     // 当てて、その設定で音源を組む。どちらもメッセージスレッド。
     if (!ctx.editor.applyChannelParamFile(item.file))
     {
+        restoreValues();
+
         ++m_queueAt;
 
         juce::MessageManager::callAsync([safe = juce::Component::SafePointer<GuiParamBrowser>(this), id = m_generateId] {
@@ -1691,7 +1741,14 @@ void GuiParamBrowser::generateNext()
         return;
     }
 
+    // 組 (PATTERN) を持つ区分の値は、音の側が読む写しへ移してから組む
+    ctx.audioProcessor.patterns.settle();
+    ctx.audioProcessor.patterns.process();
+
     std::shared_ptr<GuiRenderRig> rig = ctx.audioProcessor.createRenderRig(GenWaveRender::renderRate);
+
+    // 組んだものは値の写しを持つので、もう戻してよい
+    restoreValues();
 
     // 作り方 (打鍵の並び) は全フォルダ共通の設定から
     const auto pattern = StageWaveRender::browserPattern(ctx.audioProcessor);
@@ -1734,13 +1791,21 @@ void GuiParamBrowser::generateNext()
 
 void GuiParamBrowser::finishBulk()
 {
-    // 控えておいた状態へ戻す。当てたぶんはここで消える。
+    // 控えておいた状態へ戻す。当てたぶんはここで消える。Undo の履歴は残す
     if (m_savedState.getSize() > 0)
     {
+        const juce::ScopedValueSetter<bool> keep(ctx.audioProcessor.keepUndoHistory, true);
+
+        restoreValues();
+
         ctx.audioProcessor.setStateInformation(m_savedState.getData(), (int)m_savedState.getSize());
+
+        // 波形・音声を読み直したときに変わった値があれば、もう一度
+        restoreValues();
     }
 
     m_savedState.reset();
+    m_savedValues.clear();
     m_queue.clear();
     m_queueAt = 0;
     m_busy = false;

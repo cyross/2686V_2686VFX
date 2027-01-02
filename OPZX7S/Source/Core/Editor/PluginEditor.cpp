@@ -1732,6 +1732,9 @@ void AudioPlugin2686VEditor::handleAsyncUpdate()
     const int idx = m_pendingModeTab.exchange(-1, std::memory_order_relaxed);
     if (idx < 0) return;
 
+    // プレビューを作るために音源を替えて戻しただけ。見ているタブは動かさない
+    if (audioProcessor.stagePreviewHold > 0) return;
+
     audioProcessor.lastActiveSynthMode = (OscMode)idx;
 
     // 現在のタブと違えば切り替える（ループ防止）
@@ -2380,13 +2383,27 @@ bool AudioPlugin2686VEditor::applyChannelParamFile(const juce::File& file)
 
     // そのチャンネルのためのファイルなので、音源も合わせて切り替える。
     // 切り替えないと、読んだのに鳴らないという形になる。
-    tabs.setCurrentTabIndex(tabIndex);
+    //
+    // プレビューを作っているあいだは、見ているタブは動かさずに音源だけを切り替える。
+    // タブの切り替えの知らせは後回しで届くので、待つと 1 件目が前の音源で鳴る。
+    if (audioProcessor.stagePreviewHold > 0)
+    {
+        if (auto* param = audioProcessor.apvts.getParameter(CPK::mode))
+            param->setValueNotifyingHost(param->convertTo0to1((float)tabIndex));
+    }
+    else
+    {
+        tabs.setCurrentTabIndex(tabIndex);
+    }
 
     auto* gui = tabGuiFor(tabIndex);
 
     if (gui == nullptr) return false;
 
     gui->applyChParamFile(file);
+
+    // すぐあとで音源を組むので、後回しで届く値もここで届けておく
+    if (audioProcessor.stagePreviewHold > 0) flushPendingValues(*gui);
 
     return true;
 }
