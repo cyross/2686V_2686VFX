@@ -449,6 +449,82 @@ TEST_CASE("EditMark: チャンネルのパラメータを書き出すと外れ�
 #endif
 
 #if HAS_SSG_TAB
+TEST_CASE("ファイルブラウザー: 種類の絞り込みは、開いたタブの音源に合わせる")
+{
+	Env env;
+
+	env.open();
+
+	static_cast<GuiProcessorHost&>(*env.processor).browserAutoGenerate = false;
+
+	juce::TemporaryFile tempDir;
+	const auto root = tempDir.getFile();
+
+	root.createDirectory();
+	root.getChildFile("a.param.rhythm.json").replaceWithText("{}");
+	root.getChildFile("b.param.adpcm.json").replaceWithText("{}");
+
+	// ブラウザの実体を受け取るために、一度だけ画面から開く
+	static_cast<GuiEditorHost&>(env.view()).openParamBrowser(juce::StringArray{}, [](const juce::File&) {});
+
+	std::vector<GuiParamBrowser*> browsers;
+
+	collectAll(*env.editor, browsers);
+	REQUIRE(browsers.size() == 1);
+
+	auto& browser = *browsers[0];
+
+	browser.close();
+
+	const auto all = EditorGuiText::ParamBrowser::filterAll.get();
+
+	const auto filterBox = [&]() -> juce::ComboBox& {
+		std::vector<juce::ComboBox*> boxes;
+
+		collectAll(browser, boxes);
+
+		// 「種類」の欄だけが PCM か RHYTHM を選べる
+		for (auto* box : boxes)
+			for (int i = 0; i < box->getNumItems(); ++i)
+				if (box->getItemText(i) == "PCM" || box->getItemText(i) == "RHYTHM") return *box;
+
+		REQUIRE(false);
+
+		return *boxes[0];
+	};
+
+	const auto open = [&](const juce::StringArray& allowed, GuiParamBrowser::Mode mode) {
+		GuiParamBrowser::Request request;
+
+		request.root = root;
+		request.allowed = allowed;
+		request.mode = mode;
+
+		browser.close();
+		browser.open(*env.editor, request);
+
+		return filterBox().getText();
+	};
+
+	using Mode = GuiParamBrowser::Mode;
+
+	CHECK(open({ "RHYTHM" }, Mode::save) == "RHYTHM");
+	CHECK(open({ "PCM" }, Mode::save) == "PCM");
+	CHECK(open({ "RHYTHM" }, Mode::open) == "RHYTHM");
+
+	// 扱える区分がいくつかあるときは、その中の選択だけを引き継ぐ
+	CHECK(open({ "PCM", "RHYTHM" }, Mode::open) == "RHYTHM");
+	CHECK(open({ "PCM", "SSG" }, Mode::open) == all);
+
+	// 「すべて」を選んで閉じても、次はその音源で開く
+	CHECK(open({ "PCM" }, Mode::open) == "PCM");
+	filterBox().setSelectedId(1, juce::sendNotificationSync);
+	CHECK(open({ "RHYTHM" }, Mode::open) == "RHYTHM");
+
+	browser.close();
+	root.deleteRecursively();
+}
+
 TEST_CASE("Undo: ファイルブラウザーでプレビューを作っても、履歴と「*」が残る")
 {
 	Env env;

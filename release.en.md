@@ -128,6 +128,7 @@
   - Pressing ESC while the file browser was generating previews could crash the plugin. Closing the plugin window in the middle could also leave the sound changed
   - Generating previews in the file browser emptied the undo history, so earlier changes could no longer be undone. Closing the browser partway could also leave values from the file in place
   - Previews in the file browser could be made from a sound that did not match the file (files for a chip other than the open tab, and the values of some controls). Previews made so far are no longer used and need to be generated again
+  - Reopening the file browser from another tab kept the previous tab's type filter (opening it from ADPCM after RHYTHM listed only RHYTHM files, for example). It now filters by the tab it was opened from
   - A change could not be undone for up to about half a second. For the very first change, the Undo button stayed disabled during that time
   - Changes made in a row, or a tab switch and a change, could be undone together as one step (label drags, the "N" buttons and so on)
   - After changing the number of patterns, Undo sometimes had to be pressed twice
