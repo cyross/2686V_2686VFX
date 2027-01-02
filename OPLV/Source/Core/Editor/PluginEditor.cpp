@@ -1810,9 +1810,7 @@ void AudioPlugin2686VEditor::stepHistory(bool isRedo)
 void AudioPlugin2686VEditor::updateMiniPresetLabel()
 {
     // 変更ありなら頭に「*」が付く
-    const auto& name = audioProcessor.presetName;
-
-    miniPresetLabel.setText(audioProcessor.editMark.titled(name.isEmpty() ? juce::String("(EMPTY)") : name), juce::dontSendNotification);
+    miniPresetLabel.setText(audioProcessor.editMark.titled(audioProcessor.presetName), juce::dontSendNotification);
 }
 
 void AudioPlugin2686VEditor::updateUndoRedoButtons()

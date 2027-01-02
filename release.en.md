@@ -26,6 +26,7 @@
   - When a search takes a while, a loading screen covers the list. The plugin no longer freezes while searching, and you can keep typing
 - **The preset name now starts with `*` after a parameter is changed**
   - It goes away when you save the preset or export a channel parameter file (in 2686VFX, the FX parameter file), and when the undo history becomes empty (everything undone, a preset loaded, or the history cleared)
+  - A preset that has not been saved and has no name yet is shown as "[Untitled]" (it used to be blank, or "(EMPTY)" in the mini view)
   - Shown on the preset name in the channel tabs and in the mini view. 2686VFX shows it in the mini view only. Every plugin
 - **Added "73 ★★ PSG/SSG" to the operator waveform (WAVE SHAPE)**
   - FM operators can use the same waveforms as the SSG channel (pulse / triangle-saw plus noise)

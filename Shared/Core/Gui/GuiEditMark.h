@@ -4,6 +4,8 @@
 
 #include <JuceHeader.h>
 
+#include "./GuiI18n.h"
+
 // ============================================================================
 // 変更ありの印 (4.5.0)
 // ============================================================================
@@ -22,8 +24,14 @@ public:
 
     bool isDirty() const { return m_dirty; }
 
-    // 出す名前。変更ありなら頭に「*」を付ける
-    juce::String titled(const juce::String& name) const { return m_dirty ? "*" + name : name; }
+    // 画面に出す名前。変更ありなら頭に「*」を付ける。
+    // まだ保存していないと名前は空なので、代わりの文字を出す (「*」だけにならないように)
+    juce::String titled(const juce::String& name) const
+    {
+        const auto shown = name.isEmpty() ? I18n::pick(u8"[名称未設定]", u8"[Untitled]") : name;
+
+        return m_dirty ? "*" + shown : shown;
+    }
 
     // 書き出した。メッセージスレッドから呼ぶ
     void markSaved(juce::AudioProcessorValueTreeState& apvts)

@@ -125,6 +125,11 @@ TEST_CASE("EditMark: 開いただけでは付かず、変えると付き、保�
 	CHECK_FALSE(env.dirty());
 	CHECK(env.processor->editMark.titled("Bass") == "Bass");
 
+	// まだ保存していない (名前が無い) とき
+	const auto untitled = I18n::pick(u8"[名称未設定]", u8"[Untitled]");
+
+	CHECK(env.processor->editMark.titled({}) == untitled);
+
 	auto sliders = env.sliders();
 
 	REQUIRE(sliders.size() >= 2);
@@ -138,6 +143,7 @@ TEST_CASE("EditMark: 開いただけでは付かず、変えると付き、保�
 	CHECK(env.undo().canUndo());
 	CHECK(env.dirty());
 	CHECK(env.processor->editMark.titled("Bass") == "*Bass");
+	CHECK(env.processor->editMark.titled({}) == "*" + untitled);
 
 	env.undo().undo();
 	pump(20);
