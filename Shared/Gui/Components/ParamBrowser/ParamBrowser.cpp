@@ -618,6 +618,14 @@ void GuiParamBrowser::open(juce::Component& parent, const Request& request)
     GuiColor::bind(keyword, juce::TextEditor::outlineColourId, GuiColor::ParamBrowser::Border);
     addAndMakeVisible(keyword);
 
+    // 種類の絞り込みは、今回扱える区分のものだけを引き継ぐ。別のタブで開いたときの
+    // 区分が残っていると、ADPCM で開いたのに RHYTHM のファイルだけが並ぶ。
+    // 一覧が集まる前 (キーワードの検索中) でも正しく見えるよう、ここで入れ直しておく
+    if (!m_allowed.isEmpty() && !m_allowed.contains(categoryFilter.getText()))
+        categoryFilter.clear(juce::dontSendNotification);
+
+    refillCategoryFilter();
+
     categoryFilter.onChange = [this] { m_scroll = 0; rebuildView(); repaint(); };
     addAndMakeVisible(categoryFilter);
 
