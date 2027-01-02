@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <array>
+#include <atomic>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -10,6 +11,7 @@
 
 #include "../GenWave/GenWavePlayer.h"
 #include "../GenWave/GenWaveRender.h"
+#include "../Loading/GuiLoading.h"
 #include "../Wave3D/Wave3DRows.h"
 #include "Shared/Core/Gui/GuiComponents.h"
 #include "Shared/Core/Gui/GuiContext.h"
@@ -112,6 +114,10 @@ public:
     static constexpr int actionButtonHeight = 28;
 
     static constexpr int frameMs = 33;
+
+    // 検索がこれより長引いたら、並びをローディング画面で覆う。すぐ終わる検索で、
+    // 1 文字打つたびに覆いがちらつかないようにするための間
+    static constexpr int searchLoadingDelayMs = 150;
 
     // 作り方・見せ方の行 (4.4.1)
     static constexpr int customRowHeight = 24;
@@ -230,6 +236,9 @@ public:
     bool needsAutoGenerate() const;
 
     bool isBusy() const { return m_busy; }
+
+    // キーワードで下のフォルダまで探している途中か (4.5.0 で裏のスレッドへ移した)
+    bool isSearching() const { return m_searching; }
 
     void open(juce::Component& parent, const Request& request);
     void close();
@@ -372,7 +381,18 @@ private:
     std::vector<int> m_queue;
     size_t m_queueAt = 0;
     juce::MemoryBlock m_savedState;
+
+    // 作り始める前のパラメータの値 (0〜1)。getParameters() の順
+    std::vector<float> m_savedValues;
+
+    // 作り始める前の状態を控える・パラメータの値だけを控えへ戻す
+    void saveState();
+    void restoreValues();
     bool m_busy = false;
+
+    // 生成の通し番号。終える (やめる) たびに進める。裏の計算が終わって戻ってきたとき、
+    // 番号が違えば、もう閉じた・別の並びになった生成のものなので捨てる
+    int m_generateId = 0;
 
     // 生成過程プレビューを止めているか (stagePreviewHold を 1 つ上げているか)
     bool m_holdsStagePreview = false;
@@ -382,6 +402,24 @@ private:
     bool m_cancelled = false;
 
     juce::ThreadPool m_pool{ 1 };
+
+    // --- 検索 (4.5.0) ---
+    // 下のフォルダまで潜るのは時間が掛かるので、裏のスレッドで探す。プレビュー作りと
+    // 待ち合わせないよう、スレッドは分けてある。
+    juce::ThreadPool m_searchPool{ 1 };
+
+    // 探している途中のものを止める印。探し直すたびに新しいものへ替える
+    std::shared_ptr<std::atomic<bool>> m_searchCancel;
+    bool m_searching = false;
+    juce::uint32 m_searchStartMs = 0;
+
+    // 集め終えたら区分の選択肢を作り直し、自動生成も見るか (フォルダを移ったとき)
+    bool m_folderChanged = false;
+
+    // プレビューを作っている途中に集め直しを頼まれたか。作り終えてから集め直す
+    bool m_refreshPending = false;
+
+    GuiLoading m_searchLoading;
 
     std::unique_ptr<juce::FileChooser> m_fileChooser;
 
@@ -421,11 +459,29 @@ private:
     const GenWaveRender::Wave* timelineOf(const Item& item) const;
 
     // --- 中身 ---
+    // 集め直して並べ直す。キーワードがあるときは裏で探し、終わってから並べる。
+    // folderChanged はフォルダを移った (開いた) とき
+    void refresh(bool folderChanged);
+    void finishRefresh();
+    void startSearch();
+    void cancelSearch();
+    juce::Rectangle<int> searchLoadingArea() const;
+
+    // 今いるフォルダの中身を集める (下へは潜らない)
     void collect();
+
+    // ファイルを集める。裏のスレッドからも呼ぶので、画面やプロセッサには触らない。
+    // audioExtensions は読める音声の拡張子 (".wav" など)
+    static void collectFiles(const juce::File& root, bool deep, const juce::StringArray& audioExtensions,
+        const std::atomic<bool>* cancelled, std::vector<Item>& items);
+    juce::StringArray audioExtensions() const;
+
+    // 集めた行へ、今の見せ方 (表示倍率・FPS・停止) を当てる
+    void startPlayers();
     void rebuildView();
     void refillCategoryFilter();
     void loadPreview(int itemIndex);
-    void loadLabel(Item& item);
+    static void loadLabel(Item& item);
     void dropOldPreviews();
     void loadWavePoints(Item& item);
     void loadAudioShape(Item& item);
@@ -437,6 +493,9 @@ private:
 
     void goTo(const juce::File& dir);
     void chooseAt(int viewIndex);
+
+    // 書き出すとき、行のファイル名を名前の欄へ写す
+    void copyNameFrom(const Item& item);
     void toggleSort(Column column);
 
     void chooseRoot();
@@ -496,5 +555,5 @@ private:
     void drawStill(juce::Graphics& g, juce::Rectangle<int> area, const Item& item);
     void drawScrollBar(juce::Graphics& g);
 
-    void timerCallback() override { repaint(listArea()); }
+    void timerCallback() override;
 };

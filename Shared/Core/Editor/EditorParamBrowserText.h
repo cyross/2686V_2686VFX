@@ -79,6 +79,7 @@ namespace EditorGuiText
 		static inline const I18n::Text homeFolder{ u8"初期フォルダ", u8"Default folder" };
 
 		static inline const I18n::Text search{ u8"検索", u8"Search" };
+		static inline const I18n::Text searching{ u8"検索しています", u8"Searching" };
 
 		// 一覧のプレビューをまとめて止める・動かす
 		// ボタンは記号 (4.4.1)。言葉は吹き出しに出す

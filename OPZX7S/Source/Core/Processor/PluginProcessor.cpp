@@ -685,7 +685,7 @@ void AudioPlugin2686V::getPresetFromXml(std::unique_ptr<juce::XmlElement>& xmlSt
         // パラメータ復帰 (書かれていないものは初期値へ戻す)
         fillMissingParamsWithDefaults(*xmlState);
 
-        apvts.replaceState(juce::ValueTree::fromXml(*xmlState));
+        replaceParamState(apvts, juce::ValueTree::fromXml(*xmlState));
 
         // パターン (4.5.0)。戻した APVTS (いま選んでいる組) を組の写しへ
         patterns.settle();
@@ -889,7 +889,7 @@ void AudioPlugin2686V::savePreset(const juce::File& file)
 
     Io::writeStateXml(writer, *xml);
 
-    writer.writeTo(file);
+    if (writer.writeTo(file)) editMark.markSaved(apvts);
 }
 
 // 別のプラグインで書かれたプリセットかどうか。

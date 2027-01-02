@@ -1576,7 +1576,7 @@ void GuiWt::writeChParamFile(const juce::File& file)
     Io::ParamWriter writer(wtFormat);
     writeChParams(writer);
 
-    writer.writeTo(file);
+    if (writer.writeTo(file)) ctx.audioProcessor.editMark.markSaved(ctx.apvts);
 }
 
 // 3.0.0 より前の形式を読む。移行のときに当時の読み手ごと書き換えて

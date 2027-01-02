@@ -2002,7 +2002,7 @@ void GuiFx::exportFxParam()
                 FileLabel::setFile(ctx, *effectLabel.slot(), file);
                 FileLabel::write(ctx, writer, *effectLabel.slot());
 
-                writer.writeTo(file);
+                if (writer.writeTo(file)) ctx.audioProcessor.editMark.markSaved(ctx.apvts);
             }
         });
 }

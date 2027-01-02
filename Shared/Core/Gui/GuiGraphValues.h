@@ -5,6 +5,7 @@
 #include <array>
 
 #include "./GuiEnvelopeGraph.h"
+#include "./GuiParamValue.h"
 #include "../Processor/ProcessorKeys.h"
 #include "../Processor/ProcessorValues.h"
 
@@ -40,9 +41,7 @@ namespace GuiGraphValues
     // ------------------------------------------------------
     inline float value(juce::AudioProcessorValueTreeState& apvts, const juce::String& id)
     {
-        auto* v = apvts.getRawParameterValue(id);
-
-        return (v != nullptr) ? v->load() : 0.0f;
+        return GuiParamValue::get(apvts, id);
     }
 
     inline bool flag(juce::AudioProcessorValueTreeState& apvts, const juce::String& id)

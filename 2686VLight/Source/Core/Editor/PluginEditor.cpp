@@ -83,7 +83,7 @@ namespace
 }
 
 AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
-    : AudioProcessorEditor(&p), audioProcessor(p), stepTableUndo(std::make_unique<GuiStepTableUndo>(p, p))
+    : AudioProcessorEditor(&p), audioProcessor(p), stepTableUndo(std::make_unique<GuiStepTableUndo>(p, p.apvts))
 {
     using ComboBoxAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
@@ -259,7 +259,7 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
     GuiColor::bind(undoButton, juce::TextButton::textColourOffId, GuiColor::Header::UndoTextOff);
     GuiColor::bind(undoButton, juce::TextButton::buttonColourId, GuiColor::Header::UndoBg);
     undoButton.onClick = [this] {
-        audioProcessor.undoManager.undo();
+        stepHistory(false);
         };
 
     // リドゥボタン
@@ -272,10 +272,11 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
     GuiColor::bind(redoButton, juce::TextButton::textColourOffId, GuiColor::Header::UndoTextOff);
     GuiColor::bind(redoButton, juce::TextButton::buttonColourId, GuiColor::Header::UndoBg);
     redoButton.onClick = [this] {
-        audioProcessor.undoManager.redo();
+        stepHistory(true);
         };
 
     audioProcessor.undoManager.addChangeListener(this);
+    audioProcessor.editMark.addChangeListener(this);
 
     updateUndoRedoButtons();
 
@@ -423,6 +424,9 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
 
 AudioPlugin2686VEditor::~AudioPlugin2686VEditor()
 {
+    // ファイルブラウザーがプレビューを作っている途中なら、画面が揃っているうちに元の音へ戻す
+    if (paramBrowser != nullptr) paramBrowser->close();
+
     tabs.setLookAndFeel(nullptr);
     tabs.getTabbedButtonBar().removeChangeListener(this);
     GuiColor::changeBroadcaster().removeChangeListener(this);
@@ -440,6 +444,7 @@ AudioPlugin2686VEditor::~AudioPlugin2686VEditor()
     audioProcessor.apvts.removeParameterListener(CPK::mode, this);
 
     audioProcessor.undoManager.removeChangeListener(this);
+    audioProcessor.editMark.removeChangeListener(this);
 
     stopTimer(previewTimer);
     stopTimer(playingLampTimer);
@@ -554,9 +559,17 @@ void AudioPlugin2686VEditor::changeListenerCallback(juce::ChangeBroadcaster* sou
                 // パラメータ値が既に同じなら更新しない（無駄なイベント発火防止）
                 if (param->getValue() != normalizedValue)
                 {
+                    // タブの切り替えだけで Undo の 1 手にする。前後に触った値と同じ手に
+                    // まとまると、値を戻したときにタブまで戻ってしまう (4.5.0)
+                    audioProcessor.apvts.copyState();
+                    audioProcessor.undoManager.beginNewTransaction();
+
                     param->beginChangeGesture();
                     param->setValueNotifyingHost(normalizedValue);
                     param->endChangeGesture();
+
+                    audioProcessor.apvts.copyState();
+                    audioProcessor.undoManager.beginNewTransaction();
                 }
             }
 
@@ -577,6 +590,8 @@ void AudioPlugin2686VEditor::changeListenerCallback(juce::ChangeBroadcaster* sou
     {
         updateUndoRedoButtons();
     }
+
+    if (source == &audioProcessor.editMark) updateMiniPresetLabel();
 }
 
 void AudioPlugin2686VEditor::paint(juce::Graphics& g)
@@ -686,7 +701,7 @@ void AudioPlugin2686VEditor::resized()
     else if (isMini) {
         toggleMiniBtn.setButtonText(EditorGuiText::MiniPlayer::titleToMinimum);
         toggleMiniBtn.setTooltip(EditorGuiText::MiniPlayer::tooltipToMinimum);
-        miniPresetLabel.setText(juce::String("") + (audioProcessor.presetName.length() == 0 ? "(EMPTY)" : audioProcessor.presetName), juce::NotificationType::dontSendNotification);
+        updateMiniPresetLabel();
         miniModeLabel.setText(juce::String("") + getModeName(audioProcessor.getCurrentMode()), juce::NotificationType::dontSendNotification);
         GuiColor::bind(previewLabels[0], juce::Label::textColourId, GuiColor::Header::PreviewText);
         previewLabels[0].setFont(juce::Font(juce::FontOptions(14.0f, juce::Font::bold)));
@@ -698,7 +713,7 @@ void AudioPlugin2686VEditor::resized()
     else {
         toggleMiniBtn.setButtonText(EditorGuiText::MiniPlayer::titleToFull);
         toggleMiniBtn.setTooltip(EditorGuiText::MiniPlayer::tooltipToFull);
-        miniPresetLabel.setText(juce::String("") + (audioProcessor.presetName.length() == 0 ? "(EMPTY)" : audioProcessor.presetName), juce::NotificationType::dontSendNotification);
+        updateMiniPresetLabel();
         miniModeLabel.setText(juce::String("") + getModeName(audioProcessor.getCurrentMode()), juce::NotificationType::dontSendNotification);
     }
 
@@ -1977,6 +1992,9 @@ void AudioPlugin2686VEditor::handleAsyncUpdate()
     const int idx = m_pendingModeTab.exchange(-1, std::memory_order_relaxed);
     if (idx < 0) return;
 
+    // プレビューを作るために音源を替えて戻しただけ。見ているタブは動かさない
+    if (audioProcessor.stagePreviewHold > 0) return;
+
     audioProcessor.lastActiveSynthMode = (OscMode)idx;
 
     const int tab = tabForMode(idx);
@@ -2003,10 +2021,10 @@ bool AudioPlugin2686VEditor::keyPressed(const juce::KeyPress& key)
         {
             // Macでは Cmd+Shift+Z が Redo の標準なので分岐
             if (modifiers.isShiftDown()) {
-                audioProcessor.undoManager.redo();
+                stepHistory(true);
             }
             else {
-                audioProcessor.undoManager.undo();
+                stepHistory(false);
             }
             return true; // イベントを消費
         }
@@ -2014,7 +2032,7 @@ bool AudioPlugin2686VEditor::keyPressed(const juce::KeyPress& key)
         // Ctrl + Y (Redo / Windowsの標準)
         if (key.getKeyCode() == 'Y' || key.getKeyCode() == 'y')
         {
-            audioProcessor.undoManager.redo();
+            stepHistory(true);
             return true; // イベントを消費
         }
 
@@ -2056,6 +2074,22 @@ bool AudioPlugin2686VEditor::keyPressed(const juce::KeyPress& key)
     }
 
     return false; // 他のキー入力は通常の処理へ
+}
+
+void AudioPlugin2686VEditor::stepHistory(bool isRedo)
+{
+    auto& undo = audioProcessor.undoManager;
+
+    if (!(isRedo ? undo.redo() : undo.undo())) return;
+
+    // 並べ直すと、TARGET が指していないオペレーター・パッドの絵も描き直す (4.5.0)
+    resized();
+}
+
+void AudioPlugin2686VEditor::updateMiniPresetLabel()
+{
+    // 変更ありなら頭に「*」が付く
+    miniPresetLabel.setText(audioProcessor.editMark.titled(audioProcessor.presetName), juce::dontSendNotification);
 }
 
 void AudioPlugin2686VEditor::updateUndoRedoButtons()
@@ -3119,13 +3153,27 @@ bool AudioPlugin2686VEditor::applyChannelParamFile(const juce::File& file)
 
     // そのチャンネルのためのファイルなので、音源も合わせて切り替える。
     // 切り替えないと、読んだのに鳴らないという形になる。
-    tabs.setCurrentTabIndex(tabIndex);
+    //
+    // プレビューを作っているあいだは、見ているタブは動かさずに音源だけを切り替える。
+    // タブの切り替えの知らせは後回しで届くので、待つと 1 件目が前の音源で鳴る。
+    if (audioProcessor.stagePreviewHold > 0)
+    {
+        if (auto* param = audioProcessor.apvts.getParameter(CPK::mode))
+            param->setValueNotifyingHost(param->convertTo0to1((float)modeForTab(tabIndex)));
+    }
+    else
+    {
+        tabs.setCurrentTabIndex(tabIndex);
+    }
 
     auto* gui = tabGuiFor(tabIndex);
 
     if (gui == nullptr) return false;
 
     gui->applyChParamFile(file);
+
+    // すぐあとで音源を組むので、後回しで届く値もここで届けておく
+    if (audioProcessor.stagePreviewHold > 0) flushPendingValues(*gui);
 
     return true;
 }

@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include "./GuiParamValue.h"
 #include <JuceHeader.h>
 #include <array>
 #include <map>
@@ -113,9 +114,7 @@ protected:
     // 出ていない組をファイルへ残すときにここを通す。
     float getParamValue(const juce::String& id) const
     {
-        auto* v = ctx.apvts.getRawParameterValue(id);
-
-        return (v != nullptr) ? v->load() : 0.0f;
+        return GuiParamValue::get(ctx.apvts, id);
     }
 
     void setParamValue(const juce::String& id, float value)

@@ -443,9 +443,7 @@ float GuiOp24::getFeedbackValue(int opIndex) const
 {
     if (opIndex < 0 || opIndex >= Op24PrValue::ops) return 0.0f;
 
-    auto* v = ctx.apvts.getRawParameterValue(feedbackKey(opIndex));
-
-    return (v != nullptr) ? v->load() : 0.0f;
+    return getParamValue(feedbackKey(opIndex));
 }
 
 void GuiOp24::setFeedbackValue(int opIndex, float value)
@@ -3911,7 +3909,7 @@ void GuiOp24::writeChParamFile(const juce::File& file)
     Io::ParamWriter writer(op24Format);
     writeChParams(writer);
 
-    writer.writeTo(file);
+    if (writer.writeTo(file)) ctx.audioProcessor.editMark.markSaved(ctx.apvts);
 }
 
 void GuiOp24::importOpChParam(int opIndex)

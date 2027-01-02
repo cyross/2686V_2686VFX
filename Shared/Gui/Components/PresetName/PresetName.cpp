@@ -8,7 +8,7 @@ void GuiComponentPresetName::setupComponent(juce::Component& parent, int& tabOrd
     m_code = code;
 
     presetNameLabel.setup({ .parent = parent, .title = "" });
-    presetNameLabel.setText(name, juce::NotificationType::dontSendNotification);
+    updatePresetName(name);
     presetNameLabel.setFont(
         juce::Font(juce::FontOptions(18.0f))
     );
@@ -56,5 +56,6 @@ void GuiComponentPresetName::writeChannelLabel(Io::ParamWriter& writer) {
 }
 
 void GuiComponentPresetName::updatePresetName(const juce::String& name) {
-    presetNameLabel.setText(name, juce::NotificationType::dontSendNotification);
+    m_name = name;
+    presetNameLabel.setText(ctx.audioProcessor.editMark.titled(name), juce::NotificationType::dontSendNotification);
 }

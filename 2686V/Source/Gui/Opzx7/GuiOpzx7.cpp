@@ -585,9 +585,7 @@ float GuiOpzx7::getFeedbackValue(int opIndex) const
 
     if (opIndex < 0 || opIndex >= Opzx7PrValue::ops) return 0.0f;
 
-    auto* v = ctx.apvts.getRawParameterValue(Opzx7PrKey::prefix + keys[opIndex]);
-
-    return (v != nullptr) ? v->load() : 0.0f;
+    return getParamValue(Opzx7PrKey::prefix + keys[opIndex]);
 }
 
 void GuiOpzx7::setFeedbackValue(int opIndex, float value)
@@ -4197,7 +4195,7 @@ void GuiOpzx7::writeChParamFile(const juce::File& file)
     Io::ParamWriter writer(opzx7Format);
     writeChParams(writer);
 
-    writer.writeTo(file);
+    if (writer.writeTo(file)) ctx.audioProcessor.editMark.markSaved(ctx.apvts);
 }
 
 void GuiOpzx7::importOpChParam(int opIndex)

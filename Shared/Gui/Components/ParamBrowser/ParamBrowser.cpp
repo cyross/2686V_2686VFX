@@ -6,10 +6,12 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "../StageWave/StageWave.h"
 #include "../StageWave/StageWaveRender.h"
+#include "Shared/Core/Gui/GuiRefresh.h"
 #include "Shared/Core/Editor/EditorStageWaveText.h"
 #include "Shared/Core/Editor/EditorParamBrowserText.h"
 #include "Shared/Core/Editor/EditorWave3DText.h"
@@ -522,7 +524,7 @@ bool GuiParamBrowser::needsAutoGenerate() const
 
 void GuiParamBrowser::autoGenerateIfNeeded()
 {
-    if (m_busy || !needsAutoGenerate()) return;
+    if (m_busy || m_searching || !needsAutoGenerate()) return;
 
     // 一覧を出してから作り始める
     juce::Component::SafePointer<GuiParamBrowser> safe(this);
@@ -548,6 +550,9 @@ GuiParamBrowser::~GuiParamBrowser()
 {
     stopTimer();
 
+    cancelSearch();
+
+    m_searchPool.removeAllJobs(true, 4000);
     m_pool.removeAllJobs(true, 4000);
 
     // 作っている途中で壊れたときも、生成過程プレビューを止めたままにしない
@@ -602,7 +607,7 @@ void GuiParamBrowser::open(juce::Component& parent, const Request& request)
 
     // キーワードを打つと、下のフォルダまで潜って探す形へ切り替わる。
     // 集め直しが要るので、絞り込みだけを掛け直す口とは別にしてある。
-    keyword.onTextChange = [this] { m_scroll = 0; collect(); rebuildView(); repaint(); };
+    keyword.onTextChange = [this] { m_scroll = 0; refresh(false); };
 
     // ESC はここで止めず、エディタまで通す。打ちかけの文字を消すより、
     // ブラウザごと閉じられたほうが早い。Return は onReturnKey が先に
@@ -612,9 +617,6 @@ void GuiParamBrowser::open(juce::Component& parent, const Request& request)
     GuiColor::bind(keyword, juce::TextEditor::textColourId, GuiColor::ParamBrowser::Text);
     GuiColor::bind(keyword, juce::TextEditor::outlineColourId, GuiColor::ParamBrowser::Border);
     addAndMakeVisible(keyword);
-
-    collect();
-    refillCategoryFilter();
 
     categoryFilter.onChange = [this] { m_scroll = 0; rebuildView(); repaint(); };
     addAndMakeVisible(categoryFilter);
@@ -713,8 +715,6 @@ void GuiParamBrowser::open(juce::Component& parent, const Request& request)
     syncCustomFromHost();
     applyCustomColours();
 
-    rebuildView();
-
     parent.addAndMakeVisible(*this);
 
     setBounds(parent.getLocalBounds());
@@ -730,13 +730,21 @@ void GuiParamBrowser::open(juce::Component& parent, const Request& request)
 
     startTimer(frameMs);
 
-    autoGenerateIfNeeded();
+    refresh(true);
 }
 
 void GuiParamBrowser::close()
 {
     stopTimer();
+    cancelSearch();
     setVisible(false);
+
+    m_folderChanged = false;
+    m_refreshPending = false;
+
+    // プレビューを作っている途中なら、そこでやめて元の音へ戻す。走っている 1 件は
+    // 裏で最後まで進んで貯められるが、並びへは戻さない
+    if (m_busy) finishBulk();
 
     m_items.clear();
     m_view.clear();
@@ -746,52 +754,175 @@ void GuiParamBrowser::close()
 // ----------------------------------------------------------------------------
 // 集める・絞る・並べる
 // ----------------------------------------------------------------------------
+void GuiParamBrowser::refresh(bool folderChanged)
+{
+    m_folderChanged = m_folderChanged || folderChanged;
+
+    // プレビューを作っているあいだは m_items の番号で当て先を覚えているので、入れ替えない
+    if (m_busy)
+    {
+        m_refreshPending = true;
+
+        return;
+    }
+
+    cancelSearch();
+
+    m_selected = -1;
+    m_dragView = -1;
+
+    // キーワードを打っているときだけ、下のフォルダまで潜って探す。
+    // 打っていないときは、今いるフォルダの中身だけを出す。
+    if (keyword.getText().trim().isNotEmpty() && m_root.isDirectory())
+    {
+        startSearch();
+
+        return;
+    }
+
+    collect();
+    finishRefresh();
+}
+
+// 集め終えた。並べて出す
+void GuiParamBrowser::finishRefresh()
+{
+    const bool folderChanged = std::exchange(m_folderChanged, false);
+
+    startPlayers();
+
+    if (folderChanged) refillCategoryFilter();
+
+    rebuildView();
+    repaint();
+
+    if (folderChanged) autoGenerateIfNeeded();
+}
+
+// 下のフォルダまで裏で探す。終わるまでは前の並びを出したままにし、押せないようにする
+void GuiParamBrowser::startSearch()
+{
+    auto cancelled = std::make_shared<std::atomic<bool>>(false);
+
+    m_searchCancel = cancelled;
+    m_searching = true;
+    m_searchStartMs = juce::Time::getMillisecondCounter();
+
+    // ラベルで並べるときは全部のファイルを開くので、それも裏で済ませる
+    const bool withLabels = m_sort != Sort::none && m_sortColumn == Column::label;
+
+    juce::Component::SafePointer<GuiParamBrowser> safe(this);
+
+    m_searchPool.addJob([safe, cancelled, withLabels, root = m_root, extensions = audioExtensions()] {
+        auto found = std::make_shared<std::vector<Item>>();
+
+        collectFiles(root, true, extensions, cancelled.get(), *found);
+
+        if (withLabels)
+        {
+            for (auto& item : *found)
+            {
+                if (cancelled->load()) return;
+
+                loadLabel(item);
+            }
+        }
+
+        if (cancelled->load()) return;
+
+        juce::MessageManager::callAsync([safe, cancelled, found] {
+            // 待っているあいだに打ち直した・閉じたときは捨てる
+            if (safe == nullptr || cancelled->load()) return;
+
+            safe->cancelSearch();
+
+            // 探しているあいだにプレビューを作り始めていたら、終わってから探し直す
+            if (safe->m_busy)
+            {
+                safe->m_refreshPending = true;
+
+                return;
+            }
+
+            safe->m_previewOrder.clear();
+            safe->m_items = std::move(*found);
+            safe->finishRefresh();
+        });
+    });
+}
+
+void GuiParamBrowser::cancelSearch()
+{
+    if (m_searchCancel != nullptr) m_searchCancel->store(true);
+
+    m_searchCancel.reset();
+    m_searching = false;
+    m_searchLoading.hide();
+}
+
+// 覆うのは並びだけ。検索の欄は出したままにして、続けて打てるようにする
+juce::Rectangle<int> GuiParamBrowser::searchLoadingArea() const
+{
+    return headerArea().getUnion(listArea());
+}
+
+void GuiParamBrowser::timerCallback()
+{
+    if (m_searching && !m_searchLoading.isVisible()
+        && juce::Time::getMillisecondCounter() - m_searchStartMs >= (juce::uint32)searchLoadingDelayMs)
+    {
+        m_searchLoading.show(*this, EditorGuiText::ParamBrowser::searching);
+        m_searchLoading.setBounds(searchLoadingArea());
+    }
+
+    repaint(listArea());
+}
+
 void GuiParamBrowser::collect()
 {
     m_items.clear();
     m_previewOrder.clear();
-    m_selected = -1;
-    m_dragView = -1;
 
     if (!m_root.isDirectory()) return;
 
-    // 行のプレビューはどれも同じ時刻から動かす。揃っていたほうが見比べやすい。
-    const double nowMs = juce::Time::getMillisecondCounterHiRes();
+    const auto parent = m_root.getParentDirectory();
 
-    // キーワードを打っているときだけ、下のフォルダまで潜って探す。
-    // 打っていないときは、今いるフォルダの中身だけを出す。
-    const bool deep = keyword.getText().trim().isNotEmpty();
-
-    if (!deep)
+    if (parent != m_root && parent.isDirectory() && canGoTo(parent))
     {
-        const auto parent = m_root.getParentDirectory();
+        Item up;
 
-        if (parent != m_root && parent.isDirectory() && canGoTo(parent))
-        {
-            Item up;
+        up.file = parent;
+        up.name = EditorGuiText::ParamBrowser::parentFolder;
+        up.isFolder = true;
+        up.isParent = true;
 
-            up.file = parent;
-            up.name = EditorGuiText::ParamBrowser::parentFolder;
-            up.isFolder = true;
-            up.isParent = true;
-
-            m_items.push_back(up);
-        }
-
-        for (const auto& dir : m_root.findChildFiles(juce::File::findDirectories, false))
-        {
-            Item item;
-
-            item.file = dir;
-            item.name = dir.getFileName();
-            item.isFolder = true;
-
-            m_items.push_back(item);
-        }
+        m_items.push_back(up);
     }
 
-    for (const auto& file : m_root.findChildFiles(juce::File::findFiles, deep))
+    for (const auto& dir : m_root.findChildFiles(juce::File::findDirectories, false))
     {
+        Item item;
+
+        item.file = dir;
+        item.name = dir.getFileName();
+        item.isFolder = true;
+
+        m_items.push_back(item);
+    }
+
+    collectFiles(m_root, false, audioExtensions(), nullptr, m_items);
+}
+
+void GuiParamBrowser::collectFiles(const juce::File& root, bool deep, const juce::StringArray& audioExtensions,
+    const std::atomic<bool>* cancelled, std::vector<Item>& items)
+{
+    // 途中で止められるよう、まとめて集めずに 1 件ずつ辿る
+    for (const auto& entry : juce::RangedDirectoryIterator(root, deep, "*", juce::File::findFiles))
+    {
+        if (cancelled != nullptr && cancelled->load()) return;
+
+        const auto file = entry.getFile();
+
         juce::String category = categoryOf(file);
         Kind kind = Kind::param;
 
@@ -802,10 +933,8 @@ void GuiParamBrowser::collect()
         }
         else if (category.isEmpty())
         {
-            // 音声ファイルかどうかは、読める形式かで決める。
-            // 対応している形式は音源側の持ち物なので、そちらへ訊く。
-            if (ctx.audioProcessor.formatManager.findFormatForFileExtension(
-                file.getFileExtension()) == nullptr) continue;
+            // 音声ファイルかどうかは、読める形式かで決める
+            if (!audioExtensions.contains(file.getFileExtension(), true)) continue;
 
             category = EditorGuiText::ParamBrowser::audioFile;
             kind = Kind::audio;
@@ -823,13 +952,39 @@ void GuiParamBrowser::collect()
         const int at = file.getFileName().toLowerCase().lastIndexOf(paramMark);
 
         item.name = (at > 0) ? file.getFileName().substring(0, at) : file.getFileNameWithoutExtension();
+
+        items.push_back(std::move(item));
+    }
+}
+
+// 対応している形式は音源側の持ち物なので、そちらへ訊く。
+// 「*.wav;*.aiff」の形で返ってくるので、拡張子だけにする
+juce::StringArray GuiParamBrowser::audioExtensions() const
+{
+    auto extensions = juce::StringArray::fromTokens(
+        ctx.audioProcessor.formatManager.getWildcardForAllFormats(), ";", {});
+
+    for (auto& extension : extensions) extension = extension.trimCharactersAtStart("*");
+
+    extensions.removeEmptyStrings();
+
+    return extensions;
+}
+
+void GuiParamBrowser::startPlayers()
+{
+    // 行のプレビューはどれも同じ時刻から動かす。揃っていたほうが見比べやすい。
+    const double nowMs = juce::Time::getMillisecondCounterHiRes();
+
+    for (auto& item : m_items)
+    {
+        if (item.isFolder) continue;
+
         item.player.setZoom(ctx.audioProcessor.browserZoom);
         item.player.setFramesPerSecond(ctx.audioProcessor.browserFps);
         item.player.restart(nowMs);
 
         if (m_allPaused) item.player.pause(nullptr, nowMs);
-
-        m_items.push_back(std::move(item));
     }
 }
 
@@ -1158,12 +1313,7 @@ void GuiParamBrowser::goTo(const juce::File& dir)
 
     if (onRootChanged) onRootChanged(dir);
 
-    collect();
-    refillCategoryFilter();
-    rebuildView();
-    repaint();
-
-    autoGenerateIfNeeded();
+    refresh(true);
 }
 
 void GuiParamBrowser::goHome()
@@ -1247,8 +1397,7 @@ void GuiParamBrowser::chooseAt(int viewIndex)
     {
         // 書き出す先を決めているときは、名前を写すだけにする。
         // 押した拍子に上書きされては困る。
-        // 既定の名前と同じく、名前の部分だけを出す (拡張子は欄の右に添えてある)
-        nameEditor.setText(withoutSaveExtension(item.file.getFileName()), juce::dontSendNotification);
+        copyNameFrom(item);
 
         return;
     }
@@ -1259,6 +1408,12 @@ void GuiParamBrowser::chooseAt(int viewIndex)
     close();
 
     if (callback) callback(chosen);
+}
+
+void GuiParamBrowser::copyNameFrom(const Item& item)
+{
+    // 既定の名前と同じく、名前の部分だけを出す (拡張子は欄の右に添えてある)
+    nameEditor.setText(withoutSaveExtension(item.file.getFileName()), juce::dontSendNotification);
 }
 
 // ----------------------------------------------------------------------------
@@ -1315,9 +1470,7 @@ void GuiParamBrowser::createFolder()
 
             dir.createDirectory();
 
-            safe->collect();
-            safe->rebuildView();
-            safe->repaint();
+            safe->refresh(false);
         }), true);
 }
 
@@ -1354,9 +1507,7 @@ void GuiParamBrowser::deleteSelectedFolder()
             // 消し切らずにごみ箱へ入れる。間違えても取り戻せるように。
             dir.moveToTrash();
 
-            safe->collect();
-            safe->rebuildView();
-            safe->repaint();
+            safe->refresh(false);
         }), true);
 }
 
@@ -1448,9 +1599,13 @@ void GuiParamBrowser::commitSave()
 //
 // 当てると今の音が変わってしまうので、始める前に状態を控えておき、
 // 終わったら戻す。
+//
+// パラメータの値だけは、1 件ごとに音源を組んだらその場で戻す。APVTS は変わった値を
+// あとからまとめて Undo の履歴へ移すので、当てたまま待つと、ファイルの値が
+// ユーザーの操作として履歴に載ってしまう。
 void GuiParamBrowser::startBulkGenerate()
 {
-    if (m_busy || m_view.empty()) return;
+    if (m_busy || m_searching || m_view.empty()) return;
 
     std::vector<int> targets;
 
@@ -1468,7 +1623,7 @@ void GuiParamBrowser::startBulkGenerate()
 
 void GuiParamBrowser::startGenerate(const std::vector<int>& targets)
 {
-    if (m_busy || targets.empty()) return;
+    if (m_busy || m_searching || targets.empty()) return;
 
     m_queue = targets;
     m_cancelled = false;
@@ -1481,7 +1636,7 @@ void GuiParamBrowser::startGenerate(const std::vector<int>& targets)
     bulkGenerateBtn.setEnabled(false);
     bulkDeleteBtn.setEnabled(false);
 
-    ctx.audioProcessor.getStateInformation(m_savedState);
+    saveState();
 
     ctx.editor.showLoading(EditorGuiText::ParamBrowser::working,
         [this] { m_cancelled = true; });
@@ -1491,7 +1646,7 @@ void GuiParamBrowser::startGenerate(const std::vector<int>& targets)
 
 void GuiParamBrowser::generateOne(int itemIndex)
 {
-    if (m_busy) return;
+    if (m_busy || m_searching) return;
 
     m_queue.assign(1, itemIndex);
     m_queueAt = 0;
@@ -1504,12 +1659,55 @@ void GuiParamBrowser::generateOne(int itemIndex)
     bulkGenerateBtn.setEnabled(false);
     bulkDeleteBtn.setEnabled(false);
 
-    ctx.audioProcessor.getStateInformation(m_savedState);
+    saveState();
 
     ctx.editor.showLoading(EditorGuiText::ParamBrowser::working,
         [this] { m_cancelled = true; });
 
     generateNext();
+}
+
+void GuiParamBrowser::saveState()
+{
+    // 溜まっている変更は、ここで Undo の履歴へ移し切られる
+    ctx.audioProcessor.getStateInformation(m_savedState);
+
+    m_savedValues.clear();
+
+    for (auto* p : ctx.apvts.processor.getParameters()) m_savedValues.push_back(p->getValue());
+}
+
+void GuiParamBrowser::restoreValues()
+{
+    const auto& params = ctx.apvts.processor.getParameters();
+
+    if (m_savedValues.size() != (size_t)params.size()) return;
+
+    // 値を戻すと画面の部品が別の値を直すことがあるので、変わらなくなるまで見る
+    for (int pass = 0; pass < 3; ++pass)
+    {
+        bool changed = false;
+
+        {
+            GuiRefresh::Batch batch;
+
+            for (int i = 0; i < params.size(); ++i)
+            {
+                const float value = m_savedValues[(size_t)i];
+
+                if (params[i]->getValue() == value) continue;
+
+                params[i]->setValueNotifyingHost(value);
+                changed = true;
+            }
+        }
+
+        if (!changed) break;
+    }
+
+    // 使う組 (PATTERN) も戻ったので、音の側を合わせる。合わせないと、当てたファイルの
+    // 組の値があとから APVTS へ書かれることがある
+    ctx.audioProcessor.patterns.settle();
 }
 
 void GuiParamBrowser::generateNext()
@@ -1532,16 +1730,25 @@ void GuiParamBrowser::generateNext()
     // 当てて、その設定で音源を組む。どちらもメッセージスレッド。
     if (!ctx.editor.applyChannelParamFile(item.file))
     {
+        restoreValues();
+
         ++m_queueAt;
 
-        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<GuiParamBrowser>(this)] {
-            if (safe != nullptr) safe->generateNext();
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<GuiParamBrowser>(this), id = m_generateId] {
+            if (safe != nullptr && safe->m_generateId == id) safe->generateNext();
         });
 
         return;
     }
 
+    // 組 (PATTERN) を持つ区分の値は、音の側が読む写しへ移してから組む
+    ctx.audioProcessor.patterns.settle();
+    ctx.audioProcessor.patterns.process();
+
     std::shared_ptr<GuiRenderRig> rig = ctx.audioProcessor.createRenderRig(GenWaveRender::renderRate);
+
+    // 組んだものは値の写しを持つので、もう戻してよい
+    restoreValues();
 
     // 作り方 (打鍵の並び) は全フォルダ共通の設定から
     const auto pattern = StageWaveRender::browserPattern(ctx.audioProcessor);
@@ -1551,15 +1758,16 @@ void GuiParamBrowser::generateNext()
 
     juce::Component::SafePointer<GuiParamBrowser> safe(this);
 
-    m_pool.addJob([safe, rig, cacheDir, cacheFile, source, index, pattern] {
+    m_pool.addJob([safe, rig, cacheDir, cacheFile, source, index, pattern, id = m_generateId] {
         auto wave = std::make_shared<GenWaveRender::Wave>(StageWaveRender::renderPattern(*rig, pattern));
 
         // 貯めるのは 1 件につき今の並びのぶんだけ。前の並び (と 4.4.0 までの名前) で
         // 作ったものは誰も読まないので消す。消さないと、並びを変えるたびに増えていく
         if (GenWaveRender::write(cacheFile, *wave)) GenWaveRender::deleteOtherCacheFiles(cacheDir, source, cacheFile);
 
-        juce::MessageManager::callAsync([safe, wave, index] {
-            if (safe == nullptr) return;
+        juce::MessageManager::callAsync([safe, wave, index, id] {
+            // 待っているあいだに閉じたときは捨てる (m_items はもう別の並び)
+            if (safe == nullptr || safe->m_generateId != id) return;
 
             safe->m_items[(size_t)index].wave = *wave;
             safe->m_items[(size_t)index].hasWave = !wave->isEmpty();
@@ -1583,17 +1791,26 @@ void GuiParamBrowser::generateNext()
 
 void GuiParamBrowser::finishBulk()
 {
-    // 控えておいた状態へ戻す。当てたぶんはここで消える。
+    // 控えておいた状態へ戻す。当てたぶんはここで消える。Undo の履歴は残す
     if (m_savedState.getSize() > 0)
     {
+        const juce::ScopedValueSetter<bool> keep(ctx.audioProcessor.keepUndoHistory, true);
+
+        restoreValues();
+
         ctx.audioProcessor.setStateInformation(m_savedState.getData(), (int)m_savedState.getSize());
+
+        // 波形・音声を読み直したときに変わった値があれば、もう一度
+        restoreValues();
     }
 
     m_savedState.reset();
+    m_savedValues.clear();
     m_queue.clear();
     m_queueAt = 0;
     m_busy = false;
     m_cancelled = false;
+    ++m_generateId;
 
     // 戻したので、生成過程プレビューを作ってよい。戻したぶんも「触った」に数えるので、
     // 自動生成が入っていれば、ユーザーの音で作り直す
@@ -1605,11 +1822,14 @@ void GuiParamBrowser::finishBulk()
     ctx.editor.hideLoading();
 
     repaint();
+
+    // 作っているあいだに打ち直していたら、ここで集め直す
+    if (std::exchange(m_refreshPending, false)) refresh(false);
 }
 
 void GuiParamBrowser::deleteAllPreviews()
 {
-    if (m_busy) return;
+    if (m_busy || m_searching) return;
 
     const auto cacheDir = GenWaveRender::cacheDirectory(ctx.audioProcessor);
 
@@ -1865,6 +2085,8 @@ void GuiParamBrowser::resized()
 
     layoutCustomRow();
 
+    if (m_searchLoading.isVisible()) m_searchLoading.setBounds(searchLoadingArea());
+
     if (m_mode != Mode::save) return;
 
     // 書き出す名前の札。見出し・名前の欄・保存ボタンを 1 枚に載せる。
@@ -1951,7 +2173,8 @@ void GuiParamBrowser::mouseDown(const juce::MouseEvent& event)
         return;
     }
 
-    if (m_busy) return;
+    // 検索中に見えているのは前の並びなので、押させない
+    if (m_busy || m_searching) return;
 
     auto header = headerArea();
 
@@ -2086,6 +2309,10 @@ void GuiParamBrowser::mouseDown(const juce::MouseEvent& event)
     // ダブルクリックは別に拾うので、ここへは来ない。
     m_selected = (m_selected == viewIndex) ? -1 : viewIndex;
 
+    // 書き出すときは、選んだファイルの名前を欄へ写す (4.5.0)。番号違いの名前を
+    // 付けたいときに、打ち直さずに済む。選ぶのをやめたときは欄をそのままにする
+    if (m_mode == Mode::save && m_selected >= 0 && !item.isFolder) copyNameFrom(item);
+
     repaint(listArea());
 }
 
@@ -2123,7 +2350,7 @@ void GuiParamBrowser::mouseUp(const juce::MouseEvent&)
 
 void GuiParamBrowser::mouseDoubleClick(const juce::MouseEvent& event)
 {
-    if (m_busy) return;
+    if (m_busy || m_searching) return;
 
     const int viewIndex = viewIndexAt(event.getPosition());
 
@@ -2365,6 +2592,9 @@ void GuiParamBrowser::drawRows(juce::Graphics& g)
 
     if (m_view.empty())
     {
+        // 探し終えるまでは、無いとは言い切れない
+        if (m_searching) return;
+
         g.setColour(GuiColor::ParamBrowser::HintText);
         g.setFont(juce::FontOptions(14.0f));
         g.drawText(EditorGuiText::ParamBrowser::empty, list, juce::Justification::centred, false);

@@ -477,7 +477,7 @@ void GuiSsg::layout(juce::Rectangle<int> content)
     auto paramArea = pageArea.removeFromLeft(SsgGuiValue::ParamGroup::width);
 
     // Wave Group
-    float waveParam = *pluginOf(ctx).apvts.getRawParameterValue(code + CPK::ssgWaveform);
+    float waveParam = getParamValue(code + CPK::ssgWaveform);
     int waveMode = PrHelper::floatToBoolToInt(waveParam);
     // 一番下に段の数で伸びるエンベロープを持つので、欄の下まで使って中を縦に送る
     auto waveArea = paramArea;
@@ -526,7 +526,7 @@ void GuiSsg::layout(juce::Rectangle<int> content)
 
         layoutRow({ .rowRect = dRect, .label = &dutyModeSelector.label, .component = &dutyModeSelector });
 
-        float dutyModeVal = *pluginOf(ctx).apvts.getRawParameterValue(code + CPK::SsgDuty::mode);
+        float dutyModeVal = getParamValue(code + CPK::SsgDuty::mode);
         if (dutyModeVal < 0.5f) {
             dutyPresetSelector.setVisibleWithLabel(true);
             dutyVarSlider.setVisibleWithLabel(false);
@@ -1186,7 +1186,7 @@ void GuiSsg::writeChParamFile(const juce::File& file)
     Io::ParamWriter writer(ssgFormat);
     writeChParams(writer);
 
-    writer.writeTo(file);
+    if (writer.writeTo(file)) ctx.audioProcessor.editMark.markSaved(ctx.apvts);
 }
 
 // 3.0.0 より前の形式を読む。移行のときに当時の読み手ごと書き換えて

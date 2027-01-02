@@ -12,7 +12,8 @@
 #include "../../../Gui/Components/Separator/ShortSeparator.h"
 
 // プリセット名と、その下のチャンネルラベル。どのチャンネルのタブも頭に置く
-class GuiComponentPresetName : public GuiBase {
+// プリセット名の頭には、変更ありの印「*」が付く (EditMark。4.5.0)
+class GuiComponentPresetName : public GuiBase, private juce::ChangeListener {
     // プリセット名ラベル
     GuiLabel presetNameLabel;
     GuiLabelRow channelLabel;
@@ -20,6 +21,11 @@ class GuiComponentPresetName : public GuiBase {
 
     // "OPNA" のような、チャンネルのパラメータの頭
     juce::String m_code;
+
+    // 印を付ける前のプリセット名
+    juce::String m_name;
+
+    void changeListenerCallback(juce::ChangeBroadcaster*) override { updatePresetName(m_name); }
 public:
     GuiComponentPresetName(const GuiContext& context) :
         GuiBase(context),
@@ -27,7 +33,9 @@ public:
         channelLabel(context, GuiColor::ChannelLabel::Bg),
         presetNameSeparator(context)
     {
+        ctx.audioProcessor.editMark.addChangeListener(this);
     }
+    ~GuiComponentPresetName() override { ctx.audioProcessor.editMark.removeChangeListener(this); }
     void setupComponent(juce::Component& parent, int& tabOrder, const juce::String& name, const juce::String& code);
     void layoutComponent(juce::Rectangle<int>& rect);
     void updatePresetName(const juce::String& name);
