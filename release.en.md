@@ -124,6 +124,7 @@
   - Waveforms in the build process preview and the file browser looked flattened at ±1
   - The build process preview could be made from a different sound while the file browser was making previews
   - The file browser's stored previews kept growing
+  - Pressing ESC while the file browser was generating previews could crash the plugin. Closing the plugin window in the middle could also leave the sound changed
   - A change could not be undone for up to about half a second. For the very first change, the Undo button stayed disabled during that time
   - Changes made in a row, or a tab switch and a change, could be undone together as one step (label drags, the "N" buttons and so on)
   - After changing the number of patterns, Undo sometimes had to be pressed twice

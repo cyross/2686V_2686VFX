@@ -383,6 +383,10 @@ private:
     juce::MemoryBlock m_savedState;
     bool m_busy = false;
 
+    // 生成の通し番号。終える (やめる) たびに進める。裏の計算が終わって戻ってきたとき、
+    // 番号が違えば、もう閉じた・別の並びになった生成のものなので捨てる
+    int m_generateId = 0;
+
     // 生成過程プレビューを止めているか (stagePreviewHold を 1 つ上げているか)
     bool m_holdsStagePreview = false;
 

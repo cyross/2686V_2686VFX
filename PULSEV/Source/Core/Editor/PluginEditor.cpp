@@ -400,6 +400,9 @@ AudioPlugin2686VEditor::AudioPlugin2686VEditor(AudioPlugin2686V& p)
 
 AudioPlugin2686VEditor::~AudioPlugin2686VEditor()
 {
+    // ファイルブラウザーがプレビューを作っている途中なら、画面が揃っているうちに元の音へ戻す
+    if (paramBrowser != nullptr) paramBrowser->close();
+
     tabs.setLookAndFeel(nullptr);
     tabs.getTabbedButtonBar().removeChangeListener(this);
     GuiColor::changeBroadcaster().removeChangeListener(this);

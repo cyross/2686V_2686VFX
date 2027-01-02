@@ -741,6 +741,10 @@ void GuiParamBrowser::close()
     m_folderChanged = false;
     m_refreshPending = false;
 
+    // プレビューを作っている途中なら、そこでやめて元の音へ戻す。走っている 1 件は
+    // 裏で最後まで進んで貯められるが、並びへは戻さない
+    if (m_busy) finishBulk();
+
     m_items.clear();
     m_view.clear();
     m_onChoose = nullptr;
@@ -1680,8 +1684,8 @@ void GuiParamBrowser::generateNext()
     {
         ++m_queueAt;
 
-        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<GuiParamBrowser>(this)] {
-            if (safe != nullptr) safe->generateNext();
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<GuiParamBrowser>(this), id = m_generateId] {
+            if (safe != nullptr && safe->m_generateId == id) safe->generateNext();
         });
 
         return;
@@ -1697,15 +1701,16 @@ void GuiParamBrowser::generateNext()
 
     juce::Component::SafePointer<GuiParamBrowser> safe(this);
 
-    m_pool.addJob([safe, rig, cacheDir, cacheFile, source, index, pattern] {
+    m_pool.addJob([safe, rig, cacheDir, cacheFile, source, index, pattern, id = m_generateId] {
         auto wave = std::make_shared<GenWaveRender::Wave>(StageWaveRender::renderPattern(*rig, pattern));
 
         // 貯めるのは 1 件につき今の並びのぶんだけ。前の並び (と 4.4.0 までの名前) で
         // 作ったものは誰も読まないので消す。消さないと、並びを変えるたびに増えていく
         if (GenWaveRender::write(cacheFile, *wave)) GenWaveRender::deleteOtherCacheFiles(cacheDir, source, cacheFile);
 
-        juce::MessageManager::callAsync([safe, wave, index] {
-            if (safe == nullptr) return;
+        juce::MessageManager::callAsync([safe, wave, index, id] {
+            // 待っているあいだに閉じたときは捨てる (m_items はもう別の並び)
+            if (safe == nullptr || safe->m_generateId != id) return;
 
             safe->m_items[(size_t)index].wave = *wave;
             safe->m_items[(size_t)index].hasWave = !wave->isEmpty();
@@ -1740,6 +1745,7 @@ void GuiParamBrowser::finishBulk()
     m_queueAt = 0;
     m_busy = false;
     m_cancelled = false;
+    ++m_generateId;
 
     // 戻したので、生成過程プレビューを作ってよい。戻したぶんも「触った」に数えるので、
     // 自動生成が入っていれば、ユーザーの音で作り直す

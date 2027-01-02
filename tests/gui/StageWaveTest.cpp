@@ -2087,6 +2087,111 @@ TEST_CASE("生成過程プレビュー: ファイルブラウザーがプレビ�
 	editor.reset();
 }
 
+TEST_CASE("ファイルブラウザー: プレビューを作っている途中で閉じると、そこでやめて元の音へ戻す (4.5.0)")
+{
+	auto processor = std::make_unique<AudioPlugin2686V>();
+	auto& host = *processor;
+
+	processor->prepareToPlay(48000.0, 512);
+
+	host.stageAutoGenerate = false;
+	host.browserBpm = 240.0f;
+	host.browserBars = 1;
+	host.browserAutoGenerate = false;
+
+	std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditor());
+
+	auto* editorHost = dynamic_cast<GuiEditorHost*>(editor.get());
+
+	REQUIRE(editorHost != nullptr);
+
+	juce::TemporaryFile tempDir;
+	const auto root = tempDir.getFile();
+	const auto empty = root.getChildFile("empty");
+
+	empty.createDirectory();
+
+	for (int i = 0; i < 3; ++i) root.getChildFile("tone" + juce::String(i) + ".param.opna.json").replaceWithText("{}");
+
+	// 画面が持っているブラウザーを使う
+	editorHost->openParamBrowser(juce::StringArray{}, [](const juce::File&) {});
+
+	auto* browser = findFirst<GuiParamBrowser>(*editor);
+
+	REQUIRE(browser != nullptr);
+
+	GuiParamBrowser::Request request;
+
+	request.root = root;
+
+	auto* param = processor->getParameters()[0];
+	const float before = param->getValue();
+
+	// 作り始めて、ファイルを当てた代わりに値を 1 つ変えておく
+	const auto start = [&] {
+		browser->open(*editor, request);
+
+		auto bulks = findAll<juce::TextButton>(*browser, [](juce::TextButton& b) { return b.getButtonText() == EditorGuiText::ParamBrowser::bulkGenerate.get(); });
+
+		REQUIRE(bulks.size() == 1);
+
+		bulks[0]->onClick();
+
+		REQUIRE(browser->isBusy());
+
+		nudgeParam(host);
+
+		REQUIRE(param->getValue() != before);
+	};
+
+	SUBCASE("ESC で閉じる")
+	{
+		start();
+
+		CHECK(browser->handleShortcut(juce::KeyPress(juce::KeyPress::escapeKey)));
+		CHECK_FALSE(browser->isVisible());
+		CHECK_FALSE(browser->isBusy());
+		CHECK(host.stagePreviewHold == 0);
+		CHECK(param->getValue() == before);
+
+		// 裏で走っていた 1 件が終わっても、空になった一覧へは書かない
+		for (int i = 0; i < 15; ++i) pumpMessages();
+
+		CHECK_FALSE(browser->isBusy());
+		CHECK(param->getValue() == before);
+	}
+
+	SUBCASE("閉じてすぐ別のフォルダを開く")
+	{
+		start();
+		browser->close();
+
+		request.root = empty;
+		browser->open(*editor, request);
+
+		for (int i = 0; i < 15; ++i) pumpMessages();
+
+		CHECK_FALSE(browser->isBusy());
+		CHECK(param->getValue() == before);
+
+		browser->close();
+	}
+
+	SUBCASE("プラグインの画面ごと閉じる")
+	{
+		start();
+		editor.reset();
+
+		CHECK(host.stagePreviewHold == 0);
+		CHECK(param->getValue() == before);
+
+		for (int i = 0; i < 5; ++i) pumpMessages();
+	}
+
+	editor.reset();
+	root.deleteRecursively();
+}
+
 TEST_CASE("ファイルブラウザー: 貯めるのは 1 件につき今の並びのぶんだけで、前の並びのものは消す (4.5.0)")
 {
 	juce::TemporaryFile tempDir;
